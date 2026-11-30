@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved, write } from './helpers'
+import { caretToEnd, openTools, saved, savedName, write } from './helpers'
 import { type Run, readPdf } from './pdf'
 
 // Browsers hyphenate differently, so these tests never expect the same line breaks from two of them.
@@ -84,7 +84,7 @@ test('an essay comes out as a PDF with its title, running head and page numbers'
   await page.getByRole('button', { name: /PDF/ }).click()
   await expect(page.getByRole('button', { name: /PDF/ })).toContainText('Setting your pages…')
   const file = await download
-  expect(file.suggestedFilename()).toBe('The second draft.pdf')
+  expect(savedName(file)).toBe('The second draft.pdf')
   await expect(page.getByRole('status').filter({ hasText: 'Saved as The second draft.pdf.' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Export' })).toBeHidden()
 
@@ -124,7 +124,7 @@ test('the same piece from the library makes the same file as from the page', asy
   const download = page.waitForEvent('download', { timeout: 60_000 })
   await page.getByRole('button', { name: /PDF/ }).click()
   const file = await download
-  expect(file.suggestedFilename()).toBe('Two ways.pdf')
+  expect(savedName(file)).toBe('Two ways.pdf')
   await expect(page.getByRole('status').filter({ hasText: 'Saved as Two ways.pdf.' })).toBeVisible()
   const fromLibrary = await readPdf(file)
   expect(fromLibrary.pages.map((p) => p.operators)).toEqual(fromPage.pdf.pages.map((p) => p.operators))
@@ -366,7 +366,7 @@ test.describe('a journal', () => {
   test('opens with its title page, not counted, then its first day on page 1', async ({ page }) => {
     await journal(page, 'Dream journal', DAYS, 'nights since the move')
     const { file, pdf } = await makePdf(page)
-    expect(file.suggestedFilename()).toBe('Dream journal.pdf')
+    expect(savedName(file)).toBe('Dream journal.pdf')
     const [titlePage, first] = pdf.pages
     expect(titlePage?.lines).toEqual(['Dream journal', 'nights since the move'])
     // The title page has no number and no running head; the first day is page 1.
@@ -542,7 +542,7 @@ test.describe('a book', () => {
   test('opens with its title page, then Contents, neither numbered nor counted, and chapter 1 on page 1', async ({ page }) => {
     await book(page, 'The harbour in winter', CHAPTERS, 'a story in six chapters')
     const { file, pdf } = await makePdf(page)
-    expect(file.suggestedFilename()).toBe('The harbour in winter.pdf')
+    expect(savedName(file)).toBe('The harbour in winter.pdf')
     const [titlePage, contents, first] = pdf.pages
     expect(titlePage?.lines).toEqual(['The harbour in winter', 'a story in six chapters'])
     expect(contents?.lines[0]).toBe('Contents')
@@ -762,6 +762,6 @@ test.describe('when the PDF cannot be fetched', () => {
     blocked = false
     const download = page.waitForEvent('download', { timeout: 60_000 })
     await page.getByRole('button', { name: /PDF/ }).click()
-    expect((await download).suggestedFilename()).toBe('Try again.pdf')
+    expect(savedName(await download)).toBe('Try again.pdf')
   })
 })
