@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { openTools, saved, write } from './helpers'
+import { openTools, saved, TO_END, TO_START, write } from './helpers'
 
 const PARAGRAPH =
   'Nobody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say.'
@@ -175,7 +175,7 @@ test('a selection grown back across pages shows where it now ends', async ({ pag
   await page.keyboard.type('The end.')
   expect(await pageNow(page)).toBeGreaterThan(1)
   // Selected to the start: the page turns to it, so nothing selected is out of sight behind the page in view.
-  await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
+  await page.keyboard.press(`Shift+${TO_START}`)
   expect(await page.evaluate(() => getSelection()!.toString())).toContain('1. Nobody')
   await onPage(page, '1')
 })
@@ -226,8 +226,8 @@ test('a selection across pages keeps its menu at the words on the page in view',
   await page.keyboard.press('Shift+ArrowUp')
   await menuAtWords(page)
   // Running on to the page after.
-  await page.keyboard.press('ControlOrMeta+ArrowDown')
-  await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
+  await page.keyboard.press(TO_END)
+  await page.keyboard.press(`Shift+${TO_START}`)
   await onPage(page, '1')
   await menuAtWords(page)
 })
