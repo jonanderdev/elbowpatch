@@ -718,8 +718,9 @@ test.describe('in the piece’s own language', () => {
     await essay(page, 'Deutsch', german)
     const { pdf } = await makePdf(page)
     const lines = pdf.pages[0]?.lines ?? []
-    // Every browser breaks this word at its German syllable, which English patterns do not know.
-    expect(lines.some((l) => l.endsWith('außerge-'))).toBe(true)
+    // Every browser breaks this word inside, which English patterns do not know. WebKit on Linux reads the
+    // system's German dictionary (the hyphen-de package), and that breaks it one letter later.
+    expect(lines.some((l) => /außergew?-$/.test(l))).toBe(true)
     // Hyphenated or not, a word is found whole: its two lines read on as one.
     const joined = lines
       .slice(1, -1)
