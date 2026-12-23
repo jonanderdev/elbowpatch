@@ -28,7 +28,7 @@ Other apps get one or two of these right. Elbowpatch tries to do all of them in 
 
 ## Status
 
-Early and in progress. The first version is being built and used daily by its maintainer before anyone else is asked to rely on it.  
+Early and in progress. The first version is built and used daily by its maintainer before anyone else is asked to rely on it.  
 Not ready for writing you cannot afford to lose yet.
 
 ## Trying it
@@ -52,6 +52,7 @@ The other scripts (tests, lint, typecheck) are listed in [`app/package.json`](ap
 ## Learn more
 
 - [MANIFESTO.md](MANIFESTO.md): why this exists and what it will never do.
+- [PRODUCT.md](PRODUCT.md): what it is, who it is for, where it stands and what comes later.
 - [docs/brief.md](docs/brief.md): what it is, who it is for, and what the first version holds.
 - [DESIGN.md](DESIGN.md): the look, with the screens in Figma.
 - [docs/decisions/](docs/decisions/): the choices we made and why.

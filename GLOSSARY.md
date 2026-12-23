@@ -66,6 +66,10 @@ _Avoid_: Editor, writing view
 **Page**:
 One sheet of a piece's text, which fills and turns. A phone's pages and a desktop's differ.
 
+**Title page**:
+The page a book or a journal opens on, before its first section: its title and an optional subtitle, with no running head and no folio. A book's or a journal's PDF opens on one too; an essay has none.
+_Avoid_: Cover, front page
+
 **Running head**:
 The line at the top of a page, from the second page on, naming the piece, chapter or date.
 _Avoid_: Header
@@ -141,6 +145,10 @@ _Avoid_: Undelete, recover
 **Export**:
 Taking writing out of the app: everything with its history as Markdown, or one piece as Markdown or PDF.
 _Avoid_: Backup, download
+
+**Printed page**:
+One sheet of a PDF, on Letter or A4 by the device's region. It reads like the piece, not the app: always white, whatever the theme, and on the same paper its pages fall the same whatever screen made it.
+_Avoid_: Print page, PDF page
 
 **Archive**:
 The files a full export produces. The writer sees it as "Everything", never this word.

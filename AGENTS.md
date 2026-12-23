@@ -1,6 +1,6 @@
 # Product rules
 
-Read docs/brief.md and MANIFESTO.md before changing anything. When in doubt, choose the quieter, simpler option.
+Read PRODUCT.md, docs/brief.md and MANIFESTO.md before changing anything. When in doubt, choose the quieter, simpler option.
 
 - A feature belongs only if it makes the page quieter, the history more trustworthy, or the writing more the writer's own.
 - Add nothing to the writing view without a reason.
