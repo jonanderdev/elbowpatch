@@ -1,0 +1,8 @@
+# Brilliant adds these two lines itself when it opens the folder; keep them as they are.
+Styles/.gen/
+.brilliant/trash/
+# The rest of what Brilliant rebuilds on open, and its settings file.
+.brilliant/
+.thumbs/
+# Pictures exported with a relative path land here.
+Exports/
