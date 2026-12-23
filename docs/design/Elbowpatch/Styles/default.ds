@@ -208,3 +208,18 @@ spacing.title-page.top: 75
 spacing.title-page.gap: 19
 // The book's name heading Contents on a phone.
 font.size.sheet.title: 17
+
+// The journal's text start on the phone's page, clear of its margin rule.
+spacing.journal.phone: 44
+// The journal's text start on the desktop's page.
+spacing.journal.desktop: 56
+// The journal's margin rule on a phone: 24px in, under §.
+spacing.journal.rule.phone: 24
+// The journal's margin rule on desktop: 28px left of the text.
+spacing.journal.rule.desktop: 28
+// A journal's title page: the name's distance from the page's top.
+spacing.title-page.top.journal: 71
+// The Days month sheet's top.
+spacing.month.top: 14
+// A row in the Days list: its top and bottom.
+spacing.days.row.y: 9
