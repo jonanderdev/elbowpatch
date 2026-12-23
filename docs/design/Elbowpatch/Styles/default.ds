@@ -85,3 +85,18 @@ radius.card: 16                            // the wordmark card
 stroke.width.hairline: 1                   // a surface's edge, separators, word-button outlines, the tape's ticks
 stroke.width.icon: 1.5                     // every icon's stroke; the tape's marker
 stroke.width.focus: 2                      // the focus ring, offset 2
+
+// The lift under a surface: the page button, bars, sheets, menus. Deeper at night, where a step on black reads smaller.
+shadow.lift { $default: [ drop(y: 1, blur: 2, color: #0000000A), drop(y: 8, blur: 28, color: #00000014) ], theme.night: [ drop(y: 1, blur: 2, color: #00000066), drop(y: 10, blur: 32, color: #00000080) ] }
+// A selected segment and a switch's thumb, in both themes.
+shadow.segment: [ drop(y: 1, blur: 2, color: #00000014) ]
+// The drop cap, Literata SemiBold, line height 1: the first letter, four lines deep.
+font.size.drop-cap.phone: 138
+// The drop cap on the desktop's page.
+font.size.drop-cap.desktop: 122
+// Italic in the text: EB Garamond italic at 1.17 × the phone's body, so its x-height matches Literata's.
+font.size.italic.phone: 21.06
+// Italic in the text at 1.17 × the desktop's body.
+font.size.italic.desktop: 18.72
+// The kind marks: & for a book, the date's ordinal for the journal, ¶ for an essay.
+font.size.mark: 19
