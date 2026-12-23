@@ -82,4 +82,41 @@ canvas:
       70216a34cabbf481 t("Style",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) p(0,0) s(hug:35.63,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
       d6c301344db03ec9 t("Literata · size · weight · leading",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) p(0,30) s(fill,hug:19) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
     07bd08d7fe6f34c0 al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:0) ext(1008,) f[] "Sample"
+0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:1071.87,hug:204) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
+  ffa1af70188e3cc2 al(v,x(c),y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none)) comp p(64,64) s(44,44) f[] "Home mark"
+    39d9fca225b60a16 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(15.2,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#1F1F1F))] "Mark"
+  3a89eff8cf6b9786 fr comp axes[state[rest,pressed]] p(172,64) s(136,76) f[] st[(c299f09ec2777541,#7C6BF0,w(1),dash(10,5))] rd(16) "Icon button"
+    ff5c5f13c83b3754 al(h,x(c),y(c)) variant(state(rest)) p(20,20) s(36,36) f[] rd(9999:$radius.full) "Frame 1"
+      cc013b46099186ed al(h,x(c),y(c)) slot mref(cc013b46099186ed) p(8,8) s(20,20) f[] "Icon"
+    64f7a751f94bd9ed al(h,x(c),y(c)) variant(state(pressed)) p(80,20) s(36,36) f[(1183f71a49ea2f6a,tok(color.pressed,#E9E9E5))] rd(9999:$radius.full) "Frame 2"
+      4e3b0a9577097f7f al(h,x(c),y(c)) slot mref(cc013b46099186ed) p(8,8) s(20,20) f[] "Icon"
+  b2f14c7ed1305522 al(h,x(c),y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools)) comp p(372,64) s(hug:13,18) f[] "Bar separator"
+    9f8415eefa0ef094 r mref(9f8415eefa0ef094) p(6,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+  7f2e4b173d9b9206 al(h,y(c),g(8:$spacing.path)) comp p(449,64) s(hug:213.85,44) f[] "Path · desktop"
+    fe80ddd6709775be al(h,y(c),g(8:$spacing.path)) mref(fe80ddd6709775be) p(0,0) s(hug:74.3,44) f[] "Library link"
+      115de77ab7eaee08 t("§",Literata:$font.family.text,20:$font.size.home.desktop,light:$font.weight.title,align(l),lh(auto,1.5)) mref(115de77ab7eaee08) p(0,7) s(hug:12.36,hug:30) f[(2aa7cd79f21ae97f,tok(color.title,#1F1F1F))] "Mark"
+      b5fa8373da6d7294 t("Library",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(b5fa8373da6d7294) p(20.36,11) s(hug:53.94,hug:22) f[(b54f43c8efc245e8,tok(color.text,#1F1F1F))] "Word"
+    755816ecf6cbc645 t("/",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(755816ecf6cbc645) p(82.3,11) s(hug:6.41,hug:22) f[(95b07cd4e8aca6ea,tok(color.secondary,#676767))] "Slash"
+    6851d3b11b333143 t("The second draft",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(6851d3b11b333143) p(96.71,11) s(hug:117.14,hug:22) f[(1639e52b47f2238d,tok(color.text,#1F1F1F))] "Name"
+  f9d620c9e6d1207f al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools)) comp p(726.85,64) s(hug:281.02,44) f[] "Head tools · desktop"
+    d053029028e16b73 t("1 of 3 · 517 words",Literata:$font.family.text,12.5:$font.size.count.desktop,r:$font.weight.regular,align(l),lh(auto,1.52),feat(lnum,tnum)) mref(d053029028e16b73) p(6,12.5) s(hug:102.02,hug:19) f[(17dbe5c7b71b945b,tok(color.secondary,#676767))] "Count"
+    4bdc002077f0c6b5 inst("Bar separator") p(110.02,13) ext(13,18) "Separator"
+    be431294d7a3480f inst("Icon button") at(state(rest)) p(125.02,4) ext(36,36) "Export"
+      override(cc013b46099186ed) slot
+        a0a4c4ec410f34f8 inst(Icon/export) p(0,0) ext(20,20) "Icon/export"
+          override(d7f78973cf7fcf87) ov[strokes] st[(a84f2801926f56d3,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
+          override(5ad101ea77ac426a) ov[strokes] st[(fb00ce6465453825,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
+    2cc9f31464652a65 inst("Icon button") at(state(rest)) p(163.02,4) ext(36,36) "Time Machine"
+      override(cc013b46099186ed) slot
+        6867aa16f2d858bf inst(Icon/history) p(0,0) ext(20,20) "Icon/history"
+          override(f106277ac5281200) ov[strokes] st[(aded5f700a1e48c8,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
+          override(c9d2eb79f01cce3b) ov[strokes] st[(85fa4f553427a7a8,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
+          override(8034220273509d6b) ov[strokes] st[(2d82f4609aee1d31,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
+    109b040c9d22946e inst("Icon button") at(state(rest)) p(201.02,4) ext(36,36) "Text settings"
+      override(cc013b46099186ed) slot
+        1a76d74dacad8c24 t("Aa",Literata:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) p(-0.18,2) s(hug:20.36,hug:16) f[(e36a1dd54b4018b4,tok(color.secondary,#676767))] "Aa"
+    985182133a8e57e9 inst("Icon button") at(state(rest)) p(239.02,4) ext(36,36) "Paper or night"
+      override(cc013b46099186ed) slot
+        a4ded6729fc96114 inst(Icon/moon) p(0,0) ext(20,20) "Icon/moon"
+          override(96b14ef8b7005dec) ov[strokes] st[(0f90e2c1d8f5dcb6,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
 bp:end

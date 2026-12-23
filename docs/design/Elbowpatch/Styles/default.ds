@@ -100,3 +100,30 @@ font.size.italic.phone: 21.06
 font.size.italic.desktop: 18.72
 // The kind marks: & for a book, the date's ordinal for the journal, ¶ for an essay.
 font.size.mark: 19
+
+// No space: one side of an uneven padding.
+spacing.none: 0
+// Between paragraphs on the phone's page at M: 1em, no indent.
+spacing.paragraph.phone: 18
+// Between paragraphs on the desktop's page at M: 1em.
+spacing.paragraph.desktop: 16
+// Above a title's line on the phone's page: 0.149em of the title.
+spacing.title.top.phone: 5.5
+// Below a title's line on the phone's page, before the paragraph gap: 0.263em of the title.
+spacing.title.bottom.phone: 9.7
+// Above a title's line on the desktop's page.
+spacing.title.top.desktop: 4.9
+// Below a title's line on the desktop's page.
+spacing.title.bottom.desktop: 8.6
+// § is raised in its 44px tap area so its ink centres on the line.
+spacing.home.raise: 7
+// Between the icon buttons in a head or a bar.
+spacing.button: 2
+// The inner edge of a group of tools: the head's tools, a bar's ends.
+spacing.tools: 6
+// The count in the desktop head ("1 of 3 · 517 words").
+font.size.count.desktop: 12.5
+// The count in the phone's tools bar.
+font.size.count.phone: 12
+// Aa, the text settings button's face.
+font.size.aa: 16
