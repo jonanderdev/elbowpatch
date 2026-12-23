@@ -172,3 +172,12 @@ font.size.sheet: 14
 font.size.sample.small: 14
 font.size.sample.medium: 18
 font.size.sample.large: 23
+
+// A pull quote's space above, inside its block.
+spacing.quote.top: 9
+// A pull quote's space below.
+spacing.quote.bottom: 11
+// A pull quote's sides on the phone's page.
+spacing.quote.side: 22
+// Selected text's highlight corners.
+radius.selection: 2

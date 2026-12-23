@@ -82,7 +82,7 @@ canvas:
       70216a34cabbf481 t("Style",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) p(0,0) s(hug:35.63,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
       d6c301344db03ec9 t("Literata · size · weight · leading",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) p(0,30) s(fill,hug:19) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
     07bd08d7fe6f34c0 al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:0) ext(1008,) f[] "Sample"
-0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:1892.81,hug:204) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
+0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:2539.81,hug:212) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
   ffa1af70188e3cc2 al(v,x(c),y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none)) comp p(64,64) s(44,44) f[] "Home mark"
     39d9fca225b60a16 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(15.2,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#1F1F1F))] "Mark"
   3a89eff8cf6b9786 fr comp axes[state[rest,pressed]] p(172,64) s(136,76) f[] st[(c299f09ec2777541,#7C6BF0,w(1),dash(10,5))] rd(16) "Icon button"
@@ -167,6 +167,22 @@ canvas:
     92be042b791958fa inst("Icon button") at(state(rest)) p(279.94,4) ext(36,36) mref(92be042b791958fa) "Close"
       override(cc013b46099186ed) slot
         251e0e36d00c4e1b inst(Icon/close) p(0,0) ext(20,20) "Icon/close"
+  879d4d5a1dd2555d al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools)) comp p(1892.81,64) s(hug:177,44) f[(4ec6b155dc9a12bd,tok(color.surface,#FAFAF8))] st[(a045c41715734bc1,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(a227b5c0f9709993)) shadow(o(0.08),y(8),blur(28),id(eba9563fc1f4b1e5)) $shadow.lift "Selection menu"
+    60480ff85a77734f inst("Icon button") at(state(rest)) p(6,4) ext(36,36) "Bold"
+      override(cc013b46099186ed) slot
+        08f1d6532ab47831 t("B",Literata:$font.family.text,17:$font.size.glyph,sb:$font.weight.bold,align(l),lh(1:$font.lineHeight.single)) p(4.4,1.5) s(hug:11.21,hug:17) f[(a6a8378ca063e352,tok(color.title,#1F1F1F))] "B"
+    19222791d3eac96c inst("Icon button") at(state(rest)) p(44,4) ext(36,36) "Italic"
+      override(cc013b46099186ed) slot
+        afb5a209722ba0a5 t("I",Literata:$font.family.text,17:$font.size.glyph,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single),italic) p(4.02,1.5) s(hug:11.96,hug:17) f[(e45f06d84f9e0f3d,tok(color.title,#1F1F1F))] "I"
+    e85d5c1027b82360 inst("Icon button") at(state(rest)) p(82,4) ext(36,36) "Pull quote"
+      override(cc013b46099186ed) slot
+        4812bc3b75a2dc87 inst(Icon/quote) p(0,0) ext(20,20) "Icon/quote"
+    a86682a9837e7123 inst("Bar separator") p(120,13) ext(13,18) "Separator"
+    511821633734a829 inst("Icon button") at(state(rest)) p(135,4) ext(36,36) "Keep this moment"
+      override(cc013b46099186ed) slot
+        856645e96e7a11e8 inst(Icon/keep) p(0,0) ext(20,20) "Icon/keep"
+  60ea1a8e9c76159e al(v,pad(9:$spacing.quote.top,22:$spacing.quote.side,11:$spacing.quote.bottom,22:$spacing.quote.side)) comp p(2133.81,64) s(342,hug:84) f[] "Pull quote"
+    8be1b2c400233455 t("The first draft is just you telling yourself the story.",EB Garamond:$font.family.quote,24.48:$font.size.quote.phone,r:$font.weight.regular,align(c),lh(auto,1.31),italic) mref(8be1b2c400233455) p(22,9) s(fill,hug:64) ext(298,) f[(4ac511ae2c37f927,tok(color.text,#1F1F1F))] "Quote"
 4a064b51a45e7ca2 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(4698.34,0) s(hug:1048.94,hug:683) f[(928c27a94095df40,tok(color.page,#F3F3F0))] "Sheet parts"
   b731ab3c86eab697 fr comp axes[state[rest,selected]] p(64,64) s(198.94,74) f[] st[(8620bdc36fe00689,#7C6BF0,w(1),dash(10,5))] rd(16) "Segment"
     db94ee59752e03e9 al(h,x(c),y(c),pad(0:$spacing.none,8:$spacing.segment,0:$spacing.none,8:$spacing.segment)) variant(state(rest)) p(20,20) s(hug:67.47,34) f[] rd(11:$radius.segment) "Frame 7"
