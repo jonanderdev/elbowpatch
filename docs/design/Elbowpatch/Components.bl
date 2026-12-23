@@ -82,7 +82,7 @@ canvas:
       70216a34cabbf481 t("Style",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) p(0,0) s(hug:35.63,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
       d6c301344db03ec9 t("Literata · size · weight · leading",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) p(0,30) s(fill,hug:19) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
     07bd08d7fe6f34c0 al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:0) ext(1008,) f[] "Sample"
-0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:1508.87,hug:204) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
+0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:1892.81,hug:204) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
   ffa1af70188e3cc2 al(v,x(c),y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none)) comp p(64,64) s(44,44) f[] "Home mark"
     39d9fca225b60a16 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(15.2,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#1F1F1F))] "Mark"
   3a89eff8cf6b9786 fr comp axes[state[rest,pressed]] p(172,64) s(136,76) f[] st[(c299f09ec2777541,#7C6BF0,w(1),dash(10,5))] rd(16) "Icon button"
@@ -145,4 +145,26 @@ canvas:
         8966421446023d0e inst(Icon/keyboard) p(0,0) ext(20,20) "Icon/keyboard"
   1ac0a41e2f409821 al(v,y(e)) comp p(1441.87,64) s(3,70) f[(d2adf948884177fd,tok(color.hairline,#E2E2DE))] rd(9999:$radius.full) "Scroll mark"
     cf8b615a756d6738 r mref(cf8b615a756d6738) p(0,35) s(3,35) f[(73b3f63b64a0ac09,tok(color.secondary,#676767))] rd(9999:$radius.full) "Thumb"
+  684e1b9e9e5cc26c al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar)) comp p(1508.87,64) s(hug:319.94,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar · phone"
+    22cd9071745b6223 al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) p(4,13) s(hug:113.94,hug:18) f[] "Count"
+      61a423b6d9bee663 t("1 of 4 · 517 words",Literata:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) p(10,0) s(hug:97.94,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
+    25f3b9f2d555f5d8 inst("Bar separator",emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(117.94,13) s(hug:9,18) f[] "Separator"
+      8cf7a10a1f3cfe00 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+    e8b3e80efc33278f inst("Icon button") at(state(rest)) p(126.94,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
+      override(cc013b46099186ed) slot
+        e1d15c8cbd113326 inst(Icon/export) p(0,0) ext(20,20) "Icon/export"
+    44f0ff3144fab821 inst("Icon button") at(state(rest)) p(162.94,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
+      override(cc013b46099186ed) slot
+        fdf01f4bf5b27ac7 inst(Icon/history) p(0,0) ext(20,20) "Icon/history"
+    b66e35871854bc0d inst("Icon button") at(state(rest)) p(198.94,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
+      override(cc013b46099186ed) slot
+        bf1ded5dc74bf349 t("Aa",Literata:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) p(-0.18,2) s(hug:20.36,hug:16) f[(f4e3d2a7f8a26415,tok(color.title,#1F1F1F))] "Aa"
+    f2a995f051fdfc9f inst("Icon button") at(state(rest)) p(234.94,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
+      override(cc013b46099186ed) slot
+        946cab466b6a5073 inst(Icon/moon) p(0,0) ext(20,20) "Icon/moon"
+    19d5f5728ef71ea9 inst("Bar separator",emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(270.94,13) s(hug:9,18) f[] "Separator"
+      4b9d4a38c8364482 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+    92be042b791958fa inst("Icon button") at(state(rest)) p(279.94,4) ext(36,36) mref(92be042b791958fa) "Close"
+      override(cc013b46099186ed) slot
+        251e0e36d00c4e1b inst(Icon/close) p(0,0) ext(20,20) "Icon/close"
 bp:end

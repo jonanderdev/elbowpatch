@@ -132,3 +132,8 @@ font.size.aa: 16
 font.size.glyph: 17
 // Fully clear: the far end of a fade.
 visibility.clear: 0
+
+// The phone's tools bar: its ends, and either side of its separators.
+spacing.bar: 4
+// Before the count at the start of the phone's tools bar.
+spacing.count: 10
