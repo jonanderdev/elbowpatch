@@ -63,7 +63,7 @@ Two themes, both first-class. Paper follows light system appearance, night follo
 - **Drop cap (optional):** the first letter of the piece, four lines deep, weight 600 (SemiBold), optical size 72, title colour, upright: 138px on the phone's page at M and 122px on the desktop's, line height 1. (Three lines read too small, and at weight 500 the hairlines were light beside the text; both changed on 2026-10-27. An EB Garamond italic cap was tried and left: it broke the opening.) Where a browser lacks `initial-letter`, a floated letter of the same depth stands in.
 - **Pull quote:** one paragraph, centred, with space above and below; no author line in v1.
 - **Indented paragraphs (optional, off by default):** as in a printed book, each paragraph's first line steps in by 1.5em and the space between paragraphs goes. The first paragraph of a piece or chapter, and the one after a pull quote, start flush.
-- **Italic in the text:** EB Garamond italic, as the pull quote — scaled to 1.17em so its x-height matches Literata's, with line-height 1 so it sits on the same baseline and never moves the leading. Bold in the text is Literata at 600.
+- **Italic in the text:** EB Garamond italic, as the pull quote — scaled to 1.17em so its x-height matches Literata's, with line-height 1 so it sits on the same baseline and never moves the leading. Bold in the text is Literata at 600. In the writing bar and the selection menu, *B* and *I* are Literata letters at 17px, in the title colour.
 - **Numbers in controls** (the folio, the word count) are lining and tabular, so they do not jump. The count is 12px in the phone's tools bar and 12.5px in the desktop's head.
 - **Thousands take a dot, European style:** 1.240 words, never 1,240.
 
@@ -275,11 +275,12 @@ Paged writing is new ground: typing on a paged page, a phone keyboard, Markdown,
 The screens drawn in the Brilliant file. A screen not listed here is still only in the Figma file, and is drawn here the first time it changes.
 
 - **The page** (`Screens/Write.bl`): `Page · 390`, `Page · 1440`, an essay's first page while reading. The desktop's page is drawn at its own size (the screen scale at 1). Drawn on request from the Figma file, 2026-12-23.
+- **The page, writing** (`Screens/Write.bl`): `Page · Writing · 390`, the keyboard up, the page slid up under the head's strip and fade, the writing bar beside the page button, the scroll mark at the right. The keyboard is the phone's own, drawn as a labelled block. Drawn on request from the Figma file, 2026-12-23.
 
 ## Components
 In the Brilliant file's `Components.bl`:
 - **Icons:** the 20 icons the app ships, each in its 20px box, in the title colour; an instance at rest recolours its strokes to secondary.
-- **Page button**, **Word button**, **Home mark** (§ in its 44px tap area), **Icon button** (rest, pressed; its icon in a slot), **Bar separator**, **Path · desktop** (§ *Library* / the piece's name), **Head tools · desktop** (the count, a separator, export, Time Machine, *Aa*, paper / night).
+- **Page button**, **Word button**, **Home mark** (§ in its 44px tap area), **Icon button** (rest, pressed; its icon in a slot), **Bar separator**, **Path · desktop** (§ *Library* / the piece's name), **Head tools · desktop** (the count, a separator, export, Time Machine, *Aa*, paper / night), **Writing bar** (undo, redo, B, I, pull quote, §, hide keyboard), **Scroll mark** (track and thumb).
 - For the identity board only: **Colour tile** and **Type row**.
 
 ## Do not

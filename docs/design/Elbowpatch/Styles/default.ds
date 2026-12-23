@@ -127,3 +127,8 @@ font.size.count.desktop: 12.5
 font.size.count.phone: 12
 // Aa, the text settings button's face.
 font.size.aa: 16
+
+// B and I in the writing bar and the selection menu: Literata letters, not drawn icons.
+font.size.glyph: 17
+// Fully clear: the far end of a fade.
+visibility.clear: 0

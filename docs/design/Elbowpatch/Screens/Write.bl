@@ -14,7 +14,8 @@ canvas:
     065d87f724adcf1e t("This is why writers keep their old pages. Not out of sentiment, or not only, but because the thing you cut on Tuesday is",Literata,18,light,align(l),lh(1.55),feat(onum)) p(24,584.83) s(fill,hug:83.7) ext(342,) f[(6090a47785cc1c03,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
   1cf0ff721ef23347 al(h,x(e),y(c),pad(16:$spacing.edge.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     b487fb80f4583f07 t("1",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),feat(lnum,tnum)) p(191.22,36.5) s(hug:7.57,hug:19) f[(eeb643811712abb7,tok(color.secondary,#676767))] abs "Folio"
-    2b89a56faa151367 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
+    2b89a56faa151367 inst("Page button",canvas(Components),emb,al(h,x(c),y(c))) mid(d947084d82ce2e67) p(330,24) s(44,44) f[(983d54ca0d20e78e,tok(color.surface,#FAFAF8))] st[(cecd3606891cc53b,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(0a8be0b263ed9782)) shadow(o(0.08),y(8),blur(28),id(bdc9f7e1f25ffa84)) $shadow.lift "Page button"
+      9cddb943571c534a inst(Icon/asterisk,canvas(Components)) p(12,12) ext(20,20) mref(a2f5090846d6d05c) "Asterisk"
 fb2395cb7bd82582 al(v,x(c),y(c)) p(430,0) s(1440,900) f[(4aa6c69ae4776519,tok(color.page,#F3F3F0))] clip "Page · 1440"
   c55263da2ec2be99 al(v,g(16:$spacing.paragraph.desktop),pad(64:$spacing.page.top,36:$spacing.page.side.desktop,84:$spacing.page.bottom.desktop,36:$spacing.page.side.desktop)) p(450,33) s(540,834) f[] "Page"
     f79d6986492ee1bd al(v,pad(4.9:$spacing.title.top.desktop,0:$spacing.none,8.6:$spacing.title.bottom.desktop,0:$spacing.none)) p(36,64) s(fill,hug:50.24) ext(468,) f[] "Title"
@@ -49,4 +50,46 @@ fb2395cb7bd82582 al(v,x(c),y(c)) p(430,0) s(1440,900) f[(4aa6c69ae4776519,tok(co
         override(cc013b46099186ed) slot ov[slotFollow_fda23a49]
           6695941bb6e8df2e inst(Icon/moon,canvas(Components),emb) mref(a4ded6729fc96114) p(0,0) s(20,20) f[] "Icon/moon"
             db9baa903b05cc2f v(nodes[(0,11.99,8,di),(1,8.49,8.27,mi),(2,5.4,6.59,mi),(3,3.73,3.5,mi),(4,3.9899999999999998,0,di),(5,1.4899999999999998,1.7599999999999998,mi),(6,0.14000000000000012,4.5,mi),(7,0.25,7.549999999999999,mi),(8,1.8199999999999998,10.18,mi),(9,4.440000000000001,11.74,mi),(10,7.5,11.860000000000001,mi),(11,10.24,10.5,mi)],edges[(0,0,1,-1.12,0.43,1.17,0.25),(1,1,2,-1.17,-0.25,0.85,0.85),(2,2,3,-0.85,-0.85,0.25,1.17),(3,3,4,-0.25,-1.17,-0.43,1.12),(4,4,5,-0.97,0.37,0.67,-0.79),(5,5,6,-0.67,0.79,0.22,-1.01),(6,6,7,-0.22,1.01,-0.29,-0.99),(7,7,8,0.29,0.99,-0.73,-0.73),(8,8,9,0.73,0.73,-0.99,-0.29),(9,9,10,0.99,0.29,-1.01,0.22),(10,10,11,1.01,-0.22,-0.79,0.67),(11,0,11,-0.37,0.97,0.79,-0.67)],regions[(0-11+10-9-8-7-6-5-4-3-2-1-)]) mref(96b14ef8b7005dec) ov[strokes] carry[strokes] p(3.61,4.4) s(11.99,11.99) st[(0f90e2c1d8f5dcb6,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))] "Glyph"
+259674746ebaf941 al(v) p(1910,0) s(390,844) f[(7d1b85f0242f3c93,tok(color.page,#F3F3F0))] clip "Page · Writing · 390"
+  d6a4d0e40ce61a69 fr p(0,0) s(fill,476) ext(390,) f[] clip "Page"
+    8aeaa201a6da50a1 al(v,g(18:$spacing.paragraph.phone)) p(24,-227) s(342,hug:668.53) f[] "Text, slid up"
+      5d20047057aabd71 al(v,pad(5.5:$spacing.title.top.phone,0:$spacing.none,9.7:$spacing.title.bottom.phone,0:$spacing.none)) p(0,0) s(fill,hug:56.53) ext(342,) f[] "Title"
+        c89188fcf4c36b4c t("The second draft",Literata,36.9,light,align(l),lh(1.12),ls(-0.4428px)) p(0,5.5) s(fill,hug:41.33) ext(342,) f[(48fac55d7130d0d5,tok(color.title,#1F1F1F))] $typography.title.phone "Title"
+      81ef49528139beda t("Nobody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say. It has the right shape in the way a coat thrown over a chair has the right shape: you can tell what it is, and you would not wear it out.",Literata,18,light,align(l),lh(1.55),feat(onum)) p(0,74.53) s(fill,hug:223.2) ext(342,) f[(278df841ff03064f,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+      425c444ce1791588 t("The second draft is where the piece begins to listen to itself. A sentence that seemed clever on Tuesday turns out to be standing in front of a better one. A paragraph that took an hour to write can go in a moment, and the page is lighter for it. Most of the work is not adding. It is noticing what was already there.",Literata,18,light,align(l),lh(1.55),feat(onum)) p(0,315.73) s(fill,hug:251.1) ext(342,) f[(ed5001a6d0eae52e,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+      4afb44febb2cf329 t("This is why writers keep their old pages. Not out of sentiment, or not only, but because the thing you cut on Tuesday is",Literata,18,light,align(l),lh(1.55),feat(onum)) p(0,584.83) s(fill,hug:83.7) ext(342,) f[(3a9db096de3705a2,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+    0a6d76f9d83ada18 inst("Scroll mark",canvas(Components)) mid(1ac0a41e2f409821) p(376.5,237) ext(3,70) ov[layoutBehavior] s(3,70) "Scroll mark"
+    4306aa0d6caa2821 r p(0,64) s(390,104) f[(b3ed91ea0a3eb874,linear(0.5,0,0.5,1,stop(tok(color.page,#F3F3F0),0),stop(tok(color.page,#F3F3F0),0.15),stop(tok(color.page,#F3F3F0),1,o(0:$visibility.clear))))] "Fade"
+    cc73d8d4610e8b35 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(390,64) f[(e0592f1387244402,tok(color.page,#F3F3F0))] "Head"
+      3656bd5763fdca64 inst("Home mark",canvas(Components)) mid(ffa1af70188e3cc2) p(24,10) ext(44,44) "Home"
+      0656fc0cf5060395 t("The second draft",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(c),lh(auto,1.46),italic) p(24,22.5) s(342,hug:19) f[(6c034f9657eb55fc,tok(color.secondary,#676767))] abs "Running head"
+    683de27e6f8ee696 r p(361,421) s(2,21) f[(2232c2243a855797,tok(color.title,#1F1F1F))] rd(9999:$radius.full) "Caret"
+  79d8dc8d3c5ba315 al(h,y(c),g(6:$spacing.tools),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,476) s(fill,68) ext(390,) f[] "Writing row"
+    6b98e94bb102bddf inst("Writing bar",canvas(Components),emb,al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools))) mid(144f1767a20ad54e) p(16,12) s(hug:306,44) f[(4df5c759b9341896,tok(color.surface,#FAFAF8))] st[(612632a19f98a349,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(b7d51658e4d5bbf0)) shadow(o(0.08),y(8),blur(28),id(41eafe05682832af)) $shadow.lift "Writing bar"
+      554cdd9020534cf0 inst("Icon button",canvas(Components)) at(state(rest)) p(6,4) ext(36,36) mref(5c3ae5f6617dcef5) "Undo"
+        override(cc013b46099186ed) slot ov[slotFollow_9a4b5cc0]
+          6c6498ce265d573a inst(Icon/undo,canvas(Components)) p(0,0) ext(20,20) mref(3a13e396f36009c1) "Icon/undo"
+      49118f2686233a5c inst("Icon button",canvas(Components)) at(state(rest)) p(44,4) ext(36,36) mref(c0fa0c290526503e) "Redo"
+        override(cc013b46099186ed) slot ov[slotFollow_0f541cee]
+          43d6f3be5f86a3d2 inst(Icon/redo,canvas(Components)) p(0,0) ext(20,20) mref(759e9026260838c4) "Icon/redo"
+      5d85f8132486bf75 inst("Bar separator",canvas(Components)) p(82,13) ext(13,18) mref(12145589ffc07312) "Separator"
+      030183ebdd5fd4d1 inst("Icon button",canvas(Components)) at(state(rest)) p(97,4) ext(36,36) mref(3ecfd2a7684165b7) "Bold"
+        override(cc013b46099186ed) slot ov[slotFollow_bc335936]
+          168edd5803b096cc t("B",Literata:$font.family.text,17:$font.size.glyph,sb:$font.weight.bold,align(l),lh(1:$font.lineHeight.single)) mref(be7e7b55cd0fe44a) p(4.4,1.5) s(hug:11.21,hug:17) f[(f7ae258b9f4d6a85,tok(color.title,#1F1F1F))] "B"
+      b7bcbe825c6f23f5 inst("Icon button",canvas(Components)) at(state(rest)) p(135,4) ext(36,36) mref(849d9e1698291a69) "Italic"
+        override(cc013b46099186ed) slot ov[slotFollow_2be30c75]
+          947b7e78cb4ace73 t("I",Literata:$font.family.text,17:$font.size.glyph,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single),italic) mref(d1f166bfea439f8b) p(4.02,1.5) s(hug:11.96,hug:17) f[(32c9da687ff1855f,tok(color.title,#1F1F1F))] "I"
+      4512bb7bd641147a inst("Icon button",canvas(Components)) at(state(rest)) p(173,4) ext(36,36) mref(4df8616b9d17933b) "Pull quote"
+        override(cc013b46099186ed) slot ov[slotFollow_f3e43bf4]
+          2d05c6fc3eb7bbf5 inst(Icon/quote,canvas(Components)) p(0,0) ext(20,20) mref(f6c9cd0082aac0dc) "Icon/quote"
+      39d1611cabcdda20 inst("Icon button",canvas(Components)) at(state(rest)) p(211,4) ext(36,36) mref(9e300c7530603897) "New chapter"
+        override(cc013b46099186ed) slot ov[slotFollow_cf8da497]
+          132a47cbe4373c7e inst(Icon/section,canvas(Components)) p(0,0) ext(20,20) mref(bc0f91bca25132b6) "Icon/section"
+      f49cbdbe7b0be556 inst("Bar separator",canvas(Components)) p(249,13) ext(13,18) mref(3431209b2452c9ad) "Separator"
+      115a7afaa0921c62 inst("Icon button",canvas(Components)) at(state(rest)) p(264,4) ext(36,36) mref(3dcedb29b59e08f5) "Hide keyboard"
+        override(cc013b46099186ed) slot ov[slotFollow_9e995cb3]
+          3bf47bf5875e4821 inst(Icon/keyboard,canvas(Components)) p(0,0) ext(20,20) mref(8966421446023d0e) "Icon/keyboard"
+    3016e666e2185e97 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(328,12) ext(44,44) "Page button"
+  1f8cc216a2c793d6 al(v,x(c),y(c)) p(0,544) s(fill,300) ext(390,) f[(4a2d0c40e846294a,tok(color.hairline,#E2E2DE))] "Keyboard"
+    42af82050bb40f89 t("The phone's own keyboard",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),italic) p(111.67,140.5) s(hug:166.67,hug:19) f[(5569fe89901681cb,tok(color.secondary,#676767))] "Label"
 bp:end

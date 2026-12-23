@@ -82,7 +82,7 @@ canvas:
       70216a34cabbf481 t("Style",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) p(0,0) s(hug:35.63,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
       d6c301344db03ec9 t("Literata · size · weight · leading",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) p(0,30) s(fill,hug:19) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
     07bd08d7fe6f34c0 al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:0) ext(1008,) f[] "Sample"
-0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:1071.87,hug:204) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
+0234024cf3edf6d6 al(h,g(64:$spacing.page.top),pad(64:$spacing.page.top)) p(2765.53,0) s(hug:1508.87,hug:204) f[(ec5da0acfece5140,tok(color.page,#F3F3F0))] "Page parts"
   ffa1af70188e3cc2 al(v,x(c),y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none)) comp p(64,64) s(44,44) f[] "Home mark"
     39d9fca225b60a16 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(15.2,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#1F1F1F))] "Mark"
   3a89eff8cf6b9786 fr comp axes[state[rest,pressed]] p(172,64) s(136,76) f[] st[(c299f09ec2777541,#7C6BF0,w(1),dash(10,5))] rd(16) "Icon button"
@@ -119,4 +119,30 @@ canvas:
       override(cc013b46099186ed) slot
         a4ded6729fc96114 inst(Icon/moon) p(0,0) ext(20,20) "Icon/moon"
           override(96b14ef8b7005dec) ov[strokes] st[(0f90e2c1d8f5dcb6,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))]
+  144f1767a20ad54e al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools)) comp p(1071.87,64) s(hug:306,44) f[(4df5c759b9341896,tok(color.surface,#FAFAF8))] st[(612632a19f98a349,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(b7d51658e4d5bbf0)) shadow(o(0.08),y(8),blur(28),id(41eafe05682832af)) $shadow.lift "Writing bar"
+    5c3ae5f6617dcef5 inst("Icon button") at(state(rest)) p(6,4) ext(36,36) "Undo"
+      override(cc013b46099186ed) slot
+        3a13e396f36009c1 inst(Icon/undo) p(0,0) ext(20,20) "Icon/undo"
+    c0fa0c290526503e inst("Icon button") at(state(rest)) p(44,4) ext(36,36) "Redo"
+      override(cc013b46099186ed) slot
+        759e9026260838c4 inst(Icon/redo) p(0,0) ext(20,20) "Icon/redo"
+    12145589ffc07312 inst("Bar separator") p(82,13) ext(13,18) "Separator"
+    3ecfd2a7684165b7 inst("Icon button") at(state(rest)) p(97,4) ext(36,36) "Bold"
+      override(cc013b46099186ed) slot
+        be7e7b55cd0fe44a t("B",Literata:$font.family.text,17:$font.size.glyph,sb:$font.weight.bold,align(l),lh(1:$font.lineHeight.single)) p(4.4,1.5) s(hug:11.21,hug:17) f[(f7ae258b9f4d6a85,tok(color.title,#1F1F1F))] "B"
+    849d9e1698291a69 inst("Icon button") at(state(rest)) p(135,4) ext(36,36) "Italic"
+      override(cc013b46099186ed) slot
+        d1f166bfea439f8b t("I",Literata:$font.family.text,17:$font.size.glyph,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single),italic) p(4.02,1.5) s(hug:11.96,hug:17) f[(32c9da687ff1855f,tok(color.title,#1F1F1F))] "I"
+    4df8616b9d17933b inst("Icon button") at(state(rest)) p(173,4) ext(36,36) "Pull quote"
+      override(cc013b46099186ed) slot
+        f6c9cd0082aac0dc inst(Icon/quote) p(0,0) ext(20,20) "Icon/quote"
+    9e300c7530603897 inst("Icon button") at(state(rest)) p(211,4) ext(36,36) "New chapter"
+      override(cc013b46099186ed) slot
+        bc0f91bca25132b6 inst(Icon/section) p(0,0) ext(20,20) "Icon/section"
+    3431209b2452c9ad inst("Bar separator") p(249,13) ext(13,18) "Separator"
+    3dcedb29b59e08f5 inst("Icon button") at(state(rest)) p(264,4) ext(36,36) "Hide keyboard"
+      override(cc013b46099186ed) slot
+        8966421446023d0e inst(Icon/keyboard) p(0,0) ext(20,20) "Icon/keyboard"
+  1ac0a41e2f409821 al(v,y(e)) comp p(1441.87,64) s(3,70) f[(d2adf948884177fd,tok(color.hairline,#E2E2DE))] rd(9999:$radius.full) "Scroll mark"
+    cf8b615a756d6738 r mref(cf8b615a756d6738) p(0,35) s(3,35) f[(73b3f63b64a0ac09,tok(color.secondary,#676767))] rd(9999:$radius.full) "Thumb"
 bp:end
