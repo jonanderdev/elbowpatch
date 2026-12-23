@@ -232,3 +232,54 @@ spacing.option: 10
 spacing.option.gap: 3
 // Between the launch mark and the line under it when storage won't open.
 spacing.launch: 33
+
+// A piece's title in a library row on a phone: 1.12 × the phone's body.
+font.size.piece.phone: 20.16
+// A piece's title in a library row on desktop.
+font.size.piece.desktop: 21.28
+// The two lines from where you stopped, in the Continue card on a phone.
+font.size.excerpt.phone: 16
+// The Continue card's excerpt on desktop.
+font.size.excerpt.desktop: 16.9
+// The library's sides on a phone, and a row's inner sides and top.
+spacing.library: 12
+// Under a group heading in the library.
+spacing.library.heading: 5
+// The extra space above a kind's heading, so kinds stand clearly apart.
+spacing.library.kind: 47
+// Under the Continue card, before the first kind.
+spacing.library.continue: 32
+// The Continue card's top.
+spacing.card.top: 12
+// The Continue card's right side.
+spacing.card.right: 14
+// The Continue card's bottom.
+spacing.card.bottom: 10
+// The Continue card's left side.
+spacing.card.left: 16
+// Between the Continue card's excerpt and its foot.
+spacing.card.gap: 6
+// The Write pill's sides on a phone.
+spacing.write: 18
+// The library's column from the window's top on desktop.
+spacing.library.top.desktop: 61
+// Under the library's head line on a phone, before the first group.
+spacing.library.head: 14
+// The Continue card's corners.
+radius.continue: 16
+
+// A word in a menu bar (Book, Rename, Put away): its sides.
+spacing.menu: 12
+// A menu word's left side when a mark stands before it.
+spacing.menu.mark: 9
+// A tooltip's top and bottom.
+spacing.tooltip: 7
+// Between a start object's title and its mark.
+spacing.start: 14
+// The large § in an empty library.
+font.size.mark.large: 96
+// A start object's dashes: 4 drawn, 3 left.
+stroke.dash: 4
+
+// A line at the foot that wraps to two lines on a phone: its corners stay a 44px bar's.
+radius.line: 22
