@@ -1,0 +1,87 @@
+ds:v1
+// Elbowpatch: the identity in DESIGN.md, and nothing else.
+inherits: none
+root: true
+
+// Two themes, both first-class: paper follows a light system, night a dark one.
+modes {
+  theme: [paper, night]
+}
+
+// Colour. White, black and grey only: no accent, no cream. Every pair is checked
+// for contrast in DESIGN.md; no text colour goes below 4.5:1 on its page.
+color.page { $default: #f3f3f0, theme.night: #0e0e0e }          // the page: soft paper, a lifted true black at night
+color.title { $default: #1f1f1f, theme.night: #e6e6e3 }         // titles, the drop cap, the caret, the focus ring and word-button outlines; icons in a summoned bar
+color.text { $default: #1f1f1f, theme.night: #b5b5b2 }          // body text
+color.secondary { $default: #676767, theme.night: #8c8c8a }     // the folio, counts, running head, icons at rest; at night also dimmed earlier paragraphs
+color.surface { $default: #fafaf8, theme.night: #1e1e1e }       // the page button, bars, sheets, menus: a whisper above the page, set apart by the lift and the hairline
+color.hairline { $default: #e2e2de, theme.night: #2a2a2a }      // a surface's edge, the bar separator, the rail edge, the journal's margin rule, days still to come, the scroll track; never text
+color.pressed { $default: #e9e9e5, theme.night: #252525 }       // a pressed or hovered button, the current row
+color.selection { $default: #d6d6d0, theme.night: #3a3a38 }     // selected text
+
+// Type. Literata for titles, body and labels; EB Garamond italic for pull quotes
+// and italic in the text only. Nothing else.
+font.family.text: Literata                 // every title, the body and every label
+font.family.quote: "EB Garamond"           // italic only: pull quotes, and italic in the text at 1.17em
+
+font.size.body.phone: 18                   // body on the phone's page at M (S 16, L 20)
+font.size.body.phone.small: 16             // text settings S on a phone
+font.size.body.phone.large: 20             // text settings L on a phone
+font.size.body.desktop: 16                 // body on the desktop's page at M (S 14, L 18)
+font.size.body.desktop.small: 14           // text settings S on desktop
+font.size.body.desktop.large: 18           // text settings L on desktop
+font.size.title.phone: 36.9                // a piece or chapter title: 2.05 × the phone's body
+font.size.title.desktop: 32.8              // a piece or chapter title: 2.05 × the desktop's body
+font.size.title-page.phone: 54             // a book's or journal's title page: 3 × the phone's body
+font.size.title-page.desktop: 48           // a book's or journal's title page: 3 × the desktop's body
+font.size.subtitle.phone: 20.7             // the subtitle, italic: 1.15 × the phone's body
+font.size.subtitle.desktop: 18.4           // the subtitle, italic: 1.15 × the desktop's body
+font.size.quote.phone: 24.48               // a pull quote: 1.36 × the phone's body
+font.size.quote.desktop: 21.76             // a pull quote: 1.36 × the desktop's body
+font.size.home.phone: 22                   // § alone at the top left of a phone
+font.size.home.desktop: 20                 // § at the start of the desktop's path
+font.size.label: 15                        // the desktop path's words, a shelf title, the moment's name
+font.size.path.phone: 14                   // the place in a phone's path: "§ / Settings"
+font.size.small: 13                        // the running head, the folio, word buttons, tooltips, notes
+font.size.tiny: 12                         // the tape's labels, the day's words, weekday initials, a shelf title at its smallest
+
+font.weight.title: 300                     // titles, title pages, §: Literata Light
+font.weight.body: 360                      // body text
+font.weight.regular: 400                   // labels and pull quotes
+font.weight.medium: 500                    // the action a bar is for: Bring … back
+font.weight.written: 560                   // written days in the Days month
+font.weight.bold: 600                      // bold in the text, the drop cap
+
+font.lineHeight.text: 1.55                 // body at normal spacing
+font.lineHeight.text.tight: 1.42           // text settings: tight
+font.lineHeight.text.loose: 1.72           // text settings: loose
+font.lineHeight.title: 1.12                // piece and chapter titles
+font.lineHeight.single: 1                  // italic in the text, so it never moves the leading
+
+font.letterSpacing.title: -0.012           // titles, slightly tightened
+
+typography.body.phone: { fontFamily: font.family.text, fontSize: font.size.body.phone, fontWeight: font.weight.body, lineHeight: font.lineHeight.text }
+typography.body.desktop: { fontFamily: font.family.text, fontSize: font.size.body.desktop, fontWeight: font.weight.body, lineHeight: font.lineHeight.text }
+typography.title.phone: { fontFamily: font.family.text, fontSize: font.size.title.phone, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
+typography.title.desktop: { fontFamily: font.family.text, fontSize: font.size.title.desktop, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
+
+// Space. Margins of the page before the screen scale, and the distances at the screen's edges.
+spacing.page.top: 64                       // above the text, phone and desktop
+spacing.page.bottom.phone: 92              // below the text on the phone's page
+spacing.page.bottom.desktop: 84            // below the text on the desktop's page
+spacing.page.side.phone: 24                // each side on the phone's page; § sits here too
+spacing.page.side.desktop: 36              // each side on the desktop's page
+spacing.edge.phone: 16                     // the page button and bars from a phone's edges
+spacing.edge.desktop: 20                   // the head's path and tools from the window's edges
+spacing.path: 8                            // either side of a path's slash, and between § and Library
+spacing.word-button: 12                    // a word button's sides; the status line above the tools bar
+spacing.row: 4                             // between rail rows, so two tints never touch
+
+// Shape.
+radius.full: 9999                          // every round control is fully round: buttons, bars, word buttons
+radius.tooltip: 12                         // a tooltip's corners
+radius.card: 16                            // the wordmark card
+
+stroke.width.hairline: 1                   // a surface's edge, separators, word-button outlines, the tape's ticks
+stroke.width.icon: 1.5                     // every icon's stroke; the tape's marker
+stroke.width.focus: 2                      // the focus ring, offset 2

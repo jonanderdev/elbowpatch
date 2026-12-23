@@ -1,4 +1,5 @@
-# Design
+**Brilliant** — the design file is in this repo, at docs/design/Elbowpatch/.
+Figma, where the screens are drawn so far: [Elbowpatch on Figma](https://www.figma.com/design/yRuD5MDnH3WHbNjqMEUPpB/Elbowpatch).
 
 The look of Elbowpatch. Builders follow this file. The look stays calm, analog and typography first, and accessibility is required.
 
