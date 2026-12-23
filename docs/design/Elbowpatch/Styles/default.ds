@@ -329,3 +329,12 @@ font.size.row.name: 20.16
 
 // Notes, labels and sheet lines at 13px or 15px: a tighter leading than the body.
 font.lineHeight.note: 1.4
+
+// A segmented control in a settings view: taller than in a sheet.
+spacing.settings.segmented: 46
+// Between the settings in a settings view.
+spacing.settings.row: 18
+// Above a heading in a settings view, below the section before it.
+spacing.section: 26
+// Between a step's number and its words.
+spacing.step: 8
