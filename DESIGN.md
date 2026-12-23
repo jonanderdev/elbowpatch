@@ -273,7 +273,7 @@ Open — treat as undesigned, not as solved by a familiar pattern:
 Paged writing is new ground: typing on a paged page, a phone keyboard, Markdown, an empty first page and a long title being written all still need designing.
 
 ## Screens
-The screens drawn in the Brilliant file. A screen not listed here is still only in the Figma file, and is drawn here the first time it changes.
+The screens drawn in the Brilliant file. Every screen of the Figma file was drawn here on 2026-12-23 and 2026-12-24; the Figma file stays for reference until it is retired. Its Explorations are in the Brilliant file's `Explorations/` (highlighting text, and the essay rail that is no longer in the design), drawn with the inks' own values since they are not part of the identity.
 
 - **The page** (`Screens/Write.bl`): `Page · 390`, `Page · 1440`, an essay's first page while reading. The desktop's page is drawn at its own size (the screen scale at 1). Drawn on request from the Figma file, 2026-12-23.
 - **The page, writing** (`Screens/Write.bl`): `Page · Writing · 390`, the keyboard up, the page slid up under the head's strip and fade, the writing bar beside the page button, the scroll mark at the right. The keyboard is the phone's own, drawn as a labelled block. Drawn on request from the Figma file, 2026-12-23.
