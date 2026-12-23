@@ -223,3 +223,12 @@ spacing.title-page.top.journal: 71
 spacing.month.top: 14
 // A row in the Days list: its top and bottom.
 spacing.days.row.y: 9
+
+// A choice in a sheet (the export sheet's Markdown and PDF): its corners.
+radius.option: 12
+// A choice's top and bottom.
+spacing.option: 10
+// Between a choice's word and its line.
+spacing.option.gap: 3
+// Between the launch mark and the line under it when storage won't open.
+spacing.launch: 33
