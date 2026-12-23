@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798056907076
+  gen: 1798056907088
 ---
 0e19672a269937d5 al(v) p(0,0) s(390,844) f[(e365f79bd638c848,tok(color.page,#F3F3F0))] clip "Page · 390"
   a505896f5188ccb4 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -392,4 +392,52 @@ d5815b0be03a1b95 al(v) p(3200,0) s(390,844) f[(962b5d7349e187cb,tok(color.page,#
     7669d5c9c985e097 t("Can’t save right now. Your words are still here.  Save a copy",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) p(24,27) s(fill,hug:38) ext(290,) f[(1e4ef850cd6298fa,tok(color.secondary,#676767))] "Save failed"
       spans[(50,61,$color.title)]
     03192a96a243ad48 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
+ec0e22ad54234b6d al(v,x(c),y(c)) ds(, theme(night)) p(6210,0) s(1440,900) f[(1cab5719c50546cc,tok(color.page,#0E0E0E))] clip "Page · Night · Justified, drop cap, writing · 1440"
+  8fdf05bb9aa572c9 al(v,g(16:$spacing.paragraph.desktop),pad(64:$spacing.page.top,36:$spacing.page.side.desktop,84:$spacing.page.bottom.desktop,36:$spacing.page.side.desktop)) p(450,33) s(540,834) f[] "Page"
+    b8462a1e99f43f3f al(v,pad(4.9:$spacing.title.top.desktop,0:$spacing.none,8.6:$spacing.title.bottom.desktop,0:$spacing.none)) p(36,64) s(fill,hug:50.24) ext(468,) f[] "Title"
+      23dbe0f586b035a3 t("The second draft",Literata,32.8,light,align(l),lh(1.12),ls(-0.3936px)) p(0,4.9) s(fill,hug:36.74) ext(468,) f[(d1e5a72ac3a4f2e5,tok(color.title,#E6E6E3))] $typography.title.desktop "Title"
+    fb3dd6fd692d743e al(v) p(36,130.24) s(fill,hug:148.8) ext(468,) f[] "Paragraph · drop cap"
+      3ca3699f35f14cb9 al(h) p(0,0) s(fill,hug:99.2) ext(468,) f[] "Opening lines"
+        437fefc9459c08df fr p(0,0) s(99.4,99.2) f[] "Drop cap"
+          f6887ed685e90b38 t("N",Literata:$font.family.text,122:$font.size.drop-cap.desktop,sb:$font.weight.bold,align(l),lh(1:$font.lineHeight.single)) p(0,-21) s(hug:101.63,hug:122) f[(b15647d6705d8e23,tok(color.title,#E6E6E3))] "N"
+        836184c4154845c7 t("obody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say. It has the right shape in the way a coat",Literata,16,light,align(j),lh(1.55),feat(onum)) p(99.4,0) s(fill,hug:99.2) ext(368.6,) f[(35d27210f64d9786,tok(color.secondary,#8C8C8A))] $typography.body.desktop "Paragraph"
+      478965b27856e24b t("thrown over a chair has the right shape: you can tell what it is, and you would not wear it out.",Literata,16,light,align(j),lh(1.55),feat(onum)) p(0,99.2) s(fill,hug:49.6) ext(468,) f[(9b7ce5bd565100fd,tok(color.secondary,#8C8C8A))] $typography.body.desktop "Paragraph"
+    3b50958b02448c95 t("The second draft is where the piece begins to listen to itself. A sentence that seemed clever on Tuesday turns out to be standing in front of a better one. A paragraph that took an hour to write can go in a moment, and the page is lighter for it. Most of the work is not adding. It is noticing what was already there.",Literata,16,light,align(j),lh(1.55),feat(onum)) p(36,295.04) s(fill,hug:148.81) ext(468,) f[(c7e3d0b530452aa1,tok(color.secondary,#8C8C8A))] $typography.body.desktop "Paragraph"
+    1d6b0c3d90d348ae fr p(36,459.85) s(fill,149) ext(468,) f[] "Paragraph · caret"
+      1c2d4dd25960c20d t("This is why writers keep their old pages. Not out of sentiment, or not only, but because the thing you cut on Tuesday is sometimes the thing you need on Friday. The line you were sure was wrong turns out to have been early. A good desk has a drawer for these, and a good notebook never quite throws anything away",Literata,16,light,align(j),lh(1.55),feat(onum)) p(0,0) s(468,hug:148.81) f[(27775a524815d3c1,tok(color.text,#B5B5B2))] $typography.body.desktop "Paragraph"
+      62af501f17ae2d1b r p(112,128) s(2,19) f[(f34f4b7247faedd6,tok(color.title,#E6E6E3))] rd(9999:$radius.full) "Caret"
+    d5ae2e265b9fbda5 t("The first draft is just you telling yourself the story.",EB Garamond:$font.family.quote,21.76:$font.size.quote.desktop,r:$font.weight.regular,align(c),lh(auto,1.29),italic) p(36,624.85) s(fill,hug:28.01) ext(468,) f[(fe6a23a1e9fba1b5,tok(color.text,#B5B5B2))] "Pull quote"
+    addee73a1aeeef47 t("1",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),feat(lnum,tnum)) p(266.22,782) s(hug:7.57,hug:19) f[(165f893a6b74e65e,tok(color.secondary,#8C8C8A))] abs "Folio"
+  be629de569db45b4 al(h,x(sb),y(c),pad(0:$spacing.none,20:$spacing.edge.desktop,0:$spacing.none,20:$spacing.edge.desktop)) p(0,0) s(1440,70) f[] abs "Head"
+    39d238cfa86bc9c1 inst("Path · desktop",canvas(Components),emb,al(h,y(c),g(8:$spacing.path))) mid(7f2e4b173d9b9206) p(20,13) s(hug:213.85,44) f[] "Path"
+      3f1c2789df25c364 al(h,y(c),g(8:$spacing.path)) mref(fe80ddd6709775be) p(0,0) s(hug:74.3,44) f[] "Library link"
+        c118f54a2425e035 t("§",Literata:$font.family.text,20:$font.size.home.desktop,light:$font.weight.title,align(l),lh(auto,1.5)) mref(115de77ab7eaee08) p(0,7) s(hug:12.36,hug:30) f[(2aa7cd79f21ae97f,tok(color.title,#E6E6E3))] "Mark"
+        4f16c15b80b251f9 t("Library",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(b5fa8373da6d7294) p(20.36,11) s(hug:53.94,hug:22) f[(b54f43c8efc245e8,tok(color.text,#B5B5B2))] "Word"
+      fc153ca6752bc1de t("/",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(755816ecf6cbc645) p(82.3,11) s(hug:6.41,hug:22) f[(95b07cd4e8aca6ea,tok(color.secondary,#8C8C8A))] "Slash"
+      7bdf3f4684c9c36f t("The second draft",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(6851d3b11b333143) p(96.71,11) s(hug:117.14,hug:22) f[(1639e52b47f2238d,tok(color.text,#B5B5B2))] "Name"
+    897541ce90327c9a inst("Head tools · desktop",canvas(Components),emb,al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools))) mid(f9d620c9e6d1207f) p(1138.98,13) s(hug:281.02,44) f[] "Tools"
+      fb349296b30528ab t("1 of 3 · 517 words",Literata:$font.family.text,12.5:$font.size.count.desktop,r:$font.weight.regular,align(l),lh(auto,1.52),feat(lnum,tnum)) mref(d053029028e16b73) p(6,12.5) s(hug:102.02,hug:19) f[(17dbe5c7b71b945b,tok(color.secondary,#8C8C8A))] "Count"
+      30eec7cd9d28ccb3 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools))) mref(4bdc002077f0c6b5) p(110.02,13) s(hug:13,18) f[] "Separator"
+        61717a87ab95915c r mref(9f8415eefa0ef094) p(6,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#2A2A2A))] "Line"
+      73c7e5244ea8c934 inst("Icon button",canvas(Components)) at(state(rest)) p(125.02,4) ext(36,36) mref(be431294d7a3480f) "Export"
+        override(cc013b46099186ed) slot ov[slotFollow_0eb9075e]
+          5bcf79a784340806 inst(Icon/export,canvas(Components),emb) mref(a0a4c4ec410f34f8) p(0,0) s(20,20) f[] "Icon/export"
+            1a44d3f7faf034f8 fr mref(1eda28f23c83295f) p(5,3) s(hug:10,hug:14) f[] "Glyph"
+              8e52e86d45d31e3a v(nodes[(0,0,8.5,st),(1,0,1.5,di),(2,1.5,0,di),(3,8.5,0,di),(4,10,1.5,di),(5,10,8.5,st)],edges[(0,0,1,0,0,0,0),(1,1,2,0,-0.83,-0.83,0),(2,2,3,0,0,0,0),(3,3,4,0.83,0,0,-0.83),(4,4,5,0,0,0,0)]) mref(d7f78973cf7fcf87) ov[strokes] carry[strokes] p(0,0) s(10,8.5) st[(a84f2801926f56d3,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
+              276ad6ea0a899173 v(nodes[(0,3,0,st),(1,3,10,st),(2,3,10,st),(3,6,7,st),(4,0,7,st)],edges[(0,0,1,0,0,0,0),(1,2,3,0,0,0,0),(2,2,4,0,0,0,0)]) mref(5ad101ea77ac426a) ov[strokes] carry[strokes] p(2,4) s(6,10) st[(fb00ce6465453825,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
+      d01eb3969a35d57d inst("Icon button",canvas(Components)) at(state(rest)) p(163.02,4) ext(36,36) mref(2cc9f31464652a65) "Time Machine"
+        override(cc013b46099186ed) slot ov[slotFollow_184fabd6]
+          21d7769132d45538 inst(Icon/history,canvas(Components),emb) mref(6867aa16f2d858bf) p(0,0) s(20,20) f[] "Icon/history"
+            d4e14b984b23ce84 fr mref(93966f96fa9b0383) p(4,3.99) s(hug:12,hug:12) f[] "Glyph"
+              b4e001b067407b2e v(nodes[(0,0,6.02,di),(1,1.37,9.81,mi),(2,4.83,11.88,mi),(3,8.82,11.3,mi),(4,11.53,8.32,mi),(5,11.75,4.29,mi),(6,9.37,1.03,mi),(7,5.46,0.02,mi),(8,1.8,1.72,di)],edges[(0,0,1,0,1.38,-0.88,-1.07),(1,1,2,0.88,1.07,-1.36,-0.27),(2,2,3,1.36,0.27,-1.22,0.65),(3,3,4,1.22,-0.65,-0.53,1.28),(4,4,5,0.53,-1.28,0.4,1.33),(5,5,6,-0.4,-1.33,1.15,0.78),(6,6,7,-1.15,-0.78,1.38,-0.12),(7,7,8,-1.38,0.12,0.99,-0.97)]) mref(f106277ac5281200) ov[strokes] carry[strokes] p(0,0) s(12,12) st[(aded5f700a1e48c8,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
+              ca17d1d37e93bc42 v(nodes[(0,0,0,st),(1,0,3.2,st),(2,3.2,3.2,st)],edges[(0,0,1,0,0,0,0),(1,1,2,0,0,0,0)]) mref(c9d2eb79f01cce3b) ov[strokes] carry[strokes] p(0,0.52) s(3.2,3.2) st[(85fa4f553427a7a8,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
+              d716c058c8f731b8 v(nodes[(0,0,0,st),(1,0,3.1999999999999997,st),(2,2.1999999999999993,4.6,st)],edges[(0,0,1,0,0,0,0),(1,1,2,0,0,0,0)]) mref(8034220273509d6b) ov[strokes] carry[strokes] p(6,3.02) s(2.2,4.6) st[(2d82f4609aee1d31,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
+      60fcffce4e2a13f6 inst("Icon button",canvas(Components)) at(state(rest)) p(201.02,4) ext(36,36) mref(109b040c9d22946e) "Text settings"
+        override(cc013b46099186ed) slot ov[slotFollow_48a7efeb]
+          368cd146f5493829 t("Aa",Literata:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) mref(1a76d74dacad8c24) p(-0.18,2) s(hug:20.36,hug:16) f[(e36a1dd54b4018b4,tok(color.secondary,#8C8C8A))] "Aa"
+      43a983a44dea9986 inst("Icon button",canvas(Components)) at(state(rest)) p(239.02,4) ext(36,36) mref(985182133a8e57e9) "Paper or night"
+        override(cc013b46099186ed) slot ov[slotContent]
+          f12a5062d0334d43 inst(Icon/sun,canvas(Components)) mid(b0562df2e8b1f5e2) p(0,0) ext(20,20) "Icon/sun"
+            override(6db0b90f936f1076) ov[strokes] st[(1927acf559587d70,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))]
+            override(eb9d8914c220dc99) ov[strokes] st[(32d8fb929f3383bf,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))]
 bp:end

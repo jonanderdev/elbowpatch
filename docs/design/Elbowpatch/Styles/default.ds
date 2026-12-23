@@ -181,3 +181,30 @@ spacing.quote.bottom: 11
 spacing.quote.side: 22
 // Selected text's highlight corners.
 radius.selection: 2
+
+// A row in a phone's sheet list (Contents, Days): its corners.
+radius.row: 10
+// A phone sheet list's top, and above its foot rule.
+spacing.list.top: 18
+// A phone sheet list's sides, and a row's sides.
+spacing.list.side: 10
+// A 44px list row's top and bottom.
+spacing.row.y: 11.5
+// Between a list row's title and its page number.
+spacing.row.gap: 16
+// The rail's first line from the window's top, as the right column's.
+spacing.rail.top: 76
+// The rail's right side, so its rows end at 316.
+spacing.rail.right: 12
+// The rail's foot.
+spacing.rail.bottom: 24
+// The rail's sides of a row, and between a row's title and number.
+spacing.rail.row: 12
+// Under the rail's count line, before the rows.
+spacing.rail.gap: 12
+// A title page: the title's distance from the page's top, in its upper third.
+spacing.title-page.top: 75
+// Between a title page's title and its subtitle.
+spacing.title-page.gap: 19
+// The book's name heading Contents on a phone.
+font.size.sheet.title: 17
