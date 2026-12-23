@@ -62,7 +62,7 @@ Two themes, both first-class. Paper follows light system appearance, night follo
 - **The folio:** the page number, centred under the text column in the page's foot margin, 13px, secondary grey, lining and tabular — as in a printed book (moved out of the page button on 2026-10-30). On a phone it sits level with the page button. Not on a title page, not in the journal (the day's words stand there instead), not while the tools bar or the keyboard is up, when the bar's count says the page, and not while a line shows at the foot, which needs the width.
 - **Drop cap (optional):** the first letter of the piece, four lines deep, weight 600 (SemiBold), optical size 72, title colour, upright: 138px on the phone's page at M and 122px on the desktop's, line height 1. (Three lines read too small, and at weight 500 the hairlines were light beside the text; both changed on 2026-10-27. An EB Garamond italic cap was tried and left: it broke the opening.) Where a browser lacks `initial-letter`, a floated letter of the same depth stands in.
 - **Pull quote:** one paragraph, centred, with space above and below (9px above and 11px below inside its block, 22px in at the sides on a phone); no author line in v1. Selected text takes the selection colour in blocks with 2px corners.
-- **Indented paragraphs (optional, off by default):** as in a printed book, each paragraph's first line steps in by 1.5em and the space between paragraphs goes. The first paragraph of a piece or chapter, and the one after a pull quote, start flush.
+- **Indented paragraphs (optional, off by default):** as in a printed book, each paragraph's first line steps in by 1.5em and the space between paragraphs goes. The first paragraph of a piece or chapter, and the one after a pull quote, start flush. The space under the title stays.
 - **Italic in the text:** EB Garamond italic, as the pull quote — scaled to 1.17em so its x-height matches Literata's, with line-height 1 so it sits on the same baseline and never moves the leading. Bold in the text is Literata at 600. In the writing bar and the selection menu, *B* and *I* are Literata letters at 17px, in the title colour.
 - **Numbers in controls** (the folio, the word count) are lining and tabular, so they do not jump. The count is 12px in the phone's tools bar and 12.5px in the desktop's head.
 - **Thousands take a dot, European style:** 1.240 words, never 1,240.
@@ -284,6 +284,9 @@ The screens drawn in the Brilliant file. A screen not listed here is still only 
 - **The page, italic and bold** (`Screens/Write.bl`): `Page · Italic and bold · 390`. Drawn on request from the Figma file, 2026-12-23.
 - **The page, page 2 with a pull quote** (`Screens/Write.bl`): `Page · Page 2, pull quote · 390`, the running head as plain text. Drawn on request from the Figma file, 2026-12-23.
 - **The page, a selection** (`Screens/Write.bl`): `Page · Selection · 390`, a line selected, the selection menu over it with the pull quote pressed. Drawn on request from the Figma file, 2026-12-23.
+- **The page, justified with a drop cap** (`Screens/Write.bl`): `Page · Justified, drop cap · 390`. Drawn on request from the Figma file, 2026-12-24.
+- **The page, indented paragraphs** (`Screens/Write.bl`): `Page · Indented paragraphs · 390`. The 1.5em first-line indent is drawn as an em space and an en space, since the design file's indent runs past the box. Drawn on request from the Figma file, 2026-12-24.
+- **The page, a save failed** (`Screens/Write.bl`): `Page · Save failed · 390`, the line at the foot in place of the folio, 24px in and 16px from the page button. Drawn on request from the Figma file, 2026-12-24.
 
 ## Components
 In the Brilliant file's `Components.bl`:
