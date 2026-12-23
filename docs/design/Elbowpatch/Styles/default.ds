@@ -283,3 +283,10 @@ stroke.dash: 4
 
 // A line at the foot that wraps to two lines on a phone: its corners stay a 44px bar's.
 radius.line: 22
+
+// The extra space above a kind's heading on the shelf.
+spacing.shelf.kind: 28
+// Above a shelf row of objects.
+spacing.shelf.top: 8
+// A journal object's right side, clear of its band.
+spacing.shelf.band: 26
