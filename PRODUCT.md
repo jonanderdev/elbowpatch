@@ -82,5 +82,5 @@ Elbowpatch has visual output, and its look is defined in [DESIGN.md](DESIGN.md),
   - the Time Machine;
   - the sheets over the page: Contents, Days, text settings, export and import, confirmations;
   - Settings, and About & privacy.
-- **Printed pieces:** the PDF of an essay, a journal or a book, with its title page and printed pages.
+- **Printed pieces:** the PDF of an essay, a journal or a book: its printed pages, and a book's or a journal's title page.
 - **The mark:** the app icon, the wordmark, and the picture shown when a link to the app is shared.
