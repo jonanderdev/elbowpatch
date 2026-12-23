@@ -290,3 +290,8 @@ spacing.shelf.kind: 28
 spacing.shelf.top: 8
 // A journal object's right side, clear of its band.
 spacing.shelf.band: 26
+
+// The moment bar's sides when it holds one line (nothing earlier, an error), clear of ✕.
+spacing.moment.side: 44
+// The moment bar's top.
+spacing.moment.top: 12
