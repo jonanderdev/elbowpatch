@@ -137,3 +137,38 @@ visibility.clear: 0
 spacing.bar: 4
 // Before the count at the start of the phone's tools bar.
 spacing.count: 10
+
+// The Paper swatch in a theme choice: always the paper page, in either theme.
+color.swatch.paper: #f3f3f0
+// The Night swatch: always the night page.
+color.swatch.night: #0e0e0e
+// A swatch's 1px edge, mid grey so both swatches show on either page.
+color.swatch.edge: #808080
+// A sheet's corners: text settings, export, Contents, Days.
+radius.sheet: 20
+// A segmented control's track.
+radius.segmented: 14
+// A segment inside it.
+radius.segment: 11
+// A sheet's sides and top.
+spacing.sheet: 20
+// A sheet's bottom.
+spacing.sheet.bottom: 16
+// Between a sheet's rows.
+spacing.sheet.row: 14
+// A setting's name above its control.
+spacing.setting: 6
+// A segmented control's inset, and a switch's thumb inset.
+spacing.segmented: 3
+// A segment's sides.
+spacing.segment: 8
+// A phone's sheet from the screen's sides, and above the tools bar.
+spacing.sheet.edge: 12
+// Above Done, under the sheet's foot rule.
+spacing.sheet.foot: 12
+// Words in a sheet: options, switch names.
+font.size.sheet: 14
+// Text size choices, each A at the size it gives.
+font.size.sample.small: 14
+font.size.sample.medium: 18
+font.size.sample.large: 23
