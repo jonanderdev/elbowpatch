@@ -295,3 +295,37 @@ spacing.shelf.band: 26
 spacing.moment.side: 44
 // The moment bar's top.
 spacing.moment.top: 12
+
+// Body text around the page on desktop: the library and settings, which the screen scale never touches.
+font.size.body.ui.desktop: 19
+// A view's title in settings on desktop: 2.05 × 19.
+font.size.title.ui.desktop: 38.95
+// The printed page is always plain white, whatever the theme.
+color.print: #ffffff
+// Printed body, in points.
+font.size.print.body: 11
+// Printed piece and chapter titles: 2.05 × the printed body.
+font.size.print.title: 22.55
+// A printed title page's title: 3 × the printed body.
+font.size.print.title-page: 33
+// A printed subtitle: 1.15 × the printed body.
+font.size.print.subtitle: 12.65
+// The page number on the printed page.
+font.size.print.folio: 9
+// The running head and the Contents heading on the printed page.
+font.size.print.head: 8.5
+// Between printed paragraphs: one line of the leading.
+spacing.print.paragraph: 17.05
+// Between Contents rows on the printed page.
+spacing.print.row: 6
+// Under a view's title in settings.
+spacing.view.title: 22
+// Under a view's lead sentence in settings.
+spacing.view.lead: 29
+// Above a note under settings rows.
+spacing.view.note: 25
+// A setting row's name: 1.12 × the phone's body.
+font.size.row.name: 20.16
+
+// Notes, labels and sheet lines at 13px or 15px: a tighter leading than the body.
+font.lineHeight.note: 1.4
