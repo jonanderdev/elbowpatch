@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved, write } from './helpers'
+import { caretToEnd, saved, savedName, write } from './helpers'
 
 /** The title field the stored place names, if any. */
 const storedField = (page: Page): Promise<string | undefined> =>
@@ -53,7 +53,7 @@ test('rename and export from the piece menu', async ({ page }) => {
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: /Markdown/ }).click()
   const file = await download
-  expect(file.suggestedFilename()).toBe('A better name.md')
+  expect(savedName(file)).toBe('A better name.md')
   await expect(page.getByRole('status').filter({ hasText: 'Saved as A better name.md.' })).toBeVisible()
 
   await page.reload()

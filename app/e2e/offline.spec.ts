@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved } from './helpers'
+import { caretToEnd, openTools, saved, savedName } from './helpers'
 
 test('opens and keeps writing with no network', async ({ page, context }) => {
   await page.goto('./')
@@ -100,7 +100,7 @@ test.describe('with no worker to fetch for the page', () => {
     await context.unroute(PDF_CODE)
     const download = page.waitForEvent('download', { timeout: 60_000 })
     await page.getByRole('button', { name: /PDF/ }).click()
-    expect((await download).suggestedFilename()).toBe('On a train.pdf')
+    expect(savedName(await download)).toBe('On a train.pdf')
     await expect(page.getByRole('status').filter({ hasText: 'Saved as On a train.pdf.' })).toBeVisible()
   })
 
@@ -126,7 +126,7 @@ test.describe('with no worker to fetch for the page', () => {
 
     const download = page.waitForEvent('download', { timeout: 60_000 })
     await page.getByRole('button', { name: /PDF/ }).click()
-    expect((await download).suggestedFilename()).toBe('On a train.pdf')
+    expect(savedName(await download)).toBe('On a train.pdf')
   })
 
   test('a failure that is not the code or a font failing to load says it failed, even when the browser reports it is offline', async ({ page, context }) => {
@@ -166,7 +166,7 @@ test('a first PDF fetches its code and fonts, and later PDFs work offline', asyn
   await openExport(page)
   const download = page.waitForEvent('download', { timeout: 60_000 })
   await page.getByRole('button', { name: /PDF/ }).click()
-  expect((await download).suggestedFilename()).toBe('On a train.pdf')
+  expect(savedName(await download)).toBe('On a train.pdf')
 
   // What a PDF asks the network for: files from the app's own assets, by GET, and nothing sent.
   const asked = seen.slice(mark)
@@ -193,7 +193,7 @@ test('a first PDF fetches its code and fonts, and later PDFs work offline', asyn
   await openExport(page)
   const again = page.waitForEvent('download', { timeout: 60_000 })
   await page.getByRole('button', { name: /PDF/ }).click()
-  expect((await again).suggestedFilename()).toBe('On a train.pdf')
+  expect(savedName(await again)).toBe('On a train.pdf')
 })
 
 test('code that was fetched again after a failure is kept too, and later PDFs work offline', async ({ page, context, browserName }) => {
@@ -215,7 +215,7 @@ test('code that was fetched again after a failure is kept too, and later PDFs wo
   // The second try asks for the code under another address, and it is kept all the same.
   const download = page.waitForEvent('download', { timeout: 60_000 })
   await page.getByRole('button', { name: /PDF/ }).click()
-  expect((await download).suggestedFilename()).toBe('On a train.pdf')
+  expect(savedName(await download)).toBe('On a train.pdf')
   await expect
     .poll(async () => {
       const held = Object.values(await cached(page)).flat()
@@ -230,5 +230,5 @@ test('code that was fetched again after a failure is kept too, and later PDFs wo
   await openExport(page)
   const again = page.waitForEvent('download', { timeout: 60_000 })
   await page.getByRole('button', { name: /PDF/ }).click()
-  expect((await again).suggestedFilename()).toBe('On a train.pdf')
+  expect(savedName(await again)).toBe('On a train.pdf')
 })

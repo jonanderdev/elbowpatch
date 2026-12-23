@@ -214,6 +214,8 @@ test('Copy puts the passage on the clipboard and leaves the Time Machine open', 
 })
 
 test('it works from a long piece, on the page the passage lands on', async ({ page }) => {
+  // Typing forty paragraphs twice, key by key, takes WebKit and Firefox close to the usual 30 seconds.
+  test.slow()
   const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} goes on for a while, so that the text fills more than one page.`)
   const old = ['First.', 'Second has the lost words in it.', ...filler].join('\n')
   const now = ['First.', 'Second has in it.', ...filler].join('\n')

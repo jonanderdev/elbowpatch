@@ -38,6 +38,36 @@ async function goTo(page: Page, name: string): Promise<void> {
   await contents(page).locator('.contents-row', { hasText: name }).click()
   await expect(page.locator('.title')).toHaveText(name)
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  await arrived(page, name)
+}
+
+/**
+ * Waits until the chapter's arrival is stored: once the chapter left has had its last save, the one chosen
+ * takes a moment and keeps the writer's place in it. Typed before that, the first letters would be in that
+ * moment, later than everything before it, and the Time Machine would open there.
+ */
+async function arrived(page: Page, name: string): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (name) =>
+          new Promise<boolean>((done) => {
+            const opened = indexedDB.open('elbowpatch')
+            opened.onerror = () => done(false)
+            opened.onsuccess = () => {
+              const all = opened.result.transaction('pieces').objectStore('pieces').getAll()
+              all.onsuccess = () => {
+                opened.result.close()
+                const pieces = all.result as { sections: { sectionId: string; title: string }[]; place?: { sectionId: string } }[]
+                done(pieces.some((p) => p.place !== undefined && p.sections.find((s) => s.title === name)?.sectionId === p.place.sectionId))
+              }
+              all.onerror = () => done(false)
+            }
+          }),
+        name,
+      ),
+    )
+    .toBe(true)
 }
 
 /** Words at the end of the open chapter. */

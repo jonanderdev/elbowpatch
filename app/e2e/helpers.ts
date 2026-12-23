@@ -1,4 +1,19 @@
-import { expect, type Page } from '@playwright/test'
+import { type Download, expect, type Page } from '@playwright/test'
+
+// The machine running the tests: the keys and the browsers differ by system.
+declare const process: { platform: string }
+const mac = process.platform === 'darwin'
+
+/** To the start or end of the text, as the system has it: ⌘ and an arrow on a Mac, Ctrl and Home or End elsewhere (there Ctrl and an arrow move by paragraph). */
+export const TO_START: string = mac ? 'Meta+ArrowUp' : 'Control+Home'
+export const TO_END: string = mac ? 'Meta+ArrowDown' : 'Control+End'
+
+/** The name a download is saved under. WebKit on Linux gives its spaces as underscores; Safari keeps the name the app gave. */
+export function savedName(download: Download): string {
+  const name = download.suggestedFilename()
+  const webkit = download.page().context().browser()?.browserType().name() === 'webkit'
+  return webkit && process.platform === 'linux' ? name.replaceAll('_', ' ') : name
+}
 
 /** Puts the caret at the end of the text. (End scrolls instead on macOS WebKit.) */
 export async function caretToEnd(page: Page): Promise<void> {

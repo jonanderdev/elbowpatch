@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import manifest from '../package.json' with { type: 'json' }
-import { openTools, saved, write } from './helpers'
+import { openTools, saved, savedName, write } from './helpers'
 
 async function essay(page: Page, title: string, text: string) {
   await page.goto('./#/')
@@ -30,7 +30,7 @@ test('export everything, and bring it all back in another browser', async ({ pag
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export' }).click()
   const file = await download
-  expect(file.suggestedFilename()).toMatch(/^Elbowpatch \d{1,2} \w+ \d{4}\.zip$/)
+  expect(savedName(file)).toMatch(/^Elbowpatch \d{1,2} \w+ \d{4}\.zip$/)
   await expect(page.getByText(/^Everything is in Elbowpatch .*\.zip\.$/)).toBeVisible()
   const path = await file.path()
 
@@ -172,7 +172,7 @@ test('no storage warning; a quiet export reminder after 30 days without a copy',
   await expect(reminder).toContainText('Last exported 5 weeks ago')
   const download = page.waitForEvent('download')
   await reminder.getByRole('button', { name: 'Export' }).click()
-  expect((await download).suggestedFilename()).toMatch(/^Elbowpatch .*\.zip$/)
+  expect(savedName(await download)).toMatch(/^Elbowpatch .*\.zip$/)
   await expect(page.getByText(/^Everything is in Elbowpatch .*\.zip\.$/)).toBeVisible()
   await expect(reminder).toHaveCount(0)
 })
