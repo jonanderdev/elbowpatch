@@ -21,7 +21,8 @@ color.selection { $default: #d6d6d0, theme.night: #3a3a38 }     // selected text
 
 // Type. Literata for titles, body and labels; EB Garamond italic for pull quotes
 // and italic in the text only. Nothing else.
-font.family.text: Literata                 // every title, the body and every label
+// The body and every label: Literata at its text size, one fixed cut per weight (Brilliant cannot set a variable font's optical size).
+font.family.text: "Elbowpatch Text"
 font.family.quote: "EB Garamond"           // italic only: pull quotes, and italic in the text at 1.17em
 
 font.size.body.phone: 18                   // body on the phone's page at M (S 16, L 20)
@@ -62,8 +63,8 @@ font.letterSpacing.title: -0.012           // titles, slightly tightened
 
 typography.body.phone: { fontFamily: font.family.text, fontSize: font.size.body.phone, fontWeight: font.weight.body, lineHeight: font.lineHeight.text }
 typography.body.desktop: { fontFamily: font.family.text, fontSize: font.size.body.desktop, fontWeight: font.weight.body, lineHeight: font.lineHeight.text }
-typography.title.phone: { fontFamily: font.family.text, fontSize: font.size.title.phone, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
-typography.title.desktop: { fontFamily: font.family.text, fontSize: font.size.title.desktop, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
+typography.title.phone: { fontFamily: font.family.title, fontSize: font.size.title.phone, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
+typography.title.desktop: { fontFamily: font.family.title, fontSize: font.size.title.desktop, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
 
 // Space. Margins of the page before the screen scale, and the distances at the screen's edges.
 spacing.page.top: 64                       // above the text, phone and desktop
@@ -341,3 +342,6 @@ spacing.step: 8
 
 // The library rail's top line from the window's top: 13 + half of its 44 centres it at 35, as every head.
 spacing.rail.head: 13
+
+// Titles, title pages, § and the drop cap: Literata at its display size.
+font.family.title: "Elbowpatch Title"
