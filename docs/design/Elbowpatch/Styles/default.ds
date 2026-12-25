@@ -338,3 +338,6 @@ spacing.settings.row: 18
 spacing.section: 26
 // Between a step's number and its words.
 spacing.step: 8
+
+// The library rail's top line from the window's top: 13 + half of its 44 centres it at 35, as every head.
+spacing.rail.head: 13

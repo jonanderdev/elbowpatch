@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798056907088
+  gen: 1798056907104
 ---
 0e19672a269937d5 al(v) p(0,0) s(390,844) f[(e365f79bd638c848,tok(color.page,#F3F3F0))] clip "Page · 390"
   a505896f5188ccb4 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -26,7 +26,13 @@ fb2395cb7bd82582 al(v,x(c),y(c)) p(430,0) s(1440,900) f[(4aa6c69ae4776519,tok(co
     466d09356f733bdb t("The first draft is just you telling yourself the story.",EB Garamond:$font.family.quote,21.76:$font.size.quote.desktop,r:$font.weight.regular,align(c),lh(auto,1.29),italic) p(36,599.86) s(fill,hug:28.01) ext(468,) f[(76b1be09b47809ca,tok(color.text,#1F1F1F))] "Pull quote"
     08a4153d7001483b t("1",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),feat(lnum,tnum)) p(266.22,782) s(hug:7.57,hug:19) f[(1c88f4913cd9aaaf,tok(color.secondary,#676767))] abs "Folio"
   8ff086feb01e7f9c al(h,x(sb),y(c),pad(0:$spacing.none,20:$spacing.edge.desktop,0:$spacing.none,20:$spacing.edge.desktop)) p(0,0) s(1440,70) f[] abs "Head"
-    1a463ef27ca0cba9 inst("Path · desktop",canvas(Components)) mid(7f2e4b173d9b9206) p(20,13) ext(213.85,44) "Path"
+    1a463ef27ca0cba9 inst("Path · desktop",canvas(Components),emb,al(h,y(c),g(8:$spacing.path))) mid(7f2e4b173d9b9206) p(20,13) s(hug:213.85,44) f[] "Path"
+      6d2fd5d77aecf935 al(h,y(c),g(8:$spacing.path)) mref(fe80ddd6709775be) p(0,0) s(hug:74.3,44) f[] "Library link"
+        22250b73a035072c al(v,pad(0:$spacing.none,0:$spacing.none,4:$spacing.row,0:$spacing.none)) mref(cbeeec770690124e) p(0,5) s(hug:12.36,hug:34) f[] "Home"
+          455ea18961e4c63c t("§",Literata:$font.family.text,20:$font.size.home.desktop,light:$font.weight.title,align(l),lh(auto,1.5)) mref(115de77ab7eaee08) p(0,0) s(hug:12.36,hug:30) f[(2aa7cd79f21ae97f,tok(color.title,#1F1F1F))] "Mark"
+        0e5e57043b75ade4 t("Library",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(b5fa8373da6d7294) p(20.36,11) s(hug:53.94,hug:22) f[(b54f43c8efc245e8,tok(color.text,#1F1F1F))] "Word"
+      43fe743a4ac6eceb t("/",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(755816ecf6cbc645) p(82.3,11) s(hug:6.41,hug:22) f[(95b07cd4e8aca6ea,tok(color.secondary,#676767))] "Slash"
+      72bd285a7bb55567 t("The second draft",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(6851d3b11b333143) p(96.71,11) s(hug:117.14,hug:22) f[(1639e52b47f2238d,tok(color.text,#1F1F1F))] "Name"
     4a96e2b8e6768c39 inst("Head tools · desktop",canvas(Components),emb,al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools))) mid(f9d620c9e6d1207f) p(1138.98,13) s(hug:281.02,44) f[] "Tools"
       5d26bb095c9ebfa4 t("1 of 3 · 517 words",Literata:$font.family.text,12.5:$font.size.count.desktop,r:$font.weight.regular,align(l),lh(auto,1.52),feat(lnum,tnum)) mref(d053029028e16b73) p(6,12.5) s(hug:102.02,hug:19) f[(17dbe5c7b71b945b,tok(color.secondary,#676767))] "Count"
       9cb0036f1df28356 inst("Bar separator",canvas(Components)) p(110.02,13) ext(13,18) mref(4bdc002077f0c6b5) "Separator"
@@ -94,8 +100,8 @@ fb2395cb7bd82582 al(v,x(c),y(c)) p(430,0) s(1440,900) f[(4aa6c69ae4776519,tok(co
     42af82050bb40f89 t("The phone's own keyboard",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),italic) p(111.67,140.5) s(hug:166.67,hug:19) f[(5569fe89901681cb,tok(color.secondary,#676767))] "Label"
 58a2257a88e8ad88 al(v) ds(, theme(night)) p(2340,0) s(390,844) f[(96dbee0317fc659b,tok(color.page,#0E0E0E))] clip "Page · Night · Writing · 390"
   2db13c512c676e90 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
-    67af8badeee5740a inst("Home mark",canvas(Components),emb,al(v,x(c),y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none))) mid(ffa1af70188e3cc2) p(24,10) s(44,44) f[] "Home"
-      9e0f5159142308a3 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(15.2,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#E6E6E3))] "Mark"
+    67af8badeee5740a inst("Home mark",canvas(Components),emb,al(v,y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none))) mid(ffa1af70188e3cc2) p(24,10) s(44,44) f[] "Home"
+      9e0f5159142308a3 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(0,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#E6E6E3))] "Mark"
   7f2157fac6a8971c al(v,g(18:$spacing.paragraph.phone),pad(0:$spacing.none,24:$spacing.page.side.phone,0:$spacing.none,24:$spacing.page.side.phone)) p(0,64) s(fill,688) ext(390,) f[] clip "Page"
     377b6462371bb525 al(v,pad(5.5:$spacing.title.top.phone,0:$spacing.none,9.7:$spacing.title.bottom.phone,0:$spacing.none)) p(24,0) s(fill,hug:56.53) ext(342,) f[] "Title"
       64725e37c2616517 t("The second draft",Literata,36.9,light,align(l),lh(1.12),ls(-0.4428px)) p(0,5.5) s(fill,hug:41.33) ext(342,) f[(287e4f2a7810562d,tok(color.title,#E6E6E3))] $typography.title.phone "Title"
@@ -241,8 +247,8 @@ d644e1c64139c5f1 al(v) p(2770,0) s(390,844) f[(a24cf62cbe4d0439,tok(color.page,#
         861aac242a757f29 t("Done",Literata:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(a637481126575ed0) p(0,4) s(hug:32.7,hug:19) f[(40632ec01ecda04b,tok(color.secondary,#676767))] "Done"
 fdc2e604ab68838f al(v) ds(, theme(night)) p(2770,0) s(390,844) f[(20fb90fc0536dfff,tok(color.page,#0E0E0E))] clip "Page · Night · Tools open · 390"
   ffbd324866e69ff2 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
-    43f0051ebb34a83a inst("Home mark",canvas(Components),emb,al(v,x(c),y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none))) mid(ffa1af70188e3cc2) p(24,10) s(44,44) f[] "Home"
-      bddfdd2c2427b4d2 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(15.2,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#E6E6E3))] "Mark"
+    43f0051ebb34a83a inst("Home mark",canvas(Components),emb,al(v,y(c),pad(0:$spacing.none,0:$spacing.none,7:$spacing.home.raise,0:$spacing.none))) mid(ffa1af70188e3cc2) p(24,10) s(44,44) f[] "Home"
+      bddfdd2c2427b4d2 t("§",Literata:$font.family.text,22:$font.size.home.phone,light:$font.weight.title,align(l),lh(auto,1.5)) mref(39d9fca225b60a16) p(0,2) s(hug:13.6,hug:33) f[(1c234931581d4c7a,tok(color.title,#E6E6E3))] "Mark"
   b44a8498ac32cc90 al(v,g(18:$spacing.paragraph.phone),pad(0:$spacing.none,24:$spacing.page.side.phone,0:$spacing.none,24:$spacing.page.side.phone)) p(0,64) s(fill,688) ext(390,) f[] clip "Page"
     25258fbbe2491818 al(v,pad(5.5:$spacing.title.top.phone,0:$spacing.none,9.7:$spacing.title.bottom.phone,0:$spacing.none)) p(24,0) s(fill,hug:56.53) ext(342,) f[] "Title"
       cd91b27fadf49b5f t("The second draft",Literata,36.9,light,align(l),lh(1.12),ls(-0.4428px)) p(0,5.5) s(fill,hug:41.33) ext(342,) f[(5950f1e1b890fd3b,tok(color.title,#E6E6E3))] $typography.title.phone "Title"
@@ -411,7 +417,8 @@ ec0e22ad54234b6d al(v,x(c),y(c)) ds(, theme(night)) p(6210,0) s(1440,900) f[(1ca
   be629de569db45b4 al(h,x(sb),y(c),pad(0:$spacing.none,20:$spacing.edge.desktop,0:$spacing.none,20:$spacing.edge.desktop)) p(0,0) s(1440,70) f[] abs "Head"
     39d238cfa86bc9c1 inst("Path · desktop",canvas(Components),emb,al(h,y(c),g(8:$spacing.path))) mid(7f2e4b173d9b9206) p(20,13) s(hug:213.85,44) f[] "Path"
       3f1c2789df25c364 al(h,y(c),g(8:$spacing.path)) mref(fe80ddd6709775be) p(0,0) s(hug:74.3,44) f[] "Library link"
-        c118f54a2425e035 t("§",Literata:$font.family.text,20:$font.size.home.desktop,light:$font.weight.title,align(l),lh(auto,1.5)) mref(115de77ab7eaee08) p(0,7) s(hug:12.36,hug:30) f[(2aa7cd79f21ae97f,tok(color.title,#E6E6E3))] "Mark"
+        44aba0377aa78463 al(v,pad(0:$spacing.none,0:$spacing.none,4:$spacing.row,0:$spacing.none)) mref(cbeeec770690124e) p(0,5) s(hug:12.36,hug:34) f[] "Home"
+          c118f54a2425e035 t("§",Literata:$font.family.text,20:$font.size.home.desktop,light:$font.weight.title,align(l),lh(auto,1.5)) mref(115de77ab7eaee08) p(0,0) s(hug:12.36,hug:30) f[(2aa7cd79f21ae97f,tok(color.title,#E6E6E3))] "Mark"
         4f16c15b80b251f9 t("Library",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(b5fa8373da6d7294) p(20.36,11) s(hug:53.94,hug:22) f[(b54f43c8efc245e8,tok(color.text,#B5B5B2))] "Word"
       fc153ca6752bc1de t("/",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(755816ecf6cbc645) p(82.3,11) s(hug:6.41,hug:22) f[(95b07cd4e8aca6ea,tok(color.secondary,#8C8C8A))] "Slash"
       7bdf3f4684c9c36f t("The second draft",Literata:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(6851d3b11b333143) p(96.71,11) s(hug:117.14,hug:22) f[(1639e52b47f2238d,tok(color.text,#B5B5B2))] "Name"
