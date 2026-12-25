@@ -345,3 +345,9 @@ spacing.rail.head: 13
 
 // Titles, title pages, § and the drop cap: Literata at its display size.
 font.family.title: "Elbowpatch Title"
+
+// A piece's name in the library, and a place's in Backup & sync.
+font.lineHeight.piece: 1.3
+
+// Above the Safari note at the foot of a phone's library.
+spacing.library.note: 40
