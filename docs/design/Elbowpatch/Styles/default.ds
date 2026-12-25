@@ -21,7 +21,8 @@ color.selection { $default: #d6d6d0, theme.night: #3a3a38 }     // selected text
 
 // Type. Literata for titles, body and labels; EB Garamond italic for pull quotes
 // and italic in the text only. Nothing else.
-font.family.text: Literata                 // every title, the body and every label
+// The body and every label: Literata at its text size, one fixed cut per weight (Brilliant cannot set a variable font's optical size).
+font.family.text: "Elbowpatch Text"
 font.family.quote: "EB Garamond"           // italic only: pull quotes, and italic in the text at 1.17em
 
 font.size.body.phone: 18                   // body on the phone's page at M (S 16, L 20)
@@ -62,8 +63,8 @@ font.letterSpacing.title: -0.012           // titles, slightly tightened
 
 typography.body.phone: { fontFamily: font.family.text, fontSize: font.size.body.phone, fontWeight: font.weight.body, lineHeight: font.lineHeight.text }
 typography.body.desktop: { fontFamily: font.family.text, fontSize: font.size.body.desktop, fontWeight: font.weight.body, lineHeight: font.lineHeight.text }
-typography.title.phone: { fontFamily: font.family.text, fontSize: font.size.title.phone, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
-typography.title.desktop: { fontFamily: font.family.text, fontSize: font.size.title.desktop, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
+typography.title.phone: { fontFamily: font.family.title, fontSize: font.size.title.phone, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
+typography.title.desktop: { fontFamily: font.family.title, fontSize: font.size.title.desktop, fontWeight: font.weight.title, lineHeight: font.lineHeight.title, letterSpacing: font.letterSpacing.title }
 
 // Space. Margins of the page before the screen scale, and the distances at the screen's edges.
 spacing.page.top: 64                       // above the text, phone and desktop
@@ -85,3 +86,268 @@ radius.card: 16                            // the wordmark card
 stroke.width.hairline: 1                   // a surface's edge, separators, word-button outlines, the tape's ticks
 stroke.width.icon: 1.5                     // every icon's stroke; the tape's marker
 stroke.width.focus: 2                      // the focus ring, offset 2
+
+// The lift under a surface: the page button, bars, sheets, menus. Deeper at night, where a step on black reads smaller.
+shadow.lift { $default: [ drop(y: 1, blur: 2, color: #0000000A), drop(y: 8, blur: 28, color: #00000014) ], theme.night: [ drop(y: 1, blur: 2, color: #00000066), drop(y: 10, blur: 32, color: #00000080) ] }
+// A selected segment and a switch's thumb, in both themes.
+shadow.segment: [ drop(y: 1, blur: 2, color: #00000014) ]
+// The drop cap, Literata SemiBold, line height 1: the first letter, four lines deep.
+font.size.drop-cap.phone: 138
+// The drop cap on the desktop's page.
+font.size.drop-cap.desktop: 122
+// Italic in the text: EB Garamond italic at 1.17 × the phone's body, so its x-height matches Literata's.
+font.size.italic.phone: 21.06
+// Italic in the text at 1.17 × the desktop's body.
+font.size.italic.desktop: 18.72
+// The kind marks: & for a book, the date's ordinal for the journal, ¶ for an essay.
+font.size.mark: 19
+
+// No space: one side of an uneven padding.
+spacing.none: 0
+// Between paragraphs on the phone's page at M: 1em, no indent.
+spacing.paragraph.phone: 18
+// Between paragraphs on the desktop's page at M: 1em.
+spacing.paragraph.desktop: 16
+// Above a title's line on the phone's page: 0.149em of the title.
+spacing.title.top.phone: 5.5
+// Below a title's line on the phone's page, before the paragraph gap: 0.263em of the title.
+spacing.title.bottom.phone: 9.7
+// Above a title's line on the desktop's page.
+spacing.title.top.desktop: 4.9
+// Below a title's line on the desktop's page.
+spacing.title.bottom.desktop: 8.6
+// § is raised in its 44px tap area so its ink centres on the line.
+spacing.home.raise: 7
+// Between the icon buttons in a head or a bar.
+spacing.button: 2
+// The inner edge of a group of tools: the head's tools, a bar's ends.
+spacing.tools: 6
+// The count in the desktop head ("1 of 3 · 517 words").
+font.size.count.desktop: 12.5
+// The count in the phone's tools bar.
+font.size.count.phone: 12
+// Aa, the text settings button's face.
+font.size.aa: 16
+
+// B and I in the writing bar and the selection menu: Literata letters, not drawn icons.
+font.size.glyph: 17
+// Fully clear: the far end of a fade.
+visibility.clear: 0
+
+// The phone's tools bar: its ends, and either side of its separators.
+spacing.bar: 4
+// Before the count at the start of the phone's tools bar.
+spacing.count: 10
+
+// The Paper swatch in a theme choice: always the paper page, in either theme.
+color.swatch.paper: #f3f3f0
+// The Night swatch: always the night page.
+color.swatch.night: #0e0e0e
+// A swatch's 1px edge, mid grey so both swatches show on either page.
+color.swatch.edge: #808080
+// A sheet's corners: text settings, export, Contents, Days.
+radius.sheet: 20
+// A segmented control's track.
+radius.segmented: 14
+// A segment inside it.
+radius.segment: 11
+// A sheet's sides and top.
+spacing.sheet: 20
+// A sheet's bottom.
+spacing.sheet.bottom: 16
+// Between a sheet's rows.
+spacing.sheet.row: 14
+// A setting's name above its control.
+spacing.setting: 6
+// A segmented control's inset, and a switch's thumb inset.
+spacing.segmented: 3
+// A segment's sides.
+spacing.segment: 8
+// A phone's sheet from the screen's sides, and above the tools bar.
+spacing.sheet.edge: 12
+// Above Done, under the sheet's foot rule.
+spacing.sheet.foot: 12
+// Words in a sheet: options, switch names.
+font.size.sheet: 14
+// Text size choices, each A at the size it gives.
+font.size.sample.small: 14
+font.size.sample.medium: 18
+font.size.sample.large: 23
+
+// A pull quote's space above, inside its block.
+spacing.quote.top: 9
+// A pull quote's space below.
+spacing.quote.bottom: 11
+// A pull quote's sides on the phone's page.
+spacing.quote.side: 22
+// Selected text's highlight corners.
+radius.selection: 2
+
+// A row in a phone's sheet list (Contents, Days): its corners.
+radius.row: 10
+// A phone sheet list's top, and above its foot rule.
+spacing.list.top: 18
+// A phone sheet list's sides, and a row's sides.
+spacing.list.side: 10
+// A 44px list row's top and bottom.
+spacing.row.y: 11.5
+// Between a list row's title and its page number.
+spacing.row.gap: 16
+// The rail's first line from the window's top, as the right column's.
+spacing.rail.top: 76
+// The rail's right side, so its rows end at 316.
+spacing.rail.right: 12
+// The rail's foot.
+spacing.rail.bottom: 24
+// The rail's sides of a row, and between a row's title and number.
+spacing.rail.row: 12
+// Under the rail's count line, before the rows.
+spacing.rail.gap: 12
+// A title page: the title's distance from the page's top, in its upper third.
+spacing.title-page.top: 75
+// Between a title page's title and its subtitle.
+spacing.title-page.gap: 19
+// The book's name heading Contents on a phone.
+font.size.sheet.title: 17
+
+// The journal's text start on the phone's page, clear of its margin rule.
+spacing.journal.phone: 44
+// The journal's text start on the desktop's page.
+spacing.journal.desktop: 56
+// The journal's margin rule on a phone: 24px in, under §.
+spacing.journal.rule.phone: 24
+// The journal's margin rule on desktop: 28px left of the text.
+spacing.journal.rule.desktop: 28
+// A journal's title page: the name's distance from the page's top.
+spacing.title-page.top.journal: 71
+// The Days month sheet's top.
+spacing.month.top: 14
+// A row in the Days list: its top and bottom.
+spacing.days.row.y: 9
+
+// A choice in a sheet (the export sheet's Markdown and PDF): its corners.
+radius.option: 12
+// A choice's top and bottom.
+spacing.option: 10
+// Between a choice's word and its line.
+spacing.option.gap: 3
+// Between the launch mark and the line under it when storage won't open.
+spacing.launch: 33
+
+// A piece's title in a library row on a phone: 1.12 × the phone's body.
+font.size.piece.phone: 20.16
+// A piece's title in a library row on desktop.
+font.size.piece.desktop: 21.28
+// The two lines from where you stopped, in the Continue card on a phone.
+font.size.excerpt.phone: 16
+// The Continue card's excerpt on desktop.
+font.size.excerpt.desktop: 16.9
+// The library's sides on a phone, and a row's inner sides and top.
+spacing.library: 12
+// Under a group heading in the library.
+spacing.library.heading: 5
+// The extra space above a kind's heading, so kinds stand clearly apart.
+spacing.library.kind: 47
+// Under the Continue card, before the first kind.
+spacing.library.continue: 32
+// The Continue card's top.
+spacing.card.top: 12
+// The Continue card's right side.
+spacing.card.right: 14
+// The Continue card's bottom.
+spacing.card.bottom: 10
+// The Continue card's left side.
+spacing.card.left: 16
+// Between the Continue card's excerpt and its foot.
+spacing.card.gap: 6
+// The Write pill's sides on a phone.
+spacing.write: 18
+// The library's column from the window's top on desktop.
+spacing.library.top.desktop: 61
+// Under the library's head line on a phone, before the first group.
+spacing.library.head: 14
+// The Continue card's corners.
+radius.continue: 16
+
+// A word in a menu bar (Book, Rename, Put away): its sides.
+spacing.menu: 12
+// A menu word's left side when a mark stands before it.
+spacing.menu.mark: 9
+// A tooltip's top and bottom.
+spacing.tooltip: 7
+// Between a start object's title and its mark.
+spacing.start: 14
+// The large § in an empty library.
+font.size.mark.large: 96
+// A start object's dashes: 4 drawn, 3 left.
+stroke.dash: 4
+
+// A line at the foot that wraps to two lines on a phone: its corners stay a 44px bar's.
+radius.line: 22
+
+// The extra space above a kind's heading on the shelf.
+spacing.shelf.kind: 28
+// Above a shelf row of objects.
+spacing.shelf.top: 8
+// A journal object's right side, clear of its band.
+spacing.shelf.band: 26
+
+// The moment bar's sides when it holds one line (nothing earlier, an error), clear of ✕.
+spacing.moment.side: 44
+// The moment bar's top.
+spacing.moment.top: 12
+
+// Body text around the page on desktop: the library and settings, which the screen scale never touches.
+font.size.body.ui.desktop: 19
+// A view's title in settings on desktop: 2.05 × 19.
+font.size.title.ui.desktop: 38.95
+// The printed page is always plain white, whatever the theme.
+color.print: #ffffff
+// Printed body, in points.
+font.size.print.body: 11
+// Printed piece and chapter titles: 2.05 × the printed body.
+font.size.print.title: 22.55
+// A printed title page's title: 3 × the printed body.
+font.size.print.title-page: 33
+// A printed subtitle: 1.15 × the printed body.
+font.size.print.subtitle: 12.65
+// The page number on the printed page.
+font.size.print.folio: 9
+// The running head and the Contents heading on the printed page.
+font.size.print.head: 8.5
+// Between printed paragraphs: one line of the leading.
+spacing.print.paragraph: 17.05
+// Between Contents rows on the printed page.
+spacing.print.row: 6
+// Under a view's title in settings.
+spacing.view.title: 22
+// Under a view's lead sentence in settings.
+spacing.view.lead: 29
+// Above a note under settings rows.
+spacing.view.note: 25
+// A setting row's name: 1.12 × the phone's body.
+font.size.row.name: 20.16
+
+// Notes, labels and sheet lines at 13px or 15px: a tighter leading than the body.
+font.lineHeight.note: 1.4
+
+// A segmented control in a settings view: taller than in a sheet.
+spacing.settings.segmented: 46
+// Between the settings in a settings view.
+spacing.settings.row: 18
+// Above a heading in a settings view, below the section before it.
+spacing.section: 26
+// Between a step's number and its words.
+spacing.step: 8
+
+// The library rail's top line from the window's top: 13 + half of its 44 centres it at 35, as every head.
+spacing.rail.head: 13
+
+// Titles, title pages, § and the drop cap: Literata at its display size.
+font.family.title: "Elbowpatch Title"
+
+// A piece's name in the library, and a place's in Backup & sync.
+font.lineHeight.piece: 1.3
+
+// Above the Safari note at the foot of a phone's library.
+spacing.library.note: 40

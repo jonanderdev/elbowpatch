@@ -54,7 +54,7 @@ The other scripts (tests, lint, typecheck) are listed in [`app/package.json`](ap
 - [MANIFESTO.md](MANIFESTO.md): why this exists and what it will never do.
 - [PRODUCT.md](PRODUCT.md): what it is, who it is for, where it stands and what comes later.
 - [docs/brief.md](docs/brief.md): what it is, who it is for, and what the first version holds.
-- [DESIGN.md](DESIGN.md): the look, with the screens in Figma.
+- [DESIGN.md](DESIGN.md): the look, with the screens in the design file at [docs/design/Elbowpatch/](docs/design/Elbowpatch/).
 - [docs/decisions/](docs/decisions/): the choices we made and why.
 
 Open source under the [MIT License](LICENSE). Provided as-is, without warranty of any kind. See [CONTRIBUTING.md](CONTRIBUTING.md) if you would like to help.

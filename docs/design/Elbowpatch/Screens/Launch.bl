@@ -1,0 +1,25 @@
+bp:v1
+canvas:
+  backgroundEnabled: false
+  writer: 1
+  gen: 1798056907108
+---
+61f0947989b82221 al(v,x(c),y(c),g(33:$spacing.launch)) p(0,0) s(390,844) f[(24c9d19bbcf701db,tok(color.page,#F3F3F0))] "Launch · Loading · 390"
+  fdcfb06e34b65b82 inst("Launch mark",canvas(Components)) at(device(phone)) mid(3f8ff32ef42b5397) p(167.5,373.5) ext(55,97) "§"
+cc7831a01be0a3e3 al(v,x(c),y(c),g(33:$spacing.launch)) p(430,0) s(1440,900) f[(af109a36f815f479,tok(color.page,#F3F3F0))] "Launch · Loading · 1440"
+  c65757713b911fbd inst("Launch mark",canvas(Components)) at(device(desktop)) mid(3f8ff32ef42b5397) p(685,387.5) ext(70,125) "§"
+eab5858218125c8f al(v,x(c),g(33:$spacing.launch),pad(0:$spacing.none)) p(1910,0) s(390,844) f[(0e59c96714defe6d,tok(color.page,#F3F3F0))] "Launch · Error · 390"
+  89980beb63ae37d0 fr p(194.5,0) s(1,349) f[] "Above"
+  775d4ed9f2d5fe0a inst("Launch mark",canvas(Components)) at(device(phone)) mid(3f8ff32ef42b5397) p(167.5,382) ext(55,97) "§"
+  1b7543bab291dd11 al(v,x(c),g(8:$spacing.path)) p(24,512) s(342,hug:106) f[] "Message"
+    25bcfe0e5a21c7f0 t("Can’t open your writing right now.",Elbowpatch Text:$font.family.text,18:$font.size.body.phone,light:$font.weight.body,align(c),lh(auto,1.5)) p(0,0) s(fill,hug:27) ext(342,) f[(ffd50fbc8d784ca0,tok(color.title,#1F1F1F))] "Words"
+    199c034ddb823ca6 t("Close other Elbowpatch windows first, if any are open.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(c),lh(auto,1.46)) p(0,35) s(fill,hug:19) ext(342,) f[(fc0dbe5a2beb601e,tok(color.secondary,#676767))] "Help"
+    e2fa80433a96e761 inst("Text link",canvas(Components)) mid(2eb21493a56b7b60) p(129.24,62) ext(83.53,44) "Try again"
+bc885009804f252b al(v,x(c),g(33:$spacing.launch),pad(0:$spacing.none)) p(2340,0) s(1440,900) f[(9334ed7d1b0d9e5b,tok(color.page,#F3F3F0))] "Launch · Error · 1440"
+  ac010444a30287fa fr p(719.5,0) s(1,359) f[] "Above"
+  0241d857cfd190dc inst("Launch mark",canvas(Components)) at(device(desktop)) mid(3f8ff32ef42b5397) p(685,392) ext(70,125) "§"
+  88bc79a3dc8dc5fb al(v,x(c),g(8:$spacing.path)) p(480,550) s(480,hug:103) f[] "Message"
+    7dfde56ed9a15d48 t("Can’t open your writing right now.",Elbowpatch Text:$font.family.text,16:$font.size.body.desktop,light:$font.weight.body,align(c),lh(auto,1.5)) p(0,0) s(fill,hug:24) ext(480,) f[(8132a4a3b4175e0c,tok(color.title,#1F1F1F))] "Words"
+    3ebbfeeee2d0f4be t("Close other Elbowpatch windows first, if any are open.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(c),lh(auto,1.46)) p(0,32) s(fill,hug:19) ext(480,) f[(4843fc67a3c5fd6b,tok(color.secondary,#676767))] "Help"
+    975155dfa34726db inst("Text link",canvas(Components)) mid(2eb21493a56b7b60) p(198.24,59) ext(83.53,44) "Try again"
+bp:end

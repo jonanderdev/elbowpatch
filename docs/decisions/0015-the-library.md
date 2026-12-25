@@ -2,7 +2,7 @@
 
 Date: 2026-11-04 · Status: accepted
 
-DESIGN.md holds the library's rules, and the Figma file holds how it looks. These notes were moved here from DESIGN.md, so the reasons are not lost.
+DESIGN.md holds the library's rules, and the design file holds how it looks. These notes were moved here from DESIGN.md, so the reasons are not lost.
 
 ## Decision
 

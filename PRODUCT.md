@@ -74,7 +74,7 @@ Nothing blocks these. Each starts when the maintainer says so, and only if it ma
 
 ## Visual
 
-Elbowpatch has visual output, and its look is defined in [DESIGN.md](DESIGN.md), with the exact screens in the Figma file it links.
+Elbowpatch has visual output, and its look is defined in [DESIGN.md](DESIGN.md), with the exact screens in the Brilliant design file it names.
 
 - **Screens, on phone and desktop, in paper and night:**
   - the Page, with its running head, folio and tools;
