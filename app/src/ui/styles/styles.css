@@ -2234,7 +2234,7 @@ button.count[aria-expanded='true'] {
      tools at the right, each 20px in, within the frame. There is no page button: the tools are here. */
   .head {
     height: 70px;
-    padding: 0 calc(var(--frame) + 10px) 0 calc(var(--frame) + var(--edge));
+    padding: 0 calc(var(--frame) + var(--edge));
   }
   :root {
     --strip: 56px;
@@ -2292,6 +2292,11 @@ button.count[aria-expanded='true'] {
     display: flex;
     align-items: center;
     gap: 2px;
+    padding: 0 6px;
+  }
+  /* The line's own margin is all that stands between the words and it. */
+  .head-tools .count {
+    padding: 0;
   }
   .page-button {
     display: none;

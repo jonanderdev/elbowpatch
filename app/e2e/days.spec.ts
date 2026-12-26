@@ -376,7 +376,7 @@ test('a day chosen in the rail opens, takes the tint, and its month is the one c
   await expect(rail(page).locator('.rail-line')).toHaveText('4 days · 1 in September')
 })
 
-test('a day from another year says its year, in its title and over the rail’s month', async ({ page }) => {
+test('a day from another year says its year over the rail’s month', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page, { '2025-12-24': 'An old day.' })
   await rail(page)
