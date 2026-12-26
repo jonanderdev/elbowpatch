@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, pieceNamed, saved } from './helpers'
+import { caretToEnd, pieceNamed, saved, tab } from './helpers'
 
 // Friday 30 October 2026: fixed, so the month and its days are the ones drawn.
 const NOW = new Date(2026, 9, 30, 10, 0)
@@ -20,9 +20,6 @@ const DAYS: Record<string, string> = {
 const phone = (page: Page): boolean => page.viewportSize()!.width < 700
 const phoneOnly = (page: Page): void => test.skip(!phone(page), 'the month sheet is a phone’s')
 const desktopOnly = (page: Page): void => test.skip(phone(page), 'the rail is desktop’s')
-
-/** On macOS, WebKit's Tab skips buttons unless Option is held, as Safari's does. */
-const tab = (browserName: string): string => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
 
 const count = (text: string): number => text.split(/\s+/).filter(Boolean).length
 
@@ -288,6 +285,26 @@ test('the journal’s title page has no head', async ({ page }) => {
   await expect(page.locator('.running-control')).toHaveCount(0)
 })
 
+test('a key pressed the moment another day opens turns that day’s page, not the one left', async ({ page }) => {
+  phoneOnly(page)
+  await openJournal(page)
+  await openMonth(page)
+  await sheet(page).getByRole('button', { name: 'September 2026' }).click()
+  await page.evaluate(() => {
+    const opened = new MutationObserver(() => {
+      if (document.querySelector('.title')?.textContent !== 'Saturday 12 September') return
+      opened.disconnect()
+      // The soonest a real key could come: a task of its own.
+      setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true })))
+    })
+    opened.observe(document.body, { childList: true, subtree: true })
+  })
+  await day(page, '12 September, written').click()
+  await expect(page.locator('.book-title')).toBeInViewport()
+  await page.waitForTimeout(300)
+  await expect(page.locator('.title')).toHaveText('Saturday 12 September')
+})
+
 test('from a day’s second page the running head names the day and drops the month under the head', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)
@@ -333,6 +350,8 @@ test('the month reaches every day by keyboard, and Escape gives the focus back',
   phoneOnly(page)
   await openJournal(page)
   await page.locator('.page-button').click()
+  // The bar takes the focus as it opens, a moment after it shows.
+  await expect(page.locator('.tools').getByRole('button', { name: 'Export' })).toBeFocused()
   await page.locator('.tools button.count').focus()
   await page.keyboard.press('Enter')
   await expect(day(page, '30 October, today')).toBeFocused()
