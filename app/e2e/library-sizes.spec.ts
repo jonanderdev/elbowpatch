@@ -240,10 +240,12 @@ test.describe('a desktop', () => {
     await seed(page, 'book', 5)
     expect(await at(object(page))).toEqual([345, 89, 750, 466])
     await page.setViewportSize({ width: 1024, height: 900 })
+    await nextFrame(page)
     expect((await at(object(page)))[3]).toBe(466)
     expect(await scrolls(page)).toEqual({ down: false, across: false, window: false })
     // One fewer across, and the last has gone on to the next row.
     await page.setViewportSize({ width: 834, height: 900 })
+    await nextFrame(page)
     expect((await at(object(page)))[3]).toBe(406)
   })
 
