@@ -38,9 +38,11 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - How the invitation looks, and its area in Settings, are not designed yet (DESIGN.md, Gaps).
 
 ### One window writes a piece
-- One window at a time holds a lock per piece (the Web Locks API).
-- Another window opening that piece shows it read-only, with one quiet line: "Open in another window · Write here". *Write here* takes the lock; the first window saves and becomes read-only.
-- *Added 2026-12-26:* a window that does not hold the piece never saves it and never puts its words aside, whatever asks for it. The one exception is words typed while it did hold the piece and not stored when another took over: they wait for *Save a copy*, dated when they were typed, so they never go over what the other window wrote since.
+- One window at a time holds a lock per piece (the Web Locks API). A browser without it has no lock: every window there writes.
+- Another window opening that piece shows it read-only, with one quiet line: "Open in another window · Write here". *Write here* asks the first window to save and let go, and takes the lock after 3 seconds if it has not. The first window becomes read-only.
+- *Added 2026-12-26:* a window that knows it does not hold the piece starts no save of its text and puts none of its words aside, whatever asks for it. The one exception is words typed while it did hold the piece and not stored when another took over: they wait for *Save a copy*, dated when they were typed, so the next launch does not put them over what the other window wrote after that.
+- *Known limit:* this does not stop a save already under way when another window takes the piece. If that save hangs and then succeeds, it goes over what the other window wrote. If it hangs and then fails, its words are put aside with the time of the failure, so they can look newer than the other window's, and the next launch can put them over those. A page still open dates them again, as typed, a few seconds later; a page that has closed, or crashes first, does not.
+- *Known limit:* each section has room for one entry of words put aside. A page that holds the section later replaces it when it puts unsaved words of its own aside, for example when it is hidden in the middle of typing. That can be the other window, or the only window after a relaunch. Words put aside earlier and not saved as a copy by then are lost.
 
 ### Updates never reload while you write
 - A new version downloads silently and takes over on the next launch.
@@ -52,4 +54,4 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 
 ## Consequences
 - Startup costs one database open and one recovery pass before the first page; both are small.
-- A second window is never a second writer of a piece's text, so two saves of it cannot race. A name can come from any window; the newest is kept (above).
+- One window at a time starts saves of a piece's text. Two saves can still meet when one hangs while another window takes the piece (above). A name can come from any window, and the newest is the one kept (above), but a save that hangs in the same way can still bring an older one back.
