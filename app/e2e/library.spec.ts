@@ -1,21 +1,23 @@
 import { expect, type Page, test } from '@playwright/test'
 import { caretToEnd, lastPiece, library, pieceNamed, saved, savedName, write } from './helpers'
 
-/** The title field the stored place names, if any. */
-const storedField = (page: Page): Promise<string | undefined> =>
+/** The place stored for the only piece. */
+const storedPlace = (page: Page): Promise<{ field?: string; offset: number } | undefined> =>
   page.evaluate(
     () =>
-      new Promise<string | undefined>((done) => {
+      new Promise<{ field?: string; offset: number } | undefined>((done) => {
         const open = indexedDB.open('elbowpatch')
         open.onsuccess = () => {
           const all = open.result.transaction('pieces').objectStore('pieces').getAll()
           all.onsuccess = () => {
             open.result.close()
-            done((all.result as { place?: { field?: string } }[])[0]?.place?.field)
+            done((all.result as { place?: { field?: string; offset: number } }[])[0]?.place)
           }
         }
       }),
   )
+/** The title field the stored place names, if any. */
+const storedField = async (page: Page): Promise<string | undefined> => (await storedPlace(page))?.field
 
 async function essay(page: Page, title: string, text: string) {
   await page.goto('./#/')
@@ -186,7 +188,7 @@ test('an essay is as drawn: its title measured from the sheet itself, each sheet
       const t = el.querySelector('.object-title')!.getBoundingClientRect()
       const size = (s: Element) => {
         const { width, height } = getComputedStyle(s)
-        return [Number.parseFloat(width).toFixed(1), Number.parseFloat(height).toFixed(1)]
+        return [Number.parseFloat(width), Number.parseFloat(height)]
       }
       return {
         width: sheet.width,
@@ -197,17 +199,11 @@ test('an essay is as drawn: its title measured from the sheet itself, each sheet
   expect(title.left * 168).toBeCloseTo(21.87, 1)
   expect(title.top * 230).toBeCloseTo(23.43, 1)
   expect(title.width * 168).toBeCloseTo(126, 1)
-  // Lowest first, as the frames draw them at each size.
-  if (width === 168)
-    expect(under).toEqual([
-      ['164.6', '227.5'],
-      ['165.9', '228.4'],
-    ])
-  if (width === 156)
-    expect(under).toEqual([
-      ['153.4', '212.0'],
-      ['154.4', '212.8'],
-    ])
+  // Lowest first, as the frames draw them at each size; the browser keeps a size to 1/64px.
+  const drawn: Record<number, number[]> = { 156: [153.374, 212.035, 154.367, 212.794], 168: [164.589, 227.477, 165.873, 228.442] }
+  const sizes = under.flat()
+  for (const [i, size] of (drawn[width] ?? []).entries()) expect(Math.abs(sizes[i]! - size)).toBeLessThan(0.05)
+  expect(drawn).toHaveProperty(String(width))
 })
 
 /** The colours of the screen at these points, as "r,g,b". */
@@ -385,6 +381,8 @@ test.describe('the caret comes back to a piece left while writing', () => {
     await page.goBack()
     await expect(library(page)).toBeVisible()
     await saved(page, 'One. Two.')
+    // The place is stored after the text.
+    await expect.poll(async () => (await storedPlace(page))?.offset).toBe('One. Two.'.length)
     await page.reload()
     await lastPiece(page).click()
     await expect(page.locator('.body')).toBeFocused()

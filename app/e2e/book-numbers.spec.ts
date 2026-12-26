@@ -313,7 +313,7 @@ test('a text settings change puts every number aside, then updates them everywhe
   const large = await counts(page)
   expect(sum(large)).toBeGreaterThan(sum(small))
   await expect(page.locator('.folio')).toHaveText(String(large[0]! + large[1]! + 1))
-  await expect((await contents(page)).locator('.contents-pages')).toHaveText(`${sum(large)} pages`)
+  await contentsAgree(page, large)
 })
 
 test('a text settings change that moves no page of the open chapter still brings the total back', async ({ page }) => {
