@@ -292,7 +292,10 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
 
   // Read when a key comes; re-attached on each render, an Escape could reach the listener from before it.
   const back = useRef(leave)
-  back.current = leave
+  back.current = () => {
+    // What is open closes first: a rail opened over the text.
+    if (!(railed && rail.letGo())) leave()
+  }
   const gone = useRef(leaving)
   gone.current = leaving
   useEffect(() => {

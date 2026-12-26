@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useRef } from 'react'
+import { type ReactElement, useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { Piece } from '../../domain/model'
 import type { Deps } from '../../domain/pieces'
 import { longDate, number } from '../../domain/words'
@@ -8,7 +8,10 @@ import { ScrollMark } from '../components/ScrollMark'
 import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { lastExport } from '../files/everything'
+import { RailToggle } from '../page/Contents'
+import { RAIL_WIDTH, useRail } from '../page/useRail'
 import { About } from './About'
+import { AreasRail } from './AreasRail'
 import { ExportImport } from './ExportImport'
 import { Help, HomeScreen } from './Help'
 import { goesIn, PutAway, waiting } from './PutAway'
@@ -28,6 +31,22 @@ const TITLES: Record<Area, string> = {
   about: 'About & privacy',
 }
 
+/** What the rail lists, in the order of the list. *On your Home Screen* is inside Help. */
+const AREAS = (['export', 'put-away', 'about', 'help'] as const).map((area) => ({ area, title: TITLES[area] }))
+
+/** The text column is 544px wide, centred on the window (styles.css): the rail has room when it fits beside it. */
+const beside = matchMedia(`(min-width: ${544 + 2 * RAIL_WIDTH}px)`)
+
+function useRoomBeside(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      beside.addEventListener('change', changed)
+      return () => beside.removeEventListener('change', changed)
+    },
+    () => beside.matches,
+  )
+}
+
 interface Props {
   deps: Deps
   area: Area
@@ -43,19 +62,30 @@ export function Settings(props: Props): ReactElement {
   const heading = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLElement>(null)
   const scrolled = useScrolled(scroller)
-  // Each area opens with the focus on its heading, for screen readers and the keyboard.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the area is the trigger, not read inside.
-  useEffect(() => {
+  const rail = useRail(useRoomBeside())
+  const railToggle = useRef<HTMLButtonElement>(null)
+  // Each area opens at its top, with the focus on its heading, for screen readers and the keyboard. A rail opened over the text lets go.
+  const { letGo } = rail
+  const show = useCallback(() => {
+    letGo()
     scroller.current?.scrollTo(0, 0)
     heading.current?.focus()
-  }, [props.area])
+  }, [letGo])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the area is the trigger, not read inside.
+  useEffect(show, [props.area])
   const back =
     props.area === 'home-screen' ? { word: 'Help', onClick: () => props.go('/settings/help') } : { word: 'Settings', onClick: () => props.go('/settings') }
   // On desktop Escape goes back one place: an area to Settings, Settings to the library. It reads where it
   // is from a ref: re-attached on each change, an Escape could reach the listener from before it.
   const phone = usePhone()
+  const railed = props.area !== 'list' && !phone
   const up = useRef(back.onClick)
-  up.current = props.area === 'list' ? () => props.go('/') : back.onClick
+  up.current = () => {
+    // What is open closes first: a rail opened over the text.
+    if (rail.letGo()) return
+    if (props.area === 'list') props.go('/')
+    else back.onClick()
+  }
   useEffect(() => {
     if (phone) return
     const onKey = (e: KeyboardEvent): void => {
@@ -71,7 +101,26 @@ export function Settings(props: Props): ReactElement {
     <main ref={scroller} className="settings">
       <div className="settings-head" data-scrolled={scrolled || undefined}>
         {/* § goes home; an area inside Settings adds the way back to it (DESIGN.md, The path). */}
-        <Path onHome={() => props.go('/')} crumbs={props.area === 'list' ? [] : [back]} />
+        <div className="head-path">
+          <Path onHome={() => props.go('/')} crumbs={props.area === 'list' ? [] : [back]} />
+          {railed && <RailToggle label="Areas" open={rail.open} onToggle={rail.toggle} buttonRef={railToggle} />}
+        </div>
+        {railed && (
+          <AreasRail
+            areas={AREAS}
+            current={props.area === 'home-screen' ? 'help' : props.area}
+            open={rail.open}
+            onOpen={(area) => {
+              // The one already open has nowhere to go: it shows its top again.
+              if (area === props.area) show()
+              else props.go(`/settings/${area}`)
+            }}
+            onLeave={() => {
+              rail.letGo()
+              railToggle.current?.focus()
+            }}
+          />
+        )}
       </div>
       <div className="settings-inner">
         <h1 ref={heading} tabIndex={-1} className="settings-title">
