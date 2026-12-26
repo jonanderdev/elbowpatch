@@ -5,15 +5,15 @@ import { type RefObject, useLayoutEffect, useState } from 'react'
  * are left out of its length, or showing them could make it long, and hiding them short again.
  * `shows`: names what the library holds, so its content is measured anew when that is another element.
  */
-export function useLong(scroller: RefObject<HTMLElement | null>, content: RefObject<HTMLElement | null>, shows: string): boolean {
+export function useLong(scroller: RefObject<HTMLElement | null>, shows: string): boolean {
   const [long, setLong] = useState(false)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another content is another element behind the same ref.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other content is another element.
   useLayoutEffect(() => {
     const window = scroller.current
-    const list = content.current
+    const list = window?.querySelector<HTMLElement>(':scope > .library-view, :scope > .empty-library')
     if (!window || !list) return
     const measure = (): void => {
-      const links = list.querySelector(':scope > .colophon-links')?.getBoundingClientRect().height ?? 0
+      const links = list.matches('.library-view') ? (list.querySelector('.colophon-links')?.getBoundingClientRect().height ?? 0) : 0
       setLong(list.getBoundingClientRect().height - links > window.clientHeight + 0.5)
     }
     measure()
@@ -21,6 +21,6 @@ export function useLong(scroller: RefObject<HTMLElement | null>, content: RefObj
     sizes.observe(window)
     sizes.observe(list)
     return () => sizes.disconnect()
-  }, [scroller, content, shows])
+  }, [scroller, shows])
   return long
 }

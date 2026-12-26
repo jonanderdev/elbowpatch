@@ -12,8 +12,9 @@ import { useUnsaved } from '../stores/unsaved'
 import { useUpdateWaiting } from '../stores/updates'
 import { ClosedPiece } from './ClosedPiece'
 import { FootLinks } from './Colophon'
+import { Empty, EmptyKind } from './Empty'
 import { LineBeside } from './LineBeside'
-import { Empty, EmptyKind, WriteFoot, WriteMenu } from './NewPiece'
+import { WriteFoot, WriteMenu } from './NewPiece'
 import { ExportReminder, exportDue, PutAwayLine, SafariNote, UnsavedLine, UpdateLine } from './Notes'
 import { useLong } from './useLong'
 import { type View, Words } from './Words'
@@ -51,7 +52,6 @@ export function Library({
   const settings = useSettings()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLElement>(null)
-  const content = useRef<HTMLDivElement>(null)
   const scrolled = useScrolled(scroller)
   const phone = usePhone()
   useEffect(() => headingRef.current?.focus(), [])
@@ -117,7 +117,7 @@ export function Library({
   else if (restart) said = <UpdateLine onRestart={restart} />
   else if (!emptyKind && exportDue(pieces)) said = <ExportReminder onExport={onExportEverything} onDone={setLine} />
 
-  const long = useLong(scroller, content, empty || emptyKind ? 'none' : 'pieces')
+  const long = useLong(scroller, empty ? 'nothing' : emptyKind ? 'no kind' : 'pieces')
   const lineBeside = said && (
     <LineBeside phone={phone} over={long}>
       {said}
@@ -152,7 +152,8 @@ export function Library({
         )}
         <div className="library-actions">
           {!phone && lineBeside}
-          {!phone && <WriteMenu today={today} onNew={onNew} />}
+          {/* In an empty library the start objects are the way in. */}
+          {!phone && !empty && <WriteMenu today={today} onNew={onNew} />}
           {/* Paper / night is in the corner on desktop; on a phone, settings is. */}
           {!phone && settingsButton}
           <ThemeButton />
@@ -160,15 +161,11 @@ export function Library({
         </div>
       </div>
       {empty ? (
-        <div ref={content} className="library-inner">
-          <Empty today={today} onNew={onNew} firstRun={!settings.firstRunDone} />
-        </div>
+        <Empty onNew={onNew} firstRun={!settings.firstRunDone} />
       ) : emptyKind ? (
-        <div ref={content} className="library-inner">
-          <EmptyKind kind={view} today={today} onNew={onNew} />
-        </div>
+        <EmptyKind kind={view} onNew={onNew} />
       ) : (
-        <div ref={content} className="library-view">
+        <div className="library-view">
           <ul className="pieces">
             {shown.map((piece) => (
               <ClosedPiece
@@ -197,7 +194,7 @@ export function Library({
           {!phone && long && <FootLinks />}
         </div>
       )}
-      {phone && <WriteFoot today={today} onNew={onNew} line={lineBeside} />}
+      {phone && <WriteFoot today={today} onNew={onNew} line={lineBeside} write={!empty} />}
       {exporting && (
         <ExportSheet
           title={exporting.title.trim() || 'Untitled'}

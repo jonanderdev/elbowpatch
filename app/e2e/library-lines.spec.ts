@@ -198,14 +198,29 @@ test('an export made meanwhile is said once the piece put away has had its line'
   await expect(line(page)).toHaveCount(0)
 })
 
-test('the only piece put away can come back from the empty library, whose links stand aside for the line on a phone', async ({ page }) => {
+test('in an empty library the line covers nothing, at any width', async ({ page }) => {
   await essays(page, 1)
   await putAway(page, 'Piece 1.')
   await expect(page.getByText('Begin anywhere.')).toBeVisible()
-  const help = page.getByRole('link', { name: 'Help', exact: true })
-  if (onPhone(page)) await expect(help).toBeHidden()
-  else await expect(help).toBeVisible()
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await unsavedWords(page)
+  const others = [
+    page.getByRole('navigation', { name: 'About Elbowpatch' }),
+    page.locator('.library-mark'),
+    page.locator('.starts'),
+    page.locator('.library-actions .icon-button').first(),
+  ]
+  for (const width of onPhone(page) ? [320, 375, 390] : [700, 820, 1020, 1440])
+    for (const height of [664, 900]) {
+      await page.setViewportSize({ width, height })
+      const said = await boxOf(ground(page))
+      for (const other of others) {
+        const b = await boxOf(other)
+        const apart = b.y >= said.y + said.height || b.y + b.height <= said.y || b.x >= said.x + said.width || b.x + b.width <= said.x
+        expect(apart, `${width} × ${height}: ${JSON.stringify([said, b])}`).toBe(true)
+      }
+    }
+  // The failed save is said first; the piece comes back by its key.
+  await page.keyboard.press('ControlOrMeta+z')
   await expect(pieceNamed(page, 'Piece 1.')).toBeVisible()
 })
 
