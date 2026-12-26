@@ -343,6 +343,16 @@ test('the month reaches every day by keyboard, and Escape gives the focus back',
   await expect(page.locator('.tools button.count')).toBeFocused()
 })
 
+test('a journal’s head has the tools alone: its words stand at the day’s foot', async ({ page }) => {
+  desktopOnly(page)
+  await openJournal(page)
+  const tools = page.locator('.head-tools')
+  await expect(tools.getByRole('button')).toHaveCount(4)
+  await expect(tools.locator('.count, .bar-separator')).toHaveCount(0)
+  await expect(tools).toHaveText('Aa')
+  await expect(page.locator('.day-words')).toHaveText('0 words')
+})
+
 test('the rail lists the days under their months, Today first, the open day tinted', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page)
@@ -353,7 +363,6 @@ test('the rail lists the days under their months, Today first, the open day tint
   await expect(today.locator('.contents-page')).toHaveText('nothing yet')
   await expect(today).toHaveAttribute('aria-current', 'true')
   await expect(rail(page).locator('.contents-row').nth(1).locator('.contents-page')).toHaveText('4')
-  await expect(page.locator('.head-tools .count')).toContainText('30 Oct')
 })
 
 test('a day chosen in the rail opens, takes the tint, and its month is the one counted', async ({ page }) => {
@@ -367,13 +376,13 @@ test('a day chosen in the rail opens, takes the tint, and its month is the one c
   await expect(rail(page).locator('.rail-line')).toHaveText('4 days · 1 in September')
 })
 
-test('a day from another year says its year, in the count and over the rail’s month', async ({ page }) => {
+test('a day from another year says its year over the rail’s month', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page, { '2025-12-24': 'An old day.' })
   await rail(page)
     .getByRole('button', { name: /^Wednesday 24 December/ })
     .click()
-  await expect(page.locator('.head-tools .count')).toContainText('24 Dec 2025')
+  await expect(page.locator('.title')).toContainText('24 December')
   await expect(rail(page).locator('.days-month-name')).toHaveText(['October', 'December 2025'])
 })
 
