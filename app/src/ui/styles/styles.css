@@ -3353,7 +3353,7 @@ button.count[aria-expanded='true'] {
   .empty-library::before {
     max-height: 96px;
   }
-  /* Settings' line, right of where its areas will stand. */
+  /* Settings' line, right of its areas. */
   .library-lines {
     left: calc(var(--frame) + 336px + var(--edge));
   }

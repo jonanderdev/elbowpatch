@@ -45,13 +45,15 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - *Added 2026-12-26:* an open page starts no new save of its text once another window has taken the piece. Words typed there before that, and not stored yet, are put aside for *Save a copy*, dated when they were typed.
 
 ### Known limits
-*Added 2026-12-26.* The first four need a save that hangs: page saves have no time limit.
+*Added 2026-12-26.* The first five need a save that hangs: page saves have no time limit.
 - **A save that hangs says nothing.** The line shows only once a save is refused.
 - **It can succeed late,** and write what it held over words or a name stored since, in another window or this one. A page closed meanwhile does not hear that another window took the piece, and can start one more save.
 - **It can fail late.** Its words are then put aside with the time of the failure, so they can look newer than words stored since. Opening the section, or the next launch, can put them over those.
 - **A title typed while a save hangs,** on a page closed before that save ends, can be lost, though the words are stored. An essay's or a chapter's title stays put aside, but *Save a copy* gives the text under the old name, then drops the new title. A book's or journal's name, or a subtitle, is dropped when that save succeeds, without a word.
+- **Words typed while a save hangs can be lost,** if another window then takes the piece, with both windows visible. The hung save fails late, and its older words are put aside with the time of the failure. The newer words are then put aside dated when they were typed, which is earlier, so they are dropped. Dating them now would keep them, but the next launch could then put them over what the other window wrote.
 - **An older name can be stored after a newer one.** Two windows name the same piece before either hears of the other, and the newer name is stored, and its entry gone, before the older one reaches that window. The older one still waits, so it is stored next, by any window or at the next launch. The newer name is lost, and no words.
-- **Each section has room for one entry of words put aside,** the one with the latest date. Later words from any page replace it, and older ones are not kept beside it. So words put aside can be lost before they are saved as a copy, and so can words typed while a save hung, if another window then takes the piece.
+- **Each section has room for one entry of words put aside,** the one with the latest date. Later words from any page replace it, and older ones are not kept beside it. So words put aside can be lost before they are saved as a copy.
+- **Typing in a section can lose older words waiting there for *Save a copy*.** If the page is hidden, closed or left for another piece, chapter or day before the new words are saved, or their save is refused, they take the older words' entry, which goes once they are stored, with nothing said. § and Back save first: there it takes a save still unfinished after 1.5 seconds, and then another piece opened.
 
 ### Updates never reload while you write
 - A new version downloads silently and takes over on the next launch.
