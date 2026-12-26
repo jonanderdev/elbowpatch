@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { library, pieceNamed, saved, write } from './helpers'
+import { library, pieceNamed, pieces, saved, write } from './helpers'
 
 // The empty library and an empty kind (DESIGN.md, The library): one line over blank objects to start from.
 
@@ -84,7 +84,7 @@ async function essayAnd(page: Page, kind: 'Book'): Promise<void> {
   await expect(page.locator('.book-title')).toBeFocused()
   await page.keyboard.type('Small rooms')
   await page.locator('.head .home').click()
-  await expect(page.locator('.closed-piece')).toHaveCount(2)
+  await expect(pieces(page)).toHaveCount(2)
 }
 
 for (const size of [

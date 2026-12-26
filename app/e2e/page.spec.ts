@@ -646,7 +646,8 @@ test('a book opens on its title page; chapter 1 begins on the next', async ({ pa
   await expect(page.locator('.running-head')).toHaveCount(0)
   await saved(page, 'The boats came in.')
   await page.locator('.head .home').click()
-  await expect(pieceNamed(page, 'The Long Winter')).toContainText('1 chapter')
+  // The book lies open in the library, at the page left: its chapter's opening, after the title page.
+  await expect(pieceNamed(page, 'The Long Winter')).toContainText('Page 2 of 2')
   await page.reload()
   await page.goto('./#/')
   await pieceNamed(page, 'The Long Winter').click()
