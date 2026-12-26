@@ -741,3 +741,52 @@ describe('words typed just before another window took the piece', () => {
     expect(unsaved.all()).toEqual([])
   })
 })
+
+describe('a page that closes', () => {
+  // Read from a file with more blank lines than the page keeps: the text looks changed, though nobody typed.
+  const READ = WHOLE.replace('. ', '.\n\n')
+
+  it('puts nothing aside when nobody typed, however its text reads, and leaves older words waiting', async () => {
+    const { page, saving, sectionId, texts } = await openBook()
+    page.held = { ...page.held, markdown: READ }
+    await saving.close()
+    expect(unsaved.all()).toEqual([])
+
+    const again = await openBook()
+    again.page.held = { ...again.page.held, markdown: READ }
+    unsaved.keep({ piece: again.piece, pieceId: again.piece.id, sectionId, name: 'One.md', markdown: 'Older words.', title: null })
+    await again.saving.close()
+    expect(unsaved.get(sectionId)?.markdown).toBe('Older words.')
+    expect(await texts()).toEqual([WHOLE])
+  })
+
+  it('puts nothing aside once what was typed is stored', async () => {
+    const { page, saving } = await openBook()
+    page.held = { ...page.held, markdown: `${WHOLE} Typed.` }
+    saving.touch()
+    await saving.flush()
+    // Read again, it differs from what is stored, as an imported text does.
+    page.held = { ...page.held, markdown: `${WHOLE} Typed.\n` }
+    await saving.close()
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it.each(['waiting', 'running', 'refused'])('puts its words aside while the save of them is %s', async (how) => {
+    const { store, page, saving, sectionId, texts } = await openBook()
+    const typed = `${WHOLE} Typed.`
+    page.held = { ...page.held, markdown: typed }
+    if (how === 'refused') store.failNext(new Error('full'))
+    saving.touch()
+    if (how === 'refused') {
+      await saving.flush().catch(() => {})
+      unsaved.saved(sectionId)
+    }
+    const under = how === 'running' ? saving.flush() : undefined
+    const closed = saving.close()
+    expect(unsaved.get(sectionId)?.markdown).toBe(typed)
+    // They go once it lands.
+    await Promise.all([under, closed])
+    expect(await texts()).toEqual([typed])
+    expect(unsaved.all()).toEqual([])
+  })
+})

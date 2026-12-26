@@ -396,6 +396,50 @@ test.describe('an essay’s first lines', () => {
   }
 
   for (const [way, leave] of WAYS)
+    for (const [what, make] of [
+      [
+        'imported with two blank lines in a row',
+        async (page: Page) => {
+          await page.goto('./#/settings/export')
+          await page.locator('input[type=file]').evaluate((el: HTMLInputElement) => {
+            const files = new DataTransfer()
+            files.items.add(new File(['One.\n\n\n\nTwo.\n'], 'read.md', { type: 'text/markdown' }))
+            el.files = files.files
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          })
+          await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
+          await expect(page.getByText('1 piece added.')).toBeVisible()
+          await page.goto('./#/')
+        },
+      ],
+      [
+        'with a line break at its very end',
+        async (page: Page) => {
+          await typeEssay(page)
+          await page.keyboard.press('Shift+Enter')
+          await saved(page, 'One.\n')
+          await page.goto('./#/')
+          await page.reload()
+        },
+      ],
+    ] as const)
+      test(`a text ${what}, only read and left by ${way} for a new piece, puts nothing aside`, async ({ page }) => {
+        await watchSheets(page)
+        await make(page)
+        await lastPiece(page).click()
+        await expect(page.locator('.body')).toContainText('One.')
+        await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+        await leave(page)
+        await expect(library(page)).toBeVisible()
+        await write(page, 'Essay')
+        await expect(page.locator('.title')).toHaveText('')
+        expect(await putAside(page)).toEqual([])
+        await page.goBack()
+        await expect(library(page)).toBeVisible()
+        await expect(page.getByRole('alert')).toHaveCount(0)
+      })
+
+  for (const [way, leave] of WAYS)
     test(`${way} never waits long for a slow save, and the essay comes with its words`, async ({ page }) => {
       await watchSheets(page)
       await typeEssay(page)
