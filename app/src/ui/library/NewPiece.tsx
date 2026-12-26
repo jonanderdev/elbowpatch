@@ -45,15 +45,21 @@ function useWrite(box: RefObject<HTMLElement | null>): { open: boolean; toggle()
     if (!open) return
     box.current?.querySelector<HTMLElement>('.menu-item')?.focus()
     const away = (e: Event): void => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false)
+      const pressed = e.target as Element
+      if (box.current?.contains(pressed)) return
+      // The library's line moves back as this closes: only once the press on it is done, or it would leave from under it.
+      if (e.type === 'pointerdown' && pressed.closest('.line-beside')) return
+      setOpen(false)
     }
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') setOpen(false)
     }
     document.addEventListener('pointerdown', away)
+    document.addEventListener('click', away)
     window.addEventListener('keydown', esc)
     return () => {
       document.removeEventListener('pointerdown', away)
+      document.removeEventListener('click', away)
       window.removeEventListener('keydown', esc)
       requestAnimationFrame(() => {
         if (document.activeElement === document.body) box.current?.querySelector<HTMLElement>('.write')?.focus({ preventScroll: true })

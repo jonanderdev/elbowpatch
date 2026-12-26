@@ -118,6 +118,23 @@ test('Write offers a book, a journal by today’s date, and an essay, inside the
   await expect(writeButton(page).locator('.write-shape')).toHaveCSS('background-color', 'rgb(233, 233, 229)')
 })
 
+test('on every phone the bar keeps its marks at 19px, 16px from the screen’s edges, on the widest date', async ({ page }) => {
+  test.skip(!onPhone(page), 'phone only')
+  await page.clock.install({ time: new Date('2026-10-22T10:00:00') })
+  await essays(page, 2)
+  await writeButton(page).click()
+  const widths: Record<number, number> = {}
+  for (const width of [320, 360, 374, 375, 390]) {
+    await page.setViewportSize({ width, height: 664 })
+    const bar = await boxOf(writeMenu(page))
+    widths[width] = bar.width
+    expect(bar.x, `at ${width}`).toBeGreaterThanOrEqual(16)
+    for (const mark of await writeMenu(page).locator('.mark').all()) await expect(mark, `at ${width}`).toHaveCSS('font-size', '19px')
+  }
+  // 375 has room for the bar as it is drawn.
+  expect(widths[375]).toBe(widths[390])
+})
+
 test('Escape or a press elsewhere closes it, and the focus goes back to Write', async ({ page }) => {
   await essays(page, 2)
   for (const close of [() => page.keyboard.press('Escape'), () => page.mouse.click(page.viewportSize()!.width / 2, 5)]) {
@@ -259,6 +276,27 @@ test('where the desktop’s head has no room for the line, it stands under Write
   // With room again, it goes back beside Write.
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(ground(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
+
+test('a failed save stays clear of what Write opens, and Save a copy can be pressed meanwhile', async ({ page }) => {
+  if (!onPhone(page)) await page.setViewportSize({ width: 1024, height: 900 })
+  await essays(page, 3)
+  await unsavedWords(page)
+  await writeButton(page).click()
+  await writeMenu(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const [said, menu] = [await boxOf(ground(page)), await boxOf(writeMenu(page))]
+  if (onPhone(page)) expect(said.y + said.height).toBeLessThanOrEqual(menu.y - 12)
+  else expect(said.y).toBeGreaterThanOrEqual(menu.y + menu.height + 12)
+  const copy = await boxOf(page.getByRole('button', { name: 'Save a copy' }))
+  const download = page.waitForEvent('download', { timeout: 5000 })
+  // A press held a moment, as a finger's is: the line must not move from under it.
+  await page.mouse.move(copy.x + copy.width / 2, copy.y + copy.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  await download
+  await expect(line(page)).toHaveCount(0)
+  await expect(writeMenu(page)).toHaveCount(0)
 })
 
 test('the export reminder is 13px secondary beside Write, with Export in the title colour', async ({ page }) => {

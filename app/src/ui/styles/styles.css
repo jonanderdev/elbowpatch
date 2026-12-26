@@ -1517,8 +1517,8 @@ button.count[aria-expanded='true'] {
 .new-piece-bar .bar-separator {
   margin: 0 6px;
 }
-/* On a narrower phone it draws in, to stay 16px from the screen's edges. */
-@media (max-width: 379px) {
+/* Where a phone has no room for it as drawn, its spaces draw in, to stay 16px from the screen's edges. */
+@media (max-width: 374px) {
   .new-piece-bar {
     gap: 0;
     padding: 0 3px;
@@ -1527,11 +1527,8 @@ button.count[aria-expanded='true'] {
     margin: 0 3px;
   }
   .new-piece-bar .menu-item {
-    gap: 4px;
+    gap: 3px;
     padding: 0 6px 0 5px;
-  }
-  .new-piece-bar .mark {
-    font-size: 17px;
   }
 }
 /* What Write opens fades in, and on desktop drops a little, in the time a press takes. */
@@ -2618,6 +2615,10 @@ button.count[aria-expanded='true'] {
     max-width: calc(100% - 138px);
     margin: 0;
     white-space: normal;
+  }
+  /* While Write's menu is open the line stands under it, so both can be pressed. */
+  .library-actions:has(.write-menu) .line-beside[data-under] {
+    top: 196px;
   }
   /* Four across, their size and the room between them kept: a narrower window takes fewer. A few pieces stand in the
      middle of the window, a little above its true centre as they are drawn; more start under the head and scroll. */
