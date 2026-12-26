@@ -8,6 +8,7 @@ import { ThemeButton } from '../components/ThemeButton'
 import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { pdfNote, savedAs } from '../files/exportCopy'
+import { useKeptNames } from '../stores/names'
 import { useSettings } from '../stores/settings'
 import { useUnsaved } from '../stores/unsaved'
 import { useUpdateWaiting } from '../stores/updates'
@@ -31,7 +32,10 @@ interface Props {
   today: string
   onOpen(piece: Piece): void
   onNew(kind: Kind): void
+  /** Keeps the new name at once, for the library may close with this. */
   onRename(piece: Piece, title: string): void
+  /** Downloads each piece whose new name could not be stored. */
+  onSaveNames(): Promise<void>
   /** Downloads the piece as one .md file; gives the file name. */
   onExport(piece: Piece): Promise<string | undefined>
   /** Downloads the piece as a PDF; gives the file name. */
@@ -51,6 +55,7 @@ export function Library({
   onOpen,
   onNew,
   onRename,
+  onSaveNames,
   onExport,
   onExportPdf,
   onPutAway,
@@ -154,11 +159,12 @@ export function Library({
   }, [line, awayNow])
 
   const waiting = useUnsaved()
+  const refused = useKeptNames().some((k) => k.failed && !k.copied)
   const restart = useUpdateWaiting()
   const emptyKind = view !== 'all' && shown.length === 0
   // One line at a time beside Write, the most important first (spec #127, decision 14).
   let said: ReactNode = null
-  if (waiting.length > 0) said = <UnsavedLine waiting={waiting} />
+  if (waiting.length > 0 || refused) said = <UnsavedLine waiting={waiting} onSaveNames={onSaveNames} />
   else if (awayNow) said = <PutAwayLine onUndo={() => void undoPutAway()} />
   else if (line)
     said = (

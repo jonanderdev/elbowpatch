@@ -4,7 +4,7 @@ import { pieceAsMarkdown } from '../../domain/export'
 import { libraryReader, type SectionWords, shown } from '../../domain/libraryWords'
 import type { Moment } from '../../domain/lookBack'
 import type { Kind, Piece } from '../../domain/model'
-import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, recover, rename, restore, withChapter, withDay } from '../../domain/pieces'
+import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, recover, restore, withChapter, withDay } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { forgetPutAway, thin } from '../../domain/thinning'
 import { isoDay } from '../../domain/words'
@@ -17,13 +17,16 @@ import { type OpenAt, type Opened, Page } from '../page/Page'
 import { raiseKeyboard } from '../page/useFocusOnOpen'
 import { type Area, Settings } from '../settings/Settings'
 import { readLast, writeLast } from '../stores/last'
+import { named } from '../stores/names'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
 import { askToPersist } from './persist'
 import { replayJournal } from './replay'
 import { settled, settledWithin } from './settled'
+import { replayNames } from './storeNames'
 import { thinningGate } from './thinningGate'
 import { useBookNumbers } from './useBookNumbers'
+import { useNames } from './useNames'
 import { useNewDay } from './useNewDay'
 import { useRoute } from './useRoute'
 import { useTimeMachine } from './useTimeMachine'
@@ -78,7 +81,8 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
       const found = await openPiece(deps, pieceId)
       // A put-away piece waits in Settings; a URL or the Back button does not open it.
       if (!found || found.piece.putAwayAt !== undefined) return null
-      let piece = found.piece
+      // Under a new name the database has not taken yet.
+      let piece = named(found.piece)
       let sectionId: string
       if (piece.kind === 'journal') {
         const day = piece.sections.find((s) => s.sectionId === wanted)?.title ?? (wanted && DATE.test(wanted) ? wanted : isoDay(new Date()))
@@ -106,6 +110,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
       } catch {
         // Nothing to recover is not a reason to stop; a store that cannot open shows on the first save.
       }
+      await replayNames(deps)
       await refresh().catch(() => {})
       const wanted = route.startsWith('/p/') ? route.slice(3) : readLast()
       if (wanted) setOpened(await open(wanted).catch(() => null))
@@ -339,6 +344,8 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     go(`/p/${piece.id}`)
   }
 
+  const renaming = useNames({ deps, ready, pieces, opened, covered: !route.startsWith('/p/'), flushPage, refresh, open, setOpened })
+
   useNewDay(today, () => void refresh().catch(() => {}))
 
   if (!ready) return null
@@ -425,21 +432,13 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
       )}
       {inLibrary && (current || route !== '/') && (
         <Library
-          pieces={pieces}
+          pieces={renaming.pieces}
           words={words}
           last={readLast()}
           today={today}
           onNew={startNew}
-          onRename={async (piece, title) => {
-            await rename(deps, piece, title)
-            await refresh()
-            // The page behind holds the old title: open it again, or its next save would put it back.
-            if (opened?.piece.id === piece.id) {
-              await flushPage.current?.()
-              const fresh = await open(piece.id, opened.sectionId)
-              if (fresh) setOpened(fresh)
-            }
-          }}
+          onRename={renaming.rename}
+          onSaveNames={renaming.saveCopies}
           onSettings={() => go('/settings')}
           onExportEverything={async () => {
             await flushPage.current?.()
@@ -460,7 +459,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
             if (opened?.piece.id === piece.id) await flushPage.current?.()
             const found = await openPiece(deps, piece.id)
             if (!found) return undefined
-            const file = pieceAsMarkdown(found.piece, found.sections)
+            const file = pieceAsMarkdown(named(found.piece), found.sections)
             download(file.name, file.text)
             return file.name
           }}
@@ -468,7 +467,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
             if (opened?.piece.id === piece.id) await flushPage.current?.()
             const found = await openPiece(deps, piece.id)
             if (!found) return undefined
-            return savePdf(found.piece, found.sections)
+            return savePdf(named(found.piece), found.sections)
           }}
           onOpen={(piece) => {
             // The piece behind the library is already laid out: opening it is instant. Not a journal left

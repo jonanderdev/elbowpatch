@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
+import { caretToEnd, library, pieceNamed, saved, savedName, write } from './helpers'
 import { type SeededBook, seedBook, seedEssay } from './seeded'
 
 // A piece held on a phone, or asked for its menu on desktop (DESIGN.md, The piece menu).
@@ -38,6 +38,32 @@ async function grown(page: Page, title: string) {
 }
 /** Asks for a piece's menu as a mouse does; on a phone's screen that holds it too. */
 const ask = (page: Page, title: string): Promise<void> => pieceNamed(page, title).click({ button: 'right' })
+
+/** The titles as stored. */
+const titles = (page: Page): Promise<string[]> =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const all = open.result.transaction('pieces').objectStore('pieces').getAll()
+          all.onsuccess = () => {
+            open.result.close()
+            done((all.result as { title: string }[]).map((p) => p.title))
+          }
+        }
+      }),
+  )
+
+/** From the next launch on, storage refuses every write while `refuse` is set, as a full disk does. */
+const refusing = (page: Page): Promise<unknown> =>
+  page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      if (sessionStorage.getItem('refuse')) throw new DOMException('full', 'QuotaExceededError')
+      return put.apply(this, args)
+    }
+  })
 
 test.describe('held on a phone', () => {
   test.beforeEach(({ page }) => test.skip(!phone(page), 'a phone holds a piece'))
@@ -278,6 +304,11 @@ test.describe('on desktop', () => {
     await expect(tip).toBeHidden()
     await item(page, 'Put away').hover()
     await expect(tip).toBeVisible()
+    // As drawn: 300.15 and 314.87 × 33, with 6px before the first word.
+    expect((await boxOf(menu(page))).width).toBeCloseTo(300.15, 0)
+    expect((await boxOf(item(page, 'Rename'))).x - (await boxOf(menu(page))).x).toBeCloseTo(6, 1)
+    expect((await boxOf(tip)).width).toBeCloseTo(314.87, 0)
+    expect((await boxOf(tip)).height).toBeCloseTo(33, 1)
     expect((await boxOf(menu(page))).y - (await boxOf(tip)).y - (await boxOf(tip)).height).toBeCloseTo(8, 0)
     await page.mouse.move(700, 20)
     await expect(tip).toBeHidden()
@@ -462,5 +493,136 @@ test.describe('a new name', () => {
     await page.reload()
     await expect(pieceNamed(page, 'Mornings')).toBeVisible()
     await expect(pieceNamed(page, 'The third draft')).toBeVisible()
+  })
+
+  /** Types a new name for a piece and stays in the field. */
+  const typing = async (page: Page, title: string): Promise<void> => {
+    await ask(page, title)
+    await item(page, 'Rename').click()
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.type('Typed name')
+  }
+
+  for (const title of ['The harbour in winter', 'Nights'])
+    for (const [how, leave] of [
+      // The library's own history: a piece opened and left, so Back goes to its page.
+      [
+        'Back',
+        async (page: Page) => {
+          await page.goBack()
+          await expect(library(page)).toHaveCount(0)
+          await page.goto('./#/')
+        },
+      ],
+      ['a reload', (page: Page) => page.reload()],
+      [
+        'closing the tab',
+        async (page: Page) => {
+          await page.goto('about:blank')
+          await page.goto('./#/')
+        },
+      ],
+    ] as const)
+      test(`is kept when ${title} is left in its field by ${how}`, async ({ page }) => {
+        await seedBook(page, BOOK)
+        await pieceNamed(page, 'The second draft').click()
+        await expect(library(page)).toHaveCount(0)
+        await page.locator('.head .home').click()
+        await expect(library(page)).toBeVisible()
+        // That one lies open now: the book again, for the one that lies open.
+        await pieceNamed(page, 'The harbour in winter').click()
+        await expect(library(page)).toHaveCount(0)
+        await page.locator('.head .home').click()
+        await typing(page, title)
+        await leave(page)
+        await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+        await expect.poll(() => titles(page)).toContain('Typed name')
+        expect(await titles(page)).not.toContain(title)
+        await expect(page.getByRole('alert')).toHaveCount(0)
+      })
+
+  test('is kept as the app goes to the background, where a phone may close it', async ({ page }) => {
+    await seedBook(page, BOOK)
+    await typing(page, 'Nights')
+    const kept = await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      // Read in the same breath: nothing that takes time may run after this.
+      return JSON.stringify({ ...localStorage })
+    })
+    expect(kept).toContain('Typed name')
+  })
+
+  test('is not kept by Escape, whatever comes after', async ({ page }) => {
+    await seedBook(page, BOOK)
+    await typing(page, 'Nights')
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await expect(pieceNamed(page, 'Nights')).toBeVisible()
+    expect(await titles(page)).not.toContain('Typed name')
+  })
+
+  test('Escape and Enter while a character is composed end that, not the name', async ({ page }) => {
+    await seedBook(page, BOOK)
+    await typing(page, 'Nights')
+    for (const key of ['Escape', 'Enter']) {
+      await field(page).evaluate((el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true })), key)
+      await expect(field(page)).toHaveValue('Typed name')
+    }
+    await page.keyboard.press('Enter')
+    await expect(pieceNamed(page, 'Typed name')).toBeFocused()
+  })
+
+  for (const title of ['The harbour in winter', 'Nights'])
+    test(`that storage refuses for ${title} stays, is said, and is stored once it can be`, async ({ page }) => {
+      const errors: Error[] = []
+      page.on('pageerror', (e) => errors.push(e))
+      await refusing(page)
+      await seedBook(page, BOOK)
+      await page.evaluate(() => sessionStorage.setItem('refuse', 'yes'))
+      await typing(page, title)
+      await page.keyboard.press('Enter')
+      const said = page.getByRole('alert')
+      await expect(said).toHaveText("Can't save right now. Your words are still here. Save a copy")
+      await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+      await expect(pieceNamed(page, title)).toHaveCount(0)
+      expect(await titles(page)).toContain(title)
+
+      // Still refused after a reload: still there, and still said.
+      await page.reload()
+      await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+      await expect(said).toBeVisible()
+      // Its own page has it too.
+      if (title === 'The harbour in winter' && !phone(page)) {
+        await pieceNamed(page, 'Typed name').click()
+        await expect(page.locator('.path')).toContainText('Typed name')
+        await page.locator('.head .home').click()
+        await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+      }
+
+      const download = page.waitForEvent('download')
+      await said.getByRole('button', { name: 'Save a copy' }).click()
+      expect(savedName(await download)).toBe('Typed name.md')
+      await expect(said).toHaveCount(0)
+      await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+
+      await page.evaluate(() => sessionStorage.removeItem('refuse'))
+      await expect.poll(() => titles(page), { timeout: 10_000 }).toContain('Typed name')
+      await page.reload()
+      await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+      expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved')))).toEqual([])
+      expect(errors).toEqual([])
+    })
+
+  test('that storage refused goes in by itself, and the line with it', async ({ page }) => {
+    await refusing(page)
+    await seedBook(page, BOOK)
+    await page.evaluate(() => sessionStorage.setItem('refuse', 'yes'))
+    await typing(page, 'Nights')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('alert')).toBeVisible()
+    await page.evaluate(() => sessionStorage.removeItem('refuse'))
+    await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 10_000 })
+    expect(await titles(page)).toContain('Typed name')
   })
 })
