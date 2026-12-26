@@ -80,15 +80,16 @@ export function ToolsBar(props: {
 }
 
 /**
- * The tools in the desktop head (DESIGN.md, Layout): the count, then the icon buttons, unraised and
- * resting in secondary grey. The one whose sheet is open keeps the pressed tint.
+ * The tools in the desktop head (DESIGN.md, Layout): the words, then the icon buttons, unraised and
+ * resting in secondary grey. The one whose sheet is open keeps the pressed tint. The page is at the
+ * foot, so only a screen reader hears it here; a journal's words are at the foot too, so its head has
+ * the buttons alone.
  */
 export function HeadTools(props: {
   page?: number
   count?: number
   words: number
-  /** The day on the page, in a journal. */
-  day?: string
+  journal: boolean
   sheet: 'text' | 'export' | null
   onTextSettings(from: HTMLElement): void
   onExport(from: HTMLElement): void
@@ -96,11 +97,15 @@ export function HeadTools(props: {
 }): ReactElement {
   return (
     <div className="head-tools" role="toolbar" aria-label="Tools">
-      <span className="count">
-        <span aria-hidden="true">{shownCount(props, `${number(props.words)} words`)}</span>
-        <span className="visually-hidden">{saidCount(props)}</span>
-      </span>
-      <span className="bar-separator" />
+      {props.journal ? null : (
+        <>
+          <span className="count">
+            <span aria-hidden="true">{`${number(props.words)} words`}</span>
+            <span className="visually-hidden">{countSaid(props.page, props.count, props.words)}</span>
+          </span>
+          <span className="bar-separator" />
+        </>
+      )}
       <button
         type="button"
         className="icon-button quiet"

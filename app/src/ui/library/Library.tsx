@@ -1,29 +1,42 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lyingOpen, type SectionWords } from '../../domain/libraryWords'
 import type { Kind, Piece } from '../../domain/model'
-import { placePage } from '../../domain/pieces'
-import { screenOf } from '../../page/pager'
 import { ExportSheet } from '../components/ExportSheet'
 import { IconButton } from '../components/Icon'
 import { ScrollMark } from '../components/ScrollMark'
 import { ThemeButton } from '../components/ThemeButton'
-import { useGoneUnder, useScrolled } from '../components/useScrolled'
+import { usePhone } from '../components/usePhone'
+import { useScrolled } from '../components/useScrolled'
 import { pdfNote, savedAs } from '../files/exportCopy'
-import { update, useSettings } from '../stores/settings'
-import { Colophon } from './Colophon'
-import { Empty, EmptyKind, KINDS, NewPiece } from './NewPiece'
-import { ExportReminder, SafariNote, UnsavedLine, UpdateLine } from './Notes'
-import { PieceRow } from './PieceRow'
-import { type Place, Rail } from './Rail'
-import { continueMeta, excerpt, meta, shelfMeta } from './text'
+import { useKeptNames } from '../stores/names'
+import { useSettings } from '../stores/settings'
+import { useUnsaved } from '../stores/unsaved'
+import { useUpdateWaiting } from '../stores/updates'
+import { ClosedPiece } from './ClosedPiece'
+import { FootLinks } from './Colophon'
+import { Empty, EmptyKind } from './Empty'
+import { LineBeside } from './LineBeside'
+import { WriteFoot, WriteMenu } from './NewPiece'
+import { ExportReminder, exportDue, PutAwayLine, SafariNote, UnsavedLine, UpdateLine } from './Notes'
+import { OpenPiece } from './OpenPiece'
+import { PieceMenu } from './PieceMenu'
+import { useLong } from './useLong'
+import { useRoom } from './useRoom'
+import { type View, Words } from './Words'
 
 interface Props {
   pieces: Piece[]
-  /** The piece last written in: Continue. */
-  last?: Piece
+  /** The words its objects show, by section. */
+  words: SectionWords
+  /** The piece this device opened last: it lies open under All, if it is here and has a place. */
+  last: string | undefined
   today: string
   onOpen(piece: Piece): void
   onNew(kind: Kind): void
+  /** Keeps the new name at once, for the library may close with this. */
   onRename(piece: Piece, title: string): void
+  /** Downloads each piece whose new name could not be stored. */
+  onSaveNames(): Promise<void>
   /** Downloads the piece as one .md file; gives the file name. */
   onExport(piece: Piece): Promise<string | undefined>
   /** Downloads the piece as a PDF; gives the file name. */
@@ -31,62 +44,90 @@ interface Props {
   onPutAway(piece: Piece): Promise<void>
   onRestore(piece: Piece): Promise<void>
   onSettings(): void
-  /** How many pieces are put away, and the way to them. */
-  away: number
-  onPutAwayPlace(): void
   /** Downloads everything as one zip; gives its file name. */
   onExportEverything(): Promise<string>
 }
 
 export function Library({
   pieces,
+  words,
   last,
   today,
   onOpen,
   onNew,
   onRename,
+  onSaveNames,
   onExport,
   onExportPdf,
   onPutAway,
   onRestore,
   onSettings,
-  away,
-  onPutAwayPlace,
   onExportEverything,
 }: Props): ReactElement | null {
   const settings = useSettings()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLElement>(null)
-  // On a phone the head stays as the list scrolls; once the big title has gone, "§ Library" shows small in it.
   const scrolled = useScrolled(scroller)
-  const titleGone = useGoneUnder(headingRef, scroller, 54)
+  const phone = usePhone()
   useEffect(() => headingRef.current?.focus(), [])
   const empty = pieces.length === 0
-  const onShelf = settings.libraryView === 'shelf'
-  // On desktop the rail opens one kind's pieces alone; on a phone it is always the whole library.
-  const [place, setPlace] = useState<Place>('all')
-  const counts: Record<Place, number> = { all: pieces.length, book: 0, journal: 0, essay: 0 }
-  for (const p of pieces) counts[p.kind]++
-  const kinds = place === 'all' ? KINDS : KINDS.filter((k) => k.kind === place)
-  const showContinue = last && place === 'all'
-  const now = Date.now()
-  // A book's pages are those of this screen's page: a phone and a desktop count them apart (DESIGN.md, Layout).
-  const screen = screenOf(document.documentElement.clientWidth)
-  /** Continue's page, as the folio shows it there; none where that is not known. */
-  const lastPage = last && placePage(last, screen)
+  const [chosen, setChosen] = useState<View>('all')
+  // With one piece there is nothing to choose between: no words, and the piece shows whatever was chosen before.
+  const choosing = pieces.length > 1
+  const view = choosing ? chosen : 'all'
+  const shown = view === 'all' ? pieces : pieces.filter((p) => p.kind === view)
+  // Under All the piece the writer was in lies open, and the rest stand in a row under it, without it. Under its
+  // kind it is closed with the others, so every piece is found there.
+  const open = view === 'all' ? lyingOpen(pieces, last) : undefined
+  const closed = open ? shown.filter((p) => p.id !== open.id) : shown
+  // The piece whose menu is open, and the one being renamed, by id.
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const asked = shown.find((p) => p.id === menuFor)
+  // Put away from another window, a piece takes its menu with it: brought back, it does not open by itself.
+  useEffect(() => {
+    if (menuFor && !asked) setMenuFor(null)
+  }, [menuFor, asked])
+  // On a phone the rest goes quiet while a piece is held: out of reach, under the page colour (PieceMenu).
+  const held = phone && asked !== undefined
+  // The piece the focus goes back to, once its menu or its field has gone; after a new title, until that has arrived,
+  // for it can move the piece, and a moved piece loses the focus.
+  const back = useRef<{ id: string; title: string | null } | null>(null)
+  useLayoutEffect(() => {
+    const to = back.current
+    if (!to || menuFor || renaming) return
+    // Not taken from what the writer pressed meanwhile.
+    if (document.activeElement === document.body)
+      scroller.current?.querySelector<HTMLElement>(`[data-piece="${to.id}"]`)?.focus({ preventScroll: to.title === null })
+    if (to.title === null || pieces.find((p) => p.id === to.id)?.title === to.title) back.current = null
+  }, [menuFor, renaming, pieces])
+  const closeMenu = (id: string): void => {
+    back.current = { id, title: null }
+    setMenuFor(null)
+  }
+  /** What the open piece and the closed ones share: opening, the menu, and the name. */
+  const pieceProps = (piece: Piece) => ({
+    piece,
+    today,
+    asked: asked?.id === piece.id,
+    inert: held && asked.id !== piece.id,
+    renaming: renaming === piece.id,
+    onOpen: () => onOpen(piece),
+    onMenu: () => setMenuFor(piece.id),
+    onRenamed: (title: string | null) => {
+      back.current = { id: piece.id, title }
+      setRenaming(null)
+      if (title !== null) onRename(piece, title)
+    },
+  })
   const [exporting, setExporting] = useState<Piece | null>(null)
   const [line, setLine] = useState<string | null>(null)
-  useEffect(() => {
-    if (!line) return
-    const t = setTimeout(() => setLine(null), 4000)
-    return () => clearTimeout(t)
-  }, [line])
   // "Put away for 30 days. Undo", for about 6 seconds; ⌘/Ctrl + Z undoes it too while it shows.
   const [awayNow, setAwayNow] = useState<Piece | null>(null)
   // The undo as it is now, for the key listener below (made once per put-away, not per render).
   const undoNow = useRef<() => Promise<void>>(async () => {})
-  useEffect(() => {
+  // As the line shows, not a moment after: its key works as soon as it can be read.
+  useLayoutEffect(() => {
     if (!awayNow) return
     const t = setTimeout(() => setAwayNow(null), 6000)
     const undo = (e: KeyboardEvent) => {
@@ -104,26 +145,6 @@ export function Library({
       window.removeEventListener('keydown', undo)
     }
   }, [awayNow])
-  /** The piece menu works the same on Continue and on every row (DESIGN.md, The library). */
-  // One menu at a time, by place: the piece in Continue is also in its group.
-  const handlers = (piece: Piece, where: 'continue' | 'row') => ({
-    piece,
-    meta: onShelf && where === 'row' ? shelfMeta(piece, screen) : meta(piece, today, now, screen),
-    menuOpen: menuFor === `${where}:${piece.id}`,
-    onMenu: (open: boolean) => setMenuFor(open ? `${where}:${piece.id}` : null),
-    onOpen: () => onOpen(piece),
-    onRename: (title: string) => onRename(piece, title),
-    onExport: () => {
-      setMenuFor(null)
-      setExporting(piece)
-    },
-    onPutAway: async () => {
-      setMenuFor(null)
-      // Never asks first: nothing is lost, and Undo is right there (0006).
-      await onPutAway(piece)
-      setAwayNow(piece)
-    },
-  })
   const undoPutAway = async (): Promise<void> => {
     if (!awayNow) return
     const piece = awayNow
@@ -131,113 +152,119 @@ export function Library({
     await onRestore(piece)
   }
   undoNow.current = undoPutAway
+  // Its 4 seconds start once the line before it has gone, so it is never missed.
+  useEffect(() => {
+    if (!line || awayNow) return
+    const t = setTimeout(() => setLine(null), 4000)
+    return () => clearTimeout(t)
+  }, [line, awayNow])
+
+  const waiting = useUnsaved()
+  const refused = useKeptNames().some((k) => k.failed && !k.copied)
+  const restart = useUpdateWaiting()
+  const emptyKind = view !== 'all' && shown.length === 0
+  // One line at a time beside Write, the most important first (spec #127, decision 14).
+  let said: ReactNode = null
+  if (waiting.length > 0 || refused) said = <UnsavedLine waiting={waiting} onSaveNames={onSaveNames} />
+  else if (awayNow) said = <PutAwayLine onUndo={() => void undoPutAway()} />
+  else if (line)
+    said = (
+      <div className="library-line" role="status">
+        {line}
+      </div>
+    )
+  else if (restart) said = <UpdateLine onRestart={restart} />
+  else if (!emptyKind && exportDue(pieces)) said = <ExportReminder onExport={onExportEverything} onDone={setLine} />
+
+  useRoom(scroller, open ? closed.length : 0, renaming !== null)
+  const long = useLong(scroller, empty ? 'nothing' : emptyKind ? 'no kind' : 'pieces')
+  const lineBeside = said && (
+    <LineBeside phone={phone} over={long}>
+      {said}
+    </LineBeside>
+  )
+
+  const settingsButton = <IconButton icon="settings" label="Settings" quiet onClick={onSettings} />
 
   return (
     <main ref={scroller} className="library">
-      {/* One head on every screen (DESIGN.md, Layout): the screen's actions at the head's right. */}
-      <div className="library-top head-line" data-scrolled={scrolled || undefined}>
-        <p className="library-path" aria-hidden="true" hidden={!titleGone}>
-          <span className="home">§</span> Library
-        </p>
-        <div className="library-actions">
-          {/* The switch shows the view it leads to; an empty library has none. */}
-          {!empty && (
-            <IconButton
-              icon={onShelf ? 'viewList' : 'viewShelf'}
-              label={onShelf ? 'Show as a list' : 'Show as a shelf'}
-              quiet
-              onClick={() => update({ libraryView: onShelf ? 'list' : 'shelf' })}
-            />
-          )}
-          <ThemeButton />
-          {/* On desktop Settings is at the rail's foot. */}
-          <span className="phone-only">
-            <IconButton icon="settings" label="Settings" quiet onClick={onSettings} />
+      {/* For screen readers, and where the focus starts: the head and the pieces say the rest. */}
+      <h1 ref={headingRef} tabIndex={-1} className="visually-hidden" inert={held}>
+        Library
+      </h1>
+      {/* One head on every screen (DESIGN.md, Layout): § and on desktop the name, the words, the screen's actions at the right. */}
+      <div className="library-top" data-scrolled={scrolled || undefined} data-words={choosing || undefined} inert={held}>
+        <p className="library-mark">
+          <span className="home" aria-hidden="true">
+            §
           </span>
+          {!phone && 'Elbowpatch'}
+        </p>
+        {choosing && (
+          <Words
+            view={view}
+            onView={(next) => {
+              setChosen(next)
+              setMenuFor(null)
+              scroller.current?.scrollTo(0, 0)
+            }}
+          />
+        )}
+        <div className="library-actions">
+          {!phone && lineBeside}
+          {/* In an empty library the start objects are the way in. */}
+          {!phone && !empty && <WriteMenu today={today} onNew={onNew} />}
+          {/* Paper / night is in the corner on desktop; on a phone, settings is. */}
+          {!phone && settingsButton}
+          <ThemeButton />
+          {phone && settingsButton}
         </div>
       </div>
-      <Rail place={place} counts={counts} away={away} today={today} onPlace={setPlace} onNew={onNew} onPutAway={onPutAwayPlace} onSettings={onSettings} />
-      <div className="library-inner">
-        {/* On a phone, "§ Library" set like a piece title; on desktop the rail says where you are. */}
-        <div className="library-head">
-          <h1 ref={headingRef} tabIndex={-1}>
-            <span aria-hidden="true">§ </span>
-            Library
-          </h1>
+      {empty ? (
+        <Empty onNew={onNew} firstRun={!settings.firstRunDone} />
+      ) : emptyKind ? (
+        <EmptyKind kind={view} onNew={onNew} />
+      ) : (
+        <div className="library-view" data-open={open ? '' : undefined} data-alone={open && !choosing ? '' : undefined}>
+          {open && <OpenPiece {...pieceProps(open)} words={words} />}
+          {closed.length > 0 && (
+            <ul className={open ? 'pieces in-row' : 'pieces'}>
+              {closed.map((piece) => (
+                <ClosedPiece key={piece.id} {...pieceProps(piece)} opening={words.get(piece.sections[0]?.sectionId ?? '')} />
+              ))}
+            </ul>
+          )}
+          <div className="library-notes" inert={held}>
+            {!settings.firstRunDone && <SafariNote atFoot />}
+          </div>
+          {/* Only at the end of a list that scrolls. Everywhere else they are in Settings, one tap away. */}
+          {!phone && long && <FootLinks />}
         </div>
-
-        {empty ? (
-          <Empty today={today} onNew={onNew} firstRun={!settings.firstRunDone} />
-        ) : place !== 'all' && counts[place] === 0 ? (
-          <EmptyKind kind={place} today={today} onNew={onNew} />
-        ) : (
-          <>
-            <div className="library-list">
-              {showContinue && <div className="continue-heading">Where you left off</div>}
-              {showContinue && (
-                <PieceRow
-                  {...handlers(last, 'continue')}
-                  card={
-                    <>
-                      <span className="continue-excerpt">{excerpt(last)}</span>
-                      <span className="continue-foot">
-                        <span className="continue-meta">{continueMeta(last)}</span>
-                        {lastPage === undefined ? null : (
-                          <span className="patch">
-                            <span className="visually-hidden">page </span>
-                            {lastPage}
-                          </span>
-                        )}
-                      </span>
-                    </>
-                  }
-                />
-              )}
-              {kinds.map(({ kind, group }) => {
-                // The piece in Continue stays in its group too: every piece is where its kind is.
-                const rows = pieces.filter((p) => p.kind === kind)
-                if (rows.length === 0) return null
-                return (
-                  <section className="group" key={kind} aria-labelledby={`group-${kind}`}>
-                    <h2 className="group-heading" id={`group-${kind}`}>
-                      {group}
-                    </h2>
-                    {/* On a phone the shelf scrolls sideways: the piece menu floats over this box, not inside it. */}
-                    <div className={onShelf ? 'shelf-row' : undefined}>
-                      <ul className={onShelf ? 'shelf' : 'rows'}>
-                        {rows.map((piece) => (
-                          <PieceRow key={piece.id} {...handlers(piece, 'row')} onShelf={onShelf} />
-                        ))}
-                      </ul>
-                    </div>
-                  </section>
-                )
-              })}
-              {!settings.firstRunDone && <SafariNote atFoot />}
-              <ExportReminder pieces={pieces} onExport={onExportEverything} onDone={setLine} />
-            </div>
-            <Colophon />
-          </>
-        )}
-      </div>
-      <NewPiece today={today} onNew={onNew} />
-      <div className="library-lines">
-        <UnsavedLine />
-        <UpdateLine />
-        {awayNow && (
-          <div className="line surface" role="status">
-            <span className="quiet-text">Put away for 30 days.</span>
-            <button type="button" onClick={() => void undoPutAway()}>
-              Undo
-            </button>
-          </div>
-        )}
-        {line && (
-          <div className="line surface" role="status">
-            {line}
-          </div>
-        )}
-      </div>
+      )}
+      {phone && <WriteFoot today={today} onNew={onNew} line={lineBeside} write={!empty} inert={held} />}
+      {asked && (
+        <PieceMenu
+          id={asked.id}
+          name={asked.title.trim() || 'Untitled'}
+          phone={phone}
+          scroller={scroller}
+          onClose={() => closeMenu(asked.id)}
+          onRename={() => {
+            setMenuFor(null)
+            setRenaming(asked.id)
+          }}
+          onExport={() => {
+            setMenuFor(null)
+            setExporting(asked)
+          }}
+          onPutAway={async () => {
+            setMenuFor(null)
+            // Never asks first: nothing is lost, and Undo is right there (0006).
+            await onPutAway(asked)
+            setAwayNow(asked)
+          }}
+        />
+      )}
       {exporting && (
         <ExportSheet
           title={exporting.title.trim() || 'Untitled'}

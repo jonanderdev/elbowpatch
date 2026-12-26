@@ -26,7 +26,7 @@ export interface Piece {
   outlineId: string | null
   putAwayAt?: number
   place?: Place
-  /** Each section's word count as last written, so the library never opens the text. */
+  /** Each section's word count as last written, so the library never counts the text. */
   words?: Record<string, number>
   /** Each section's page count as last laid out, on each screen's page, so the library never lays the text out. */
   pages?: Partial<Record<Screen, Record<string, number>>>
@@ -42,7 +42,7 @@ export interface Place {
   sectionId: string
   paragraph: number
   offset: number
-  /** The paragraph's opening words: finds the place again after edits, and is the library's excerpt. */
+  /** The paragraph's opening words: finds the place again after edits. */
   snippet: string
   /** The page in its section, from 1, for orientation only. Not known after a rejoin or a change to the text settings. */
   page?: number

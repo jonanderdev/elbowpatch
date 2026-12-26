@@ -72,6 +72,20 @@ export function rename(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece, title:
   })
 }
 
+/**
+ * Gives a stored piece the title `newest` answers inside the transaction, so nothing can come between asking and
+ * storing. No answer, or a piece gone for good, and nothing is written.
+ */
+export function renameStored(deps: Pick<Deps, 'store' | 'clock'>, pieceId: string, newest: () => string | undefined): Promise<void> {
+  return deps.store.transaction(async (tx) => {
+    const stored = await tx.piece(pieceId)
+    if (!stored) return
+    const title = newest()
+    if (title === undefined || title === stored.title) return
+    await tx.putPiece({ ...stored, title, updatedAt: deps.clock.now() })
+  })
+}
+
 /** A book's subtitle, on its title page; kept in the outline like the title. */
 export function setSubtitle(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece, subtitle: string): Promise<void> {
   return deps.store.transaction(async (tx) => {
@@ -650,9 +664,11 @@ export async function current(tx: Tx, sectionId: string): Promise<{ content: str
 
 /** Pieces in the library, most recent first. Put-away pieces wait elsewhere (0006). */
 export async function library(deps: Pick<Deps, 'store'>): Promise<Piece[]> {
-  const pieces = await deps.store.transaction((tx) => tx.pieces())
-  return pieces.filter((p) => p.putAwayAt === undefined).sort((a, b) => b.updatedAt - a.updatedAt)
+  return inLibrary(await deps.store.transaction((tx) => tx.pieces()))
 }
+
+/** Of all the pieces stored, those the library lists, in its order. */
+export const inLibrary = (pieces: Piece[]): Piece[] => pieces.filter((p) => p.putAwayAt === undefined).sort((a, b) => b.updatedAt - a.updatedAt)
 
 /** Puts a piece away: out of the library, kept whole, for 30 days (0006). Never asks first; `restore` undoes it. */
 export function putAway(deps: Pick<Deps, 'store' | 'clock'>, pieceId: string): Promise<void> {

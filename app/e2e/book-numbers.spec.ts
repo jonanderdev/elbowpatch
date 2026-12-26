@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools } from './helpers'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+import { bookPages, caretToEnd, lastPiece, library, openTools, pieceNamed } from './helpers'
 
 // Page numbers count the whole book (#59), on a phone and on desktop, each with its own counts.
 
@@ -109,7 +109,7 @@ async function reopenIn(page: Page, index: number) {
   )
   await page.goto('./#/')
   await page.reload()
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await pageOpen(page)
 }
 
@@ -123,16 +123,25 @@ const laidOut = (page: Page) =>
 /** Contents as it reads on an open page, which counts the chapter on it as laid out, against the counts given. */
 async function contentsAgree(page: Page, [one, two, three]: number[]) {
   const list = await contents(page)
-  await expect(list.locator('.contents-pages')).toHaveText(`${one! + two! + three!} pages`)
+  await expect.poll(() => bookPages(page)).toBe(one! + two! + three!)
   await expect(list.locator('.contents-page')).toHaveText(['1', String(one! + 1), String(one! + two! + 1)])
 }
 
-const countText = (page: Page) => page.locator('.head-tools .count > [aria-hidden], .tools .count').first()
+const read = async (at: Locator) => (await at.textContent())!.replace(/\s+/g, ' ').trim()
 
-/** Opens the tools and reads the count: on desktop it is always in the head. */
+/**
+ * Opens the tools and reads the count, as "3 of 12 · 1.240 words". On desktop it is always in the head, which shows
+ * the words alone: the page is in what a screen reader hears, put here in the phone's shape.
+ */
 async function toolsCount(page: Page): Promise<string> {
   await openTools(page)
-  const text = (await countText(page).textContent())!.replace(/\s+/g, ' ').trim()
+  const head = page.locator('.head-tools .count')
+  let text: string
+  if (page.viewportSize()!.width < 700) text = await read(page.locator('.tools .count'))
+  else {
+    text = (await read(head.locator('.visually-hidden'))).replace(/^Page (.+), ([\d.]+ words)$/, '$1 · $2')
+    expect(await read(head.locator('[aria-hidden]'))).toBe(text.split('· ').at(-1))
+  }
   if (await page.getByRole('button', { name: 'Close tools' }).isVisible()) await page.getByRole('button', { name: 'Close tools' }).click()
   return text
 }
@@ -160,8 +169,11 @@ test('an imported book gets its numbers by itself, without a chapter being opene
   await importBook(page, BOOK)
   const before = (await stored(page)).updatedAt
   const pages = await counts(page)
-  await expect(page.locator('.row', { hasText: 'harbour' })).toContainText(`3 chapters · ${sum(pages)} pages`)
   expect((await stored(page)).updatedAt).toBe(before)
+  await pieceNamed(page, 'harbour').click()
+  await pageOpen(page)
+  await laidOut(page)
+  await contentsAgree(page, pages)
 })
 
 test('a count measured off screen is the count the page finds when the chapter opens', async ({ page }) => {
@@ -209,10 +221,10 @@ test('the folio, the tools and the library read as one book; the title page is p
   await expect(page.locator('.page-screen > [aria-live]')).toHaveText(`Page ${one! + two! + 2} of ${total}`)
 })
 
-test('where you left off shows the page the folio shows, and none while it is not known', async ({ page }) => {
+test('the page left is the page opened again, and its number is there once it is known', async ({ page }) => {
   await holdIdle(page)
   await importBook(page, BOOK)
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await pageOpen(page)
   // The third chapter, with the second's count not known yet.
   await (await contents(page)).getByRole('button', { name: /^The third/ }).click()
@@ -222,13 +234,11 @@ test('where you left off shows the page the folio shows, and none while it is no
   // The folio stands aside here: the running head is what says the page turned.
   await expect(page.locator('.running-control, .running-head')).toBeVisible()
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText('The third')
-  await expect(page.locator('.continue .patch')).toHaveCount(0)
+  await expect(library(page)).toBeVisible()
 
   await letIdleRun(page)
   const [one, two] = await counts(page)
-  await expect(page.locator('.continue .patch')).toHaveText(`page ${one! + two! + 2}`)
-  await page.locator('.continue').click()
+  await lastPiece(page).click()
   await expect(page.locator('.folio')).toHaveText(String(one! + two! + 2))
 })
 
@@ -237,7 +247,7 @@ test('Contents agrees with the folio and the tools', async ({ page }) => {
   const [one, two, three] = await counts(page)
   await reopenIn(page, 2)
   const list = await contents(page)
-  await expect(list.locator('.contents-pages')).toHaveText(`${one! + two! + three!} pages`)
+  await expect.poll(() => bookPages(page)).toBe(one! + two! + three!)
   await expect(list.locator('.contents-page')).toHaveText(['1', String(one! + 1), String(one! + two! + 1)])
 })
 
@@ -246,19 +256,19 @@ test('open Contents fills in as the chapters are measured, and empties and fills
   await importBook(page, BOOK)
   await reopenIn(page, 0)
   const list = await contents(page)
-  await expect(list.locator('.contents-pages')).toHaveCount(0)
+  expect(await bookPages(page)).toBeUndefined()
   await expect(list.locator('.contents-page')).toHaveCount(2)
 
   await letIdleRun(page)
   const small = await counts(page)
-  await expect(list.locator('.contents-pages')).toHaveText(`${sum(small)} pages`)
+  await expect.poll(() => bookPages(page)).toBe(sum(small))
   await expect(list.locator('.contents-page')).toHaveCount(3)
 
   // The rail stays open beside the text; on a phone the sheet goes with the tools, and comes back.
   await textSize(page, 'Large')
   await expect.poll(async () => sum(await counts(page))).toBeGreaterThan(sum(small))
-  const again = await contents(page)
-  await expect(again.locator('.contents-pages')).toHaveText(`${sum(await counts(page))} pages`)
+  await contents(page)
+  await expect.poll(() => bookPages(page)).toBe(sum(await counts(page)))
 })
 
 test('no number shows while an earlier chapter is not counted, and each comes back once it is', async ({ page }) => {
@@ -303,8 +313,7 @@ test('a text settings change puts every number aside, then updates them everywhe
   const large = await counts(page)
   expect(sum(large)).toBeGreaterThan(sum(small))
   await expect(page.locator('.folio')).toHaveText(String(large[0]! + large[1]! + 1))
-  await page.goto('./#/')
-  await expect(page.locator('.row', { hasText: 'harbour' })).toContainText(`${sum(large)} pages`)
+  await contentsAgree(page, large)
 })
 
 test('a text settings change that moves no page of the open chapter still brings the total back', async ({ page }) => {

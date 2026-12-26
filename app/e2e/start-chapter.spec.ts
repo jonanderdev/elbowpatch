@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { saved, write } from './helpers'
+import { bookPages, pieceNamed, saved, write } from './helpers'
 
 // § and `# ` (#56): a chapter started in the text, which takes the words after that point with it.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -18,7 +18,7 @@ async function importBook(page: Page, markdown: string) {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }
@@ -378,7 +378,7 @@ test('the numbers agree after a split: the long chapter is counted again, and th
   const counts = (await stored(page)).counts as number[]
   expect(counts[0]).toBeLessThan(was)
   const pages = counts.reduce((a, b) => a + b, 0)
-  if (onDesktop(page)) await expect(page.locator('.rail-line')).toHaveText(`3 chapters · ${pages} pages`)
+  if (onDesktop(page)) await expect.poll(() => bookPages(page)).toBe(pages)
   else {
     await page.locator('.title').blur()
     await page.setViewportSize({ width: 390, height: 844 })
@@ -460,7 +460,7 @@ test('after a split no number shows that rests on a count not known yet', async 
   await expect(page.locator('.contents-row')).toHaveCount(3)
   // Chapter 1 starts on page 1; everything after it rests on the count the split took away.
   await expect(pages).toHaveCount(1)
-  await expect(page.locator('.contents-pages')).toHaveCount(0)
+  expect(await bookPages(page)).toBeUndefined()
 
   await page.evaluate(() => {
     const w = window as unknown as { held: (() => void)[] | null }
@@ -685,7 +685,7 @@ test('the numbers follow a rejoin: the chapter is counted again, and the other i
   await undo(page)
   await expect(page.locator('.title')).toHaveText('One')
   await expect.poll(async () => (await stored(page)).counts, { timeout: 15000 }).toEqual(was)
-  if (onDesktop(page)) await expect(page.locator('.rail-line')).toContainText('2 chapters')
+  if (onDesktop(page)) await expect(page.locator('.contents-row')).toHaveCount(2)
 })
 
 test('a long chapter opens on the page of the join, and says the chapter, not a turn', async ({ page }) => {

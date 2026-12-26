@@ -4,6 +4,7 @@ import { guessKindFrom, importArchive, importMarkdown, readTitled, type Titled }
 import type { Kind } from '../../domain/model'
 import type { Deps } from '../../domain/pieces'
 import { longDate, number, size } from '../../domain/words'
+import { usePhone } from '../components/usePhone'
 import { downloadEverything, lastExport } from '../files/everything'
 import { KIND_WORD, Row } from './parts'
 
@@ -28,7 +29,11 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
   const [exportStatus, setExportStatus] = useState<string | null>(null)
   const [importStatus, setImportStatus] = useState<string | null>(null)
   const [loose, setLoose] = useState<LooseFile[] | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [working, setWorking] = useState<'export' | 'import' | null>(null)
+  const busy = working !== null
+  // shortcut: a phone says neither yet; its frames draw the working line too (#131 is the desktop's).
+  const phone = usePhone()
+  const said = phone ? null : working
   const picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -44,13 +49,13 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
     capital([used !== null ? size(used) : null, last ? `last exported ${longDate(last, Date.now())}` : 'never exported yet'].filter(Boolean).join(' · '))
 
   const exportEverything = async () => {
-    setBusy(true)
+    setWorking('export')
     try {
       await exportNow()
     } catch {
       setExportStatus("Couldn't export just now. Nothing has changed; try again.")
     } finally {
-      setBusy(false)
+      setWorking(null)
     }
   }
   const exportNow = async () => {
@@ -60,7 +65,7 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
 
   const chosen = async (files: FileList | null) => {
     if (!files || files.length === 0) return
-    setBusy(true)
+    setWorking('import')
     let added = 0
     let here = 0
     const refused: string[] = []
@@ -89,19 +94,19 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
         }
       }
       if (md.length) setLoose(md)
-      const said = added || here || !refused.length ? [result(added, here)] : []
-      setImportStatus([...said, ...refused].join(' '))
+      const came = added || here || !refused.length ? [result(added, here)] : []
+      setImportStatus([...came, ...refused].join(' '))
     } finally {
       // Whatever came in shows in the library, even when another file was refused.
       if (added) await onChanged()
-      setBusy(false)
+      setWorking(null)
       if (picker.current) picker.current.value = ''
     }
   }
 
   const importLoose = async () => {
     if (!loose) return
-    setBusy(true)
+    setWorking('import')
     let n = 0
     try {
       for (const f of loose) {
@@ -114,7 +119,7 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
       setImportStatus(`${result(n, 0)} The rest could not be added.`)
     } finally {
       if (n) await onChanged()
-      setBusy(false)
+      setWorking(null)
     }
   }
   const sheet = useRef<HTMLDivElement>(null)
@@ -136,18 +141,25 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
     <>
       <p className="settings-lead">Everything you have written, as plain .md files any app can open, with every moment kept and the pieces put away.</p>
       <div className="area-rows">
-        <Row name="Everything" action="Export" status={exportLine} onAction={() => void exportEverything()} busy={busy} announce={!!exportStatus} />
+        <Row
+          name="Everything"
+          action="Export"
+          status={said === 'export' ? 'Putting everything in one file…' : exportLine}
+          onAction={() => void exportEverything()}
+          busy={busy}
+          announce={said === 'export' || !!exportStatus}
+        />
         <Row
           name="Files"
           action="Import"
-          status={importStatus ?? 'An Elbowpatch export, or loose .md files. Nothing here is ever replaced.'}
+          status={said === 'import' ? 'Reading your files…' : (importStatus ?? 'An Elbowpatch export, or loose .md files. Nothing here is ever replaced.')}
           onAction={() => picker.current?.click()}
           busy={busy}
-          announce={!!importStatus}
+          announce={said === 'import' || !!importStatus}
         />
       </div>
       <input ref={picker} type="file" accept=".zip,.md,.markdown,.txt" multiple hidden onChange={(e) => void chosen((e.target as HTMLInputElement).files)} />
-      <p className="settings-note">To export one piece, use the export button on its page, or press and hold it in the library.</p>
+      <p className="settings-note">{`To export one piece, use the export button on its page, or ${phone ? 'press and hold' : 'right-click'} it in the library.`}</p>
       {loose && (
         <div ref={sheet} className="sheet surface import-sheet" role="dialog" aria-modal="true" aria-label="Import">
           <div className="sheet-title">

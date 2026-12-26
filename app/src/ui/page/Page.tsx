@@ -3,7 +3,7 @@ import { type CSSProperties, type ReactElement, useCallback, useEffect, useLayou
 import { type Day, dayBeyond, journalDays } from '../../domain/days'
 import { countWords } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
-import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, withOpenSection } from '../../domain/pieces'
+import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, storedPiece, withOpenSection } from '../../domain/pieces'
 import { dayShort, isoDay, pageLine } from '../../domain/words'
 import { scrollToCaret, showCaret, toOpeningPage } from '../../page/caret'
 import { type Editor, selectionBox } from '../../page/editor'
@@ -19,12 +19,13 @@ import { download } from '../files/download'
 import { pdfNote, savedAs } from '../files/exportCopy'
 import { markdownFile, pieceAsPageHolds } from '../files/markdownFile'
 import { savePdf } from '../files/pdfFile'
+import { names } from '../stores/names'
 import { useSettings } from '../stores/settings'
 import { useUnsaved } from '../stores/unsaved'
 import type { Today } from '../timeMachine/TimeMachine'
 import { ContentsRail, ContentsSheet, NewChapter, RailToggle, RunningHeadControl } from './Contents'
 import { DaysRail, DaysSheet } from './Days'
-import { fieldOf, fillTitleFields, keptFor, type OpenAt, type Opened, type TitleRefs } from './fields'
+import { fieldOf, fillName, fillTitleFields, keptFor, type OpenAt, type Opened, type TitleRefs } from './fields'
 import { PageFoot, StatusLine } from './PageFoot'
 import { SectionTitle, TitlePage } from './Titles'
 import { HeadTools, TextSettings } from './Tools'
@@ -221,7 +222,6 @@ export function Page({
     kind: piece.kind,
     settings,
     keyboard,
-    rail: book && !phone && !settings.railFolded,
     onRelayout: (p) => {
       rail.laidOut(p.g.side)
       const e = editorNow.current
@@ -236,11 +236,17 @@ export function Page({
     },
   })
 
+  /** The title a character is being composed in, and a name given to the piece meanwhile: it waits, and what is typed there next is the newer one. */
+  const composing = useRef<EventTarget | null>(null)
+  const givenMeanwhile = useRef<string | null>(null)
+  /** How often the name on this page changed, by typing or from elsewhere. */
+  const nameTurns = useRef(0)
   const { saving, failed } = useSaving({
     deps,
     opened,
     editor: () => editorNow.current,
     titles,
+    givenName: () => givenMeanwhile.current,
     readOnly,
     place: () => {
       const e = editorNow.current
@@ -257,6 +263,54 @@ export function Page({
     reshapeRef,
     closingRef,
   })
+
+  // A name given to the piece in the library, here or in another window, is put in place: read again, the page could
+  // lose words typed meanwhile.
+  const nameTyped = (text: string): void => {
+    nameTurns.current++
+    if (names.typed(piece.id, text) || givenMeanwhile.current !== null) saving?.nameInDoubt()
+    givenMeanwhile.current = null
+  }
+  const takeName = (given: string): void => {
+    const essay = piece.kind === 'essay'
+    const el = essay ? titles.title.current : titles.bookTitle.current
+    nameTurns.current++
+    if (el && composing.current === el) {
+      givenMeanwhile.current = given
+      saving?.named(given)
+      return
+    }
+    const waited = givenMeanwhile.current !== null
+    givenMeanwhile.current = null
+    if (!waited && given === (el ? el.textContent : name)) return
+    if (el) fillName(el, given)
+    if (essay) setHeading(given)
+    else setName(given)
+    saving?.named(given)
+    requestAnimationFrame(() => pager?.measure())
+  }
+  const takeNameNow = useRef(takeName)
+  takeNameNow.current = takeName
+  useLayoutEffect(() => {
+    const { id, title } = openedFirst.piece
+    const off = names.onGiven((k) => k.piece.id === id && takeNameNow.current(k.title))
+    // One given while the page was being read: still waiting, or stored by now, before this page could hear of it.
+    const kept = names.get(id)
+    if (kept) takeNameNow.current(kept.title)
+    else {
+      const turn = nameTurns.current
+      void storedPiece(deps, id)
+        .then((found) => {
+          if (found && found.title !== title && turn === nameTurns.current) takeNameNow.current(found.title)
+        })
+        .catch(() => {})
+    }
+    return () => {
+      // Closed, it takes no more names, not even the one being read.
+      nameTurns.current++
+      off()
+    }
+  }, [deps, openedFirst])
 
   // The count is kept with the piece whenever it changes (a turn of the text settings, a first reading
   // on this kind of screen), so the library shows a book's pages without laying it out (DESIGN.md).
@@ -483,7 +537,8 @@ export function Page({
     backFromLooking.current?.focus()
     backFromLooking.current = null
     const onKey = (e: KeyboardEvent): void => {
-      if (!isTimeMachineKey(e)) return
+      // For a moment after another section opens, the page left still listens: the key is not for it.
+      if (!screen.current?.isConnected || !isTimeMachineKey(e)) return
       e.preventDefault()
       lookBackNow.current()
     }
@@ -597,22 +652,23 @@ export function Page({
     onLibrary()
   }
 
-  // Escape closes what is open, innermost first: a sheet, then the tools. With nothing open, on desktop, it
+  // Escape closes what is open, innermost first: a sheet, then the tools, then a rail opened over the text. With nothing open, on desktop, it
   // goes back to the library; a selection is something the writer is doing, and a held key is not a press.
   // One listener reads what is open now from a ref: re-attached on each change, an Escape pressed right
   // after one (Done, then Escape) would reach the listener from before it.
   const selected = !!selection?.rect
-  const open = useRef({ tools, sheet, anchor, selected, phone, home })
-  open.current = { tools, sheet, anchor, selected, phone, home }
+  const open = useRef({ tools, sheet, anchor, selected, phone, home, letGo: rail.letGo })
+  open.current = { tools, sheet, anchor, selected, phone, home, letGo: rail.letGo }
   useEffect(() => {
     if (covered) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      // Nor is Escape for a page just left.
+      if (e.key !== 'Escape' || !screen.current?.isConnected) return
       if (open.current.sheet) closeSheet()
       else if (open.current.tools) closeTools()
       // Not by whether it was answered: the editor answers every Escape. The rail keeps its own.
       else if (open.current.phone || open.current.selected || e.repeat || e.isComposing || (e.target as Element).closest('.rail')) return
-      else open.current.home()
+      else if (!open.current.letGo()) open.current.home()
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
@@ -738,7 +794,7 @@ export function Page({
           page={shown.page}
           count={shown.pages}
           words={shown.words}
-          {...dayShown}
+          journal={journal}
           sheet={anchor && sheet !== 'contents' ? sheet : null}
           onTextSettings={(from) => openSheet('text', from)}
           onExport={(from) => openSheet('export', from)}
@@ -758,6 +814,14 @@ export function Page({
               if (fieldOf(e.target, titles)) moved.current = true
               setField(e.target === editor?.view.dom ? null : (e.target as HTMLElement))
             }}
+            onCompositionStart={(e) => {
+              composing.current = e.target
+            }}
+            onCompositionEnd={() => {
+              composing.current = null
+              // It ended with nothing typed since.
+              if (givenMeanwhile.current !== null) takeName(givenMeanwhile.current)
+            }}
             onBlur={(e) => {
               setField(null)
               const left = fieldOf(e.target, titles)
@@ -775,7 +839,10 @@ export function Page({
                 readOnly={readOnly}
                 onFocus={() => pager?.turnTo(0)}
                 onInput={() => {
-                  setName(titles.bookTitle.current?.textContent ?? '')
+                  const typed = titles.bookTitle.current?.textContent ?? ''
+                  // The subtitle comes through here too.
+                  if (typed !== name) nameTyped(typed)
+                  setName(typed)
                   saving?.touch()
                 }}
                 onDone={() => (titleEditable ? titles.title.current?.focus() : editor?.focus())}
@@ -790,6 +857,7 @@ export function Page({
               onInput={(text) => {
                 // A new chapter can be stored by its title alone: the place follows the writer there.
                 moved.current = true
+                if (piece.kind === 'essay') nameTyped(text)
                 setHeading(text)
                 saving?.touch()
                 requestAnimationFrame(() => pager?.measure())
@@ -858,7 +926,7 @@ export function Page({
       {sheet === 'text' ? <TextSettings onDone={closeSheet} style={anchor} /> : null}
       {sheet === 'export' ? (
         <ExportSheet
-          title={heading || (journal ? piece.title : 'Untitled')}
+          title={heading || (journal ? name : 'Untitled')}
           style={anchor}
           pdf={{
             note: pdfNote(piece.kind),

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { saved, write } from './helpers'
+import { pieceNamed, saved, write } from './helpers'
 
 // Turning from one chapter to the next (#58): the book reads straight through.
 
@@ -22,7 +22,7 @@ async function importBook(page: Page, markdown: string) {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
 }
 
@@ -331,7 +331,7 @@ test('Page Down does nothing behind the library, and turns from the moment the l
     })
     uncovered.observe(screen, { attributes: true, attributeFilter: ['inert'] })
   })
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.page-screen[inert]')).toHaveCount(0)
   await expect.poll(async () => (await position(page)).at).toBe(before.at + 1)
 })

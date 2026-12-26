@@ -1,5 +1,5 @@
 import { DOMSerializer } from 'prosemirror-model'
-import { parse } from '../domain/markdown'
+import { type Block, parse } from '../domain/markdown'
 import type { ChapterToLayOut } from '../domain/pieces'
 import { layOut } from './layout'
 import { Pager } from './pager'
@@ -53,9 +53,15 @@ function textOf(chapter: ChapterToLayOut): HTMLElement {
   body.lang = chapter.lang
   body.contentEditable = 'true'
   body.spellcheck = false
-  body.append(DOMSerializer.fromSchema(schema).serializeFragment(toDoc(parse(chapter.content)).content))
-  for (const block of body.children) if (!block.lastChild || block.lastChild.nodeName === 'BR') block.append(document.createElement('br'))
+  body.append(proseOf(parse(chapter.content)))
   return body
+}
+
+/** A text's paragraphs as the page draws them: the editor's own elements, with a line kept for a paragraph that ends empty. */
+export function proseOf(blocks: Block[]): DocumentFragment {
+  const prose = DOMSerializer.fromSchema(schema).serializeFragment(toDoc(blocks).content) as DocumentFragment
+  for (const block of prose.children) if (!block.lastChild || block.lastChild.nodeName === 'BR') block.append(document.createElement('br'))
+  return prose
 }
 
 function element(className: string): HTMLDivElement {

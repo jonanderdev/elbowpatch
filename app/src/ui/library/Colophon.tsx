@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react'
 import { SOURCE_LINK } from '../components/project'
 
-/** Help · About · Source: the library's plain links (DESIGN.md, The colophon). */
-export function FootLinks({ atFoot }: { atFoot?: boolean }): ReactElement {
+/** Help · About · Source: the library's plain links (DESIGN.md, The library). */
+export function FootLinks(): ReactElement {
   return (
-    <nav className={atFoot ? 'colophon-links at-foot' : 'colophon-links'} aria-label="About Elbowpatch">
+    <nav className="colophon-links" aria-label="About Elbowpatch">
       <a className="text-link strong" href="#/settings/help">
         Help
       </a>
@@ -17,17 +17,5 @@ export function FootLinks({ atFoot }: { atFoot?: boolean }): ReactElement {
         Source
       </a>
     </nav>
-  )
-}
-
-/** The library ends with its maker's mark, a signature and never a button, and the links under it. */
-export function Colophon(): ReactElement {
-  return (
-    <footer className="colophon">
-      <p className="colophon-mark">
-        <span aria-hidden="true">§</span> Elbowpatch
-      </p>
-      <FootLinks />
-    </footer>
   )
 }

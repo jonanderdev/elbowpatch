@@ -1,5 +1,5 @@
-/** The current chapter brought into a long list's view. Returns its row. */
-export function showCurrent(root: HTMLElement | null): HTMLElement | null {
+/** The current chapter brought into a long list's view: `middle`, at the middle of it, as the rail opens. Returns its row. */
+export function showCurrent(root: HTMLElement | null, middle = false): HTMLElement | null {
   const list = root?.querySelector<HTMLElement>('.contents-list')
   const row = root?.querySelector<HTMLElement>('[aria-current="true"]')
   if (!list || !row) return null
@@ -9,6 +9,12 @@ export function showCurrent(root: HTMLElement | null): HTMLElement | null {
   // but a short book has nothing to scroll to, and scrolling would crop its first rows.
   const last = list.lastElementChild
   const fits = !last || last.getBoundingClientRect().bottom + list.scrollTop <= list.getBoundingClientRect().bottom
+  if (middle && !fits) {
+    const box = list.getBoundingClientRect()
+    const at = row.getBoundingClientRect()
+    list.scrollTop += at.top + at.height / 2 - (box.top + box.height / 2)
+    return row
+  }
   if (gap > 0 && !fits) list.scrollTop += gap
   // And back up: a folded rail keeps its scroll, so on opening again the current row can lie above what shows.
   const over = list.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(list).scrollPaddingTop) - row.getBoundingClientRect().top

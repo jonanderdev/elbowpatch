@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved } from './helpers'
+import { caretToEnd, library, openTools, saved } from './helpers'
 
 const machine = (page: Page) => page.locator('.time-machine')
 const oldText = (page: Page) => machine(page).locator('.body')
@@ -240,7 +240,7 @@ test('the Time Machine’s history entry is gone after it, so back goes where it
   await changed(page, 'Alpha one.\nBeta has a lost sentence here.', 'Alpha one.')
   await bring(page, 'a lost sentence here.')
   await page.goBack()
-  await expect(page.locator('.library, .shelf, .start').first()).toBeVisible()
+  await expect(library(page)).toBeVisible()
 })
 
 for (const kind of ['book', 'journal'] as const) {

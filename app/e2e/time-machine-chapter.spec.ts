@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved } from './helpers'
+import { bookPages, caretToEnd, openTools, pieceNamed, saved } from './helpers'
 
 // Bring chapter back (#91): a chapter's words, or a chapter removed since, back into the book.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -25,7 +25,7 @@ async function importBook(page: Page, markdown: string): Promise<void> {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }
@@ -241,8 +241,7 @@ test('a chapter removed since returns in its old place with its old title, in a 
   await expect(rowsOf(page)).toHaveText([/^One/, /^Two/, /^Three/])
   await expect(rowsOf(page).nth(1)).toHaveAttribute('aria-current', 'true')
   // The counts follow: three chapters again, and pages once the chapter that came back has been laid out.
-  if (onDesktop(page)) await expect(contents(page).locator('.rail-line')).toContainText('3 chapters')
-  await expect(contents(page).locator('.contents-pages')).toHaveText(/^\d+ pages?$/, { timeout: 15000 })
+  await expect.poll(() => bookPages(page), { timeout: 15000 }).toBeGreaterThan(0)
   const piece = (await stored<{ words: Record<string, number>; sections: { sectionId: string }[] }>(page, 'pieces'))[0]!
   expect(piece.words[piece.sections[1]!.sectionId]).toBe(1)
   await closeSheet(page)
@@ -434,4 +433,25 @@ test('the chapter that was first returns first, with the title page', async ({ p
     await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.body')).toHaveText('Second.')
   }
+})
+
+test('Contents as it was, opened over the text with the pointer, closes on Escape before the Time Machine does', async ({ page }) => {
+  test.skip(!onDesktop(page), 'the rail is on desktop')
+  await importBook(page, '# One\n\nFirst chapter.\n\n# Two\n\nSecond.\n')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await open(page)
+  // The page's own stands behind, folded too.
+  const rail = machine(page).getByRole('navigation', { name: 'Contents' })
+  await expect(rail).toBeHidden()
+  await machine(page).getByRole('button', { name: 'Contents' }).click()
+  await expect(rail).toBeVisible()
+  // Held, it is one press: down again without coming up is the key repeating.
+  await page.keyboard.down('Escape')
+  await expect(rail).toBeHidden()
+  await page.keyboard.down('Escape')
+  await page.waitForTimeout(400)
+  await expect(machine(page)).toBeVisible()
+  await page.keyboard.up('Escape')
+  await page.keyboard.press('Escape')
+  await expect(machine(page)).toHaveCount(0)
 })

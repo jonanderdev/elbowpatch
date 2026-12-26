@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved, write } from './helpers'
+import { caretToEnd, library, openTools, saved, write } from './helpers'
 
 const machine = (page: Page) => page.locator('.time-machine')
 const oldText = (page: Page) => machine(page).locator('.body')
@@ -155,7 +155,7 @@ test('✕ leaves no step behind: the next back goes where it would have', async 
   await open(page)
   await close(page)
   await page.goBack()
-  await expect(page.locator('.library, .shelf, .start').first()).toBeVisible()
+  await expect(library(page)).toBeVisible()
 })
 
 test('§ goes home from the Time Machine, and back from there returns to the piece', async ({ page }) => {

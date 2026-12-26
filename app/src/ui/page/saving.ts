@@ -6,8 +6,21 @@
 import { debounced, moments, type Scheduled } from '../../adapters/schedule'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece, Place, Screen } from '../../domain/model'
-import { type Deps, openPiece, rename, renameSection, savePages, savePlace, setSubtitle, takeMoment, withOpenSection, write } from '../../domain/pieces'
+import {
+  type Deps,
+  openPiece,
+  rename,
+  renameSection,
+  renameStored,
+  savePages,
+  savePlace,
+  setSubtitle,
+  takeMoment,
+  withOpenSection,
+  write,
+} from '../../domain/pieces'
 import { settledWithin } from '../app/settled'
+import { names } from '../stores/names'
 import { type Unsaved, unsaved } from '../stores/unsaved'
 
 /** What the page holds now. A title is null when the page has no such field. */
@@ -32,7 +45,7 @@ export interface SavingOptions {
   sectionId: string
   stored: Stored
   read(): Held
-  /** Another window writes the piece: nothing is written here, words wait in the journal. */
+  /** Another window writes the piece: nothing is written here. */
   readOnly(): boolean
   /** The writer's place, when they moved since the last moment. */
   place(): Place | undefined
@@ -45,7 +58,7 @@ export interface SavingOptions {
 }
 
 export interface Saving {
-  /** Something changed: save soon, and keep a moment when the writer pauses. */
+  /** The writer changed something: save soon, and keep a moment when they pause. */
   touch(): void
   /** Leaving, hiding, closing: save now and keep a moment (0005). */
   flush(): Promise<void>
@@ -53,7 +66,7 @@ export interface Saving {
   keep(): Promise<boolean>
   /** The page is hiding or unloading: what is not stored yet goes to the journal first (synchronous). */
   journal(): void
-  /** The page closes: one last save on what it holds now, then nothing more. */
+  /** The page closes: words typed and not stored yet go to the journal, then one last save on what it holds now, and nothing more. */
   close(): Promise<void>
   /**
    * Reshapes the section (a chapter starting in it, or going back): `change` runs on the text the page holds, once
@@ -68,6 +81,14 @@ export interface Saving {
   sealed(): boolean
   /** Another window writes the piece now. */
   readOnly(): boolean
+  /**
+   * The piece got a name elsewhere, and the page has it. It is stored there, but a save of this page may have written
+   * an older one over it before hearing of it: so it is stored once more, the name alone. The text is not written for
+   * it, and no moment taken. A page another window writes stores nothing.
+   */
+  named(title: string): void
+  /** The name typed here may be stored from elsewhere too, at any step of the typing: the next save writes it whatever this page last stored. */
+  nameInDoubt(): void
 }
 
 /** How long a split waits for the words to be stored, and earlier pages to finish, before leaving the text as it is. */
@@ -81,12 +102,21 @@ export function createSaving(o: SavingOptions): Saving {
   /** A split is running or has run: what the page holds must never be written again. */
   let sealed = false
   let retry: ReturnType<typeof setTimeout> | undefined
+  /** How often the stored name came into doubt, and how much of that a save has settled since. */
+  let doubts = 0
+  let settledDoubts = 0
+  /** The writer's last change here not stored yet, made while this window held the piece. Without one, a page that loses the piece puts no words aside. */
+  let typed: { at: number } | null = null
+  /** The last name given elsewhere, on its way to storage. */
+  let naming: Promise<void> = Promise.resolve()
+  let givenLast: string | null = null
+
+  const essay = o.piece.kind === 'essay'
+  const titleChanged = (h: Held): boolean => h.title !== null && (h.title !== stored.title || (essay && doubts > settledDoubts))
+  const bookTitleChanged = (h: Held): boolean => h.bookTitle !== null && (h.bookTitle !== stored.bookTitle || (!essay && doubts > settledDoubts))
 
   const changed = (h: Held): boolean =>
-    h.markdown !== stored.markdown ||
-    (h.title !== null && h.title !== stored.title) ||
-    (h.bookTitle !== null && h.bookTitle !== stored.bookTitle) ||
-    (h.subtitle !== null && h.subtitle !== stored.subtitle)
+    h.markdown !== stored.markdown || titleChanged(h) || bookTitleChanged(h) || (h.subtitle !== null && h.subtitle !== stored.subtitle)
 
   /** What the journal keeps for this section: the words, and a title only when it changed. */
   const entry = (h: Held): Omit<Unsaved, 'at'> => ({
@@ -95,8 +125,8 @@ export function createSaving(o: SavingOptions): Saving {
     sectionId: o.sectionId,
     name: pieceAsMarkdown(piece, []).name,
     markdown: h.markdown,
-    title: h.title !== null && h.title !== stored.title ? h.title : null,
-    bookTitle: h.bookTitle !== null && h.bookTitle !== stored.bookTitle ? h.bookTitle : null,
+    title: titleChanged(h) ? h.title : null,
+    bookTitle: bookTitleChanged(h) ? h.bookTitle : null,
     subtitle: h.subtitle !== null && h.subtitle !== stored.subtitle ? h.subtitle : null,
   })
 
@@ -107,30 +137,36 @@ export function createSaving(o: SavingOptions): Saving {
     const since = Date.now()
     const held = o.read()
     const pages = o.pages()
+    const doubtsThen = doubts
+    const typedThen = typed
     if (o.readOnly()) {
-      // Another window writes this piece now: what was not saved here waits, with Save a copy.
-      if (changed(held)) unsaved.keep(entry(held), since)
+      // Another window writes this piece now, and nothing is saved here, whatever asked for it. Only words typed
+      // before it took over wait, with Save a copy: dated as typed, they never go over what it wrote since.
+      if (typed && changed(held)) unsaved.keep(entry(held), typed.at, typed.at)
+      typed = null
       return
     }
     try {
       await write(deps, piece, sectionId, held.markdown)
       stored.markdown = held.markdown
       // A journal day's title is its date, never written here (its title is null).
-      if (held.title !== null && held.title !== stored.title) {
+      if (held.title !== null && titleChanged(held)) {
         if (piece.kind === 'essay') await rename(deps, piece, held.title)
         else await renameSection(deps, piece, sectionId, held.title)
         stored.title = held.title
       }
-      if (held.bookTitle !== null && held.bookTitle !== stored.bookTitle) {
+      if (held.bookTitle !== null && bookTitleChanged(held)) {
         await rename(deps, piece, held.bookTitle)
         stored.bookTitle = held.bookTitle
       }
+      settledDoubts = doubtsThen
       if (held.subtitle !== null && held.subtitle !== stored.subtitle) {
         await setSubtitle(deps, piece, held.subtitle)
         stored.subtitle = held.subtitle
       }
       // A new piece or chapter is stored by its first words or title: its pages are kept from then on.
       if (pages) await savePages(deps, piece.id, pages.screen, sectionId, pages.count)
+      if (typed === typedThen) typed = null
       // Clears only these words: newer ones kept meanwhile (the page hid) stay.
       unsaved.saved(sectionId, held.markdown, held.title)
       const found = await openPiece(deps, o.piece.id)
@@ -169,6 +205,26 @@ export function createSaving(o: SavingOptions): Saving {
     if (found) o.onStored(found.piece)
   }
 
+  /** What the page takes to be the stored name. */
+  function believe(title: string): void {
+    if (essay) stored.title = title
+    else stored.bookTitle = title
+  }
+
+  /** Stores a name given elsewhere once more, after every save here that may carry an older one. */
+  async function storeName(title: string, closing: Promise<void>): Promise<void> {
+    await Promise.all([save.flush().catch(() => {}), settledWithin(closing, SPLIT_WAIT)])
+    // Another came since, given or typed here: that one is stored in its turn.
+    const held = o.read()
+    const shown = essay ? held.title : held.bookTitle
+    if (givenLast !== title || (shown !== null && shown !== title)) return
+    believe(title)
+    // Refused, it waits with the other names, unless a newer one does.
+    await renameStored(o.deps, o.piece.id, () => title).catch(() => {
+      if (!names.get(o.piece.id)) names.keep(piece, title)
+    })
+  }
+
   const save: Scheduled = debounced(saveWords, 1000, 5000)
   const moment: Scheduled = moments(keepMoment)
 
@@ -177,8 +233,15 @@ export function createSaving(o: SavingOptions): Saving {
     await moment.flush()
   }
 
+  const journal = (): void => {
+    if (closed || sealed || o.readOnly()) return
+    const held = o.read()
+    if (changed(held)) unsaved.keep(entry(held))
+  }
+
   return {
     touch(): void {
+      if (!o.readOnly()) typed = { at: Date.now() }
       save.touch()
       moment.touch()
     },
@@ -191,22 +254,32 @@ export function createSaving(o: SavingOptions): Saving {
         () => false,
       )
     },
-    journal(): void {
-      if (closed || sealed || o.readOnly()) return
-      const held = o.read()
-      if (changed(held)) unsaved.keep(entry(held))
-    },
+    journal,
     close(): Promise<void> {
       clearTimeout(retry)
-      const last = flush().finally(() => {
-        save.cancel()
-        moment.cancel()
-      })
+      // From here on nothing else puts its words aside as the tab closes, and the last save may never end. Only words typed
+      // and not stored yet: a text read differently from how it is stored has no save to clear it again.
+      if (typed) journal()
+      const last = Promise.all([flush(), naming])
+        .then(() => {})
+        .finally(() => {
+          save.cancel()
+          moment.cancel()
+        })
       closed = true
       return last
     },
     sealed: () => sealed,
     readOnly: () => o.readOnly(),
+    named(title): void {
+      piece = { ...piece, title }
+      givenLast = title
+      believe(title)
+      if (!closed && !sealed && !o.readOnly()) naming = storeName(title, o.closing())
+    },
+    nameInDoubt(): void {
+      doubts++
+    },
     async reshape(change): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
       // Text read differently from how it is stored counts as a change too: it is stored first.

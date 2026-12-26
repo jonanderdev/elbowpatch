@@ -13,8 +13,6 @@ export interface Settings {
   dropcap: boolean
   indent: boolean
   firstRunDone: boolean
-  /** The library as rows or as outlined objects on a shelf (DESIGN.md, The library). */
-  libraryView: 'list' | 'shelf'
   /** The rail folded away on a book's page (DESIGN.md, Layout). */
   railFolded: boolean
 }
@@ -28,7 +26,6 @@ const defaults: Settings = {
   dropcap: false,
   indent: false,
   firstRunDone: false,
-  libraryView: 'list',
   railFolded: false,
 }
 

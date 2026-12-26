@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved } from './helpers'
+import { caretToEnd, pieceNamed, saved, tab } from './helpers'
 
 // Friday 30 October 2026: fixed, so the month and its days are the ones drawn.
 const NOW = new Date(2026, 9, 30, 10, 0)
@@ -20,9 +20,6 @@ const DAYS: Record<string, string> = {
 const phone = (page: Page): boolean => page.viewportSize()!.width < 700
 const phoneOnly = (page: Page): void => test.skip(!phone(page), 'the month sheet is a phone’s')
 const desktopOnly = (page: Page): void => test.skip(phone(page), 'the rail is desktop’s')
-
-/** On macOS, WebKit's Tab skips buttons unless Option is held, as Safari's does. */
-const tab = (browserName: string): string => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
 
 const count = (text: string): number => text.split(/\s+/).filter(Boolean).length
 
@@ -68,7 +65,7 @@ async function openJournal(page: Page, days: Record<string, string> = DAYS): Pro
     { piece, working },
   )
   await page.reload()
-  await page.locator('.row', { hasText: 'Journal' }).click()
+  await pieceNamed(page, 'Journal').click()
   await expect(page.locator('.title')).toHaveText('Friday 30 October')
   // Nothing can be typed until this window is the one writing: the page opens read only, for a moment.
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
@@ -288,6 +285,53 @@ test('the journal’s title page has no head', async ({ page }) => {
   await expect(page.locator('.running-control')).toHaveCount(0)
 })
 
+test('a key pressed the moment another day opens turns that day’s page, not the one left', async ({ page }) => {
+  phoneOnly(page)
+  await openJournal(page)
+  await openMonth(page)
+  await sheet(page).getByRole('button', { name: 'September 2026' }).click()
+  await page.evaluate(() => {
+    const opened = new MutationObserver(() => {
+      if (document.querySelector('.title')?.textContent !== 'Saturday 12 September') return
+      opened.disconnect()
+      // The soonest a real key could come: a task of its own.
+      setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true })))
+    })
+    opened.observe(document.body, { childList: true, subtree: true })
+  })
+  await day(page, '12 September, written').click()
+  await expect(page.locator('.book-title')).toBeInViewport()
+  await page.waitForTimeout(300)
+  await expect(page.locator('.title')).toHaveText('Saturday 12 September')
+})
+
+test('the Time Machine’s key pressed the moment another day opens looks back at that day, not the one left', async ({ page }) => {
+  desktopOnly(page)
+  await openJournal(page)
+  await page.evaluate(() => {
+    const opened = new MutationObserver(() => {
+      if (!document.querySelector('.title')?.textContent?.startsWith('Monday 26')) return
+      opened.disconnect()
+      const init = { key: 'z', code: 'KeyZ', altKey: true, ctrlKey: true, bubbles: true, cancelable: true }
+      setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', init)))
+    })
+    opened.observe(document.body, { childList: true, subtree: true })
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    new MutationObserver(() => {
+      const title = document.querySelector('.time-machine .title')?.textContent
+      if (title && seen.at(-1) !== title) seen.push(title)
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  await page
+    .locator('.contents-rail')
+    .getByRole('button', { name: /Monday 26/ })
+    .click()
+  await expect(page.locator('.time-machine .title')).toHaveText('Monday 26 October')
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['Monday 26 October'])
+})
+
 test('from a day’s second page the running head names the day and drops the month under the head', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)
@@ -333,6 +377,8 @@ test('the month reaches every day by keyboard, and Escape gives the focus back',
   phoneOnly(page)
   await openJournal(page)
   await page.locator('.page-button').click()
+  // The bar takes the focus as it opens, a moment after it shows.
+  await expect(page.locator('.tools').getByRole('button', { name: 'Export' })).toBeFocused()
   await page.locator('.tools button.count').focus()
   await page.keyboard.press('Enter')
   await expect(day(page, '30 October, today')).toBeFocused()
@@ -343,7 +389,17 @@ test('the month reaches every day by keyboard, and Escape gives the focus back',
   await expect(page.locator('.tools button.count')).toBeFocused()
 })
 
-test('the rail lists the days under their months, Today first, the open day tinted', async ({ page }) => {
+test('a journal’s head has the tools alone: its words stand at the day’s foot', async ({ page }) => {
+  desktopOnly(page)
+  await openJournal(page)
+  const tools = page.locator('.head-tools')
+  await expect(tools.getByRole('button')).toHaveCount(4)
+  await expect(tools.locator('.count, .bar-separator')).toHaveCount(0)
+  await expect(tools).toHaveText('Aa')
+  await expect(page.locator('.day-words')).toHaveText('0 words')
+})
+
+test('the rail lists the days under their months, Today first, the open day marked', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page)
   await expect(rail(page).locator('.rail-line')).toHaveText('4 days · 3 in October')
@@ -352,11 +408,18 @@ test('the rail lists the days under their months, Today first, the open day tint
   const today = rail(page).locator('.contents-row').first()
   await expect(today.locator('.contents-page')).toHaveText('nothing yet')
   await expect(today).toHaveAttribute('aria-current', 'true')
+  await expect(today).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  // On the name's own line: the days' line, the month and the names all start 40px in, the rows with no space between them.
+  for (const words of [rail(page).locator('.days-month-name').first(), today.locator('.contents-title')]) {
+    expect(await words.evaluate((el) => el.getBoundingClientRect().x + Number.parseFloat(getComputedStyle(el).paddingLeft))).toBe(40)
+  }
+  const first = (await today.boundingBox())!
+  const second = (await rail(page).locator('.contents-row').nth(1).boundingBox())!
+  expect([first.y, first.height, second.y]).toEqual([134, 36, 170])
   await expect(rail(page).locator('.contents-row').nth(1).locator('.contents-page')).toHaveText('4')
-  await expect(page.locator('.head-tools .count')).toContainText('30 Oct')
 })
 
-test('a day chosen in the rail opens, takes the tint, and its month is the one counted', async ({ page }) => {
+test('a day chosen in the rail opens, takes the line under its name, and its month is the one counted', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page)
   await rail(page)
@@ -367,13 +430,13 @@ test('a day chosen in the rail opens, takes the tint, and its month is the one c
   await expect(rail(page).locator('.rail-line')).toHaveText('4 days · 1 in September')
 })
 
-test('a day from another year says its year, in the count and over the rail’s month', async ({ page }) => {
+test('a day from another year says its year over the rail’s month', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page, { '2025-12-24': 'An old day.' })
   await rail(page)
     .getByRole('button', { name: /^Wednesday 24 December/ })
     .click()
-  await expect(page.locator('.head-tools .count')).toContainText('24 Dec 2025')
+  await expect(page.locator('.title')).toContainText('24 December')
   await expect(rail(page).locator('.days-month-name')).toHaveText(['October', 'December 2025'])
 })
 
@@ -504,7 +567,7 @@ test('left on an earlier day, the journal still opens on today, from the library
   await goTo(page, /^Thursday 29 October/, '29 October, written')
   await expect(page.locator('.title')).toHaveText('Thursday 29 October')
   await page.getByRole('button', { name: 'Library' }).click()
-  await page.locator('.row', { hasText: 'Journal' }).first().click()
+  await pieceNamed(page, 'Journal').click()
   await expect(page.locator('.title')).toHaveText('Friday 30 October')
 
   await goTo(page, /^Thursday 29 October/, '29 October, written')
@@ -521,4 +584,12 @@ test('the Time Machine opens a day with its page where it stood', async ({ page 
   const pager = page.locator('.time-machine .pager')
   await expect(pager).toBeVisible()
   await expect.poll(async () => (await pager.boundingBox())!.x).toBeCloseTo(before.x, 1)
+  // The date and the bar stand on the window's middle, though the text stands a little right of it for the margin rule.
+  // The bar with the moments in it: until they are read, another stands there.
+  for (const what of ['.running-head', '.moment-bar:not([data-loading])']) {
+    const of = page.locator(`.time-machine ${what}`)
+    await expect(of).toBeVisible()
+    const box = (await of.boundingBox())!
+    expect(box.x + box.width / 2).toBeCloseTo(1440 / 2, 0)
+  }
 })

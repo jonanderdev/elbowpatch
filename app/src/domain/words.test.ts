@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pieceAsMarkdown } from './export'
 import type { Piece } from './model'
-import { countLine, countSaid, dayTitle, number, ordinal, pageLine, words } from './words'
+import { countLine, countSaid, dayShort, dayTitle, number, ordinal, pageLine, words } from './words'
 
 describe('the count, where a number is not known', () => {
   it('says as much as is known, and nothing that is not', () => {
@@ -13,6 +13,14 @@ describe('the count, where a number is not known', () => {
     expect(countLine(undefined, undefined, '12 words')).toBe('12 words')
     expect(countSaid(3, 9, 1240)).toBe('Page 3 of 9, 1.240 words')
     expect(countSaid(undefined, undefined, 12)).toBe('12 words')
+  })
+})
+
+describe('a journal’s day in the tools bar', () => {
+  it('says its year only when it is not this one', () => {
+    const now = new Date(2026, 9, 30).getTime()
+    expect(dayShort('2026-10-26', now)).toBe('26 Oct')
+    expect(dayShort('2025-12-24', now)).toBe('24 Dec 2025')
   })
 })
 

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved } from './helpers'
+import { caretToEnd, lastPiece, library, saved } from './helpers'
 
 async function newEssay(page: Page, title: string) {
   await page.goto('./')
@@ -32,7 +32,7 @@ test('words that could not be saved survive leaving the page, and come back with
   // The page is gone; the app still says so.
   await expect(page.getByRole('alert')).toContainText("Can't save right now")
   await mendSaves(page)
-  await page.locator('.continue, .row').first().click()
+  await lastPiece(page).click()
   await expect(page.locator('.body')).toContainText('Saved. Not yet saved.')
   await expect(page.locator('.title')).toHaveText('Kept title')
   await saved(page, 'Not yet saved.')
@@ -84,11 +84,9 @@ test('opening the app keeps the place where you left off', async ({ page }) => {
   const last = await page.locator('.folio').textContent()
   expect(Number(last)).toBeGreaterThan(1)
   await page.locator('.head .home').click()
-  await expect(page.locator('.patch')).toHaveText(`page ${last}`)
+  await expect(library(page)).toBeVisible()
   await page.reload()
-  await page.goto('./#/')
-  await expect(page.locator('.patch')).toHaveText(`page ${last}`)
-  await page.locator('.continue').click()
+  await lastPiece(page).click()
   await expect(page.locator('.folio')).toHaveText(last!)
   await caretToEnd(page)
 })

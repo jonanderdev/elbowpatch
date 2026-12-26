@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { caretToEnd, openTools, saved } from './helpers'
+import { caretToEnd, openTools, pieceNamed, saved } from './helpers'
 
 // A very long journal (docs/decisions/0019): about 1,000 printed pages must finish, the app must keep answering
 // while it works, and the writer's place and text must be as they were. It takes minutes, so it is tagged @long and
@@ -81,7 +81,7 @@ async function openJournal(page: Page, title: string, all: Record<string, string
     { piece, working },
   )
   await page.reload()
-  await page.locator('.row', { hasText: title }).or(page.locator('.continue')).first().click()
+  await pieceNamed(page, title).click()
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }
 

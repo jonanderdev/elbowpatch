@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved, write } from './helpers'
+import { caretToEnd, openTools, pieceNamed, saved, write } from './helpers'
 
 // The Time Machine across a book's chapters (#90): turning past an end reaches the next chapter at the same time.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -21,7 +21,7 @@ async function importBook(page: Page, markdown: string): Promise<void> {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }
@@ -406,7 +406,6 @@ test('Contents as it was lists the chapters and titles of that moment, and canno
   // The chapters and their titles as they were then; the one added since is not there.
   await expect(rowsOf(page)).toHaveText([/^One/, /^Two/, /^Three/])
   await expect(rowsOf(page).nth(0)).toHaveAttribute('aria-current', 'true')
-  if (onDesktop(page)) await expect(contents(page).locator('.rail-line')).toContainText('3 chapters')
   await expect(contents(page).getByRole('button', { name: '+ New chapter' })).toHaveCount(0)
   await expect(contents(page).getByRole('button', { name: 'Remove chapter' })).toHaveCount(0)
 
@@ -475,8 +474,8 @@ test('the number a chapter starts on is where the old text lays it out, and neve
   await openMachineContents(page)
   await expect(rowsOf(page).nth(0).locator('.contents-page')).toHaveText('1')
   await expect(rowsOf(page).nth(1).locator('.contents-page')).toHaveText(String(pages + 1))
-  const total = onDesktop(page) ? contents(page).locator('.rail-line .contents-pages') : contents(page).locator('.contents-pages')
-  await expect(total).toHaveText(`${pages + 1} pages`)
+  // A phone's sheet says the book's pages; the rail lists the chapters alone.
+  if (!onDesktop(page)) await expect(contents(page).locator('.contents-pages')).toHaveText(`${pages + 1} pages`)
 })
 
 test('the title page is that moment’s title and subtitle, and the running head opens Contents on a phone', async ({ page }) => {

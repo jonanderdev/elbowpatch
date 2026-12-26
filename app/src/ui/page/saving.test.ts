@@ -6,6 +6,7 @@ import {
   openPiece,
   rejoinChapter,
   removeChapter,
+  rename,
   renameSection,
   startChapterAt,
   storedPiece,
@@ -17,6 +18,7 @@ import {
 import type { Store } from '../../domain/ports'
 import { replayJournal } from '../app/replay'
 import { closingAfter, settledWithin } from '../app/settled'
+import { names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 import { keptFor } from './fields'
 import { createSaving, type Held } from './saving'
@@ -630,5 +632,161 @@ describe('removing the chapter on the page', () => {
     expect(await b.chapters()).toContain(b.sectionId)
     expect(unsaved.get(b.sectionId)?.markdown).toBe('Not stored.')
     await b.saving.close()
+  })
+})
+
+describe('a name given elsewhere while the page is open', () => {
+  it('is no change of the page, and is stored after a save under way with an older one', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, page, saving } = await openBook()
+    page.held = { ...page.held, bookTitle: 'Typed first' }
+    saving.touch()
+    const under = saving.flush()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    await under
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('is stored again when this page had saved an older one over it', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, page, saving } = await openBook()
+    // Stored from the other window, then this page's save lands before it hears of that.
+    await rename(deps, piece, 'Given')
+    page.held = { ...page.held, bookTitle: 'Typed first' }
+    saving.touch()
+    await vi.runAllTimersAsync()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+  })
+
+  it('leaves nothing waiting on a page another window writes', async () => {
+    vi.useFakeTimers()
+    const { page, saving } = await openBook()
+    page.readOnly = true
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect(unsaved.all()).toEqual([])
+  })
+
+  // Read from a file with more blank lines than the page keeps: the text looks changed, though nobody typed.
+  const READ = WHOLE.replace('. ', '.\n\n')
+
+  it('puts no words aside on a page another window writes, whatever asks for a save', async () => {
+    vi.useFakeTimers()
+    const { page, saving, texts } = await openBook()
+    page.readOnly = true
+    page.held = { ...page.held, markdown: READ, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect(unsaved.all()).toEqual([])
+    saving.nameInDoubt()
+    saving.touch()
+    await vi.runAllTimersAsync()
+    saving.journal()
+    await saving.flush()
+    await saving.close()
+    expect(unsaved.all()).toEqual([])
+    expect(await texts()).toEqual([WHOLE])
+  })
+
+  it('writes the name alone, never the text, and takes no moment', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, page, saving, texts } = await openBook()
+    await rename(deps, piece, 'Older')
+    const before = await deps.store.transaction((tx) => tx.outlinesOf(piece.id))
+    page.held = { ...page.held, markdown: READ, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+    expect(await texts()).toEqual([WHOLE])
+    expect(await deps.store.transaction((tx) => tx.outlinesOf(piece.id))).toEqual(before)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('is kept when storage refuses it', async () => {
+    vi.useFakeTimers()
+    const { store, piece, page, saving } = await openBook()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    store.failNext(new Error('full'))
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect(names.all()).toMatchObject([{ title: 'Given' }])
+    expect(names.all()[0]!.piece.id).toBe(piece.id)
+    names.stored(names.all()[0]!)
+  })
+})
+
+describe('words typed just before another window took the piece', () => {
+  it('are put aside, dated when they were typed, so they never go over what that window wrote since', async () => {
+    vi.useFakeTimers()
+    const { page, saving, sectionId } = await openBook()
+    const typed = Date.now()
+    page.held = { ...page.held, markdown: `${WHOLE} Last words.` }
+    saving.touch()
+    page.readOnly = true
+    // The window was asleep: its save runs long after.
+    vi.setSystemTime(typed + 60_000)
+    await saving.flush()
+    expect(unsaved.get(sectionId)).toMatchObject({ markdown: `${WHOLE} Last words.`, at: typed })
+    // Once: a copy saved, they do not come back.
+    unsaved.saved(sectionId)
+    await saving.close()
+    expect(unsaved.all()).toEqual([])
+  })
+})
+
+describe('a page that closes', () => {
+  // Read from a file with more blank lines than the page keeps: the text looks changed, though nobody typed.
+  const READ = WHOLE.replace('. ', '.\n\n')
+
+  it('puts nothing aside when nobody typed, however its text reads, and leaves older words waiting', async () => {
+    const { page, saving, sectionId, texts } = await openBook()
+    page.held = { ...page.held, markdown: READ }
+    await saving.close()
+    expect(unsaved.all()).toEqual([])
+
+    const again = await openBook()
+    again.page.held = { ...again.page.held, markdown: READ }
+    unsaved.keep({ piece: again.piece, pieceId: again.piece.id, sectionId, name: 'One.md', markdown: 'Older words.', title: null })
+    await again.saving.close()
+    expect(unsaved.get(sectionId)?.markdown).toBe('Older words.')
+    expect(await texts()).toEqual([WHOLE])
+  })
+
+  it('puts nothing aside once what was typed is stored', async () => {
+    const { page, saving } = await openBook()
+    page.held = { ...page.held, markdown: `${WHOLE} Typed.` }
+    saving.touch()
+    await saving.flush()
+    // Read again, it differs from what is stored, as an imported text does.
+    page.held = { ...page.held, markdown: `${WHOLE} Typed.\n` }
+    await saving.close()
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it.each(['waiting', 'running', 'refused'])('puts its words aside while the save of them is %s', async (how) => {
+    const { store, page, saving, sectionId, texts } = await openBook()
+    const typed = `${WHOLE} Typed.`
+    page.held = { ...page.held, markdown: typed }
+    if (how === 'refused') store.failNext(new Error('full'))
+    saving.touch()
+    if (how === 'refused') {
+      await saving.flush().catch(() => {})
+      unsaved.saved(sectionId)
+    }
+    const under = how === 'running' ? saving.flush() : undefined
+    const closed = saving.close()
+    expect(unsaved.get(sectionId)?.markdown).toBe(typed)
+    // They go once it lands.
+    await Promise.all([under, closed])
+    expect(await texts()).toEqual([typed])
+    expect(unsaved.all()).toEqual([])
   })
 })
