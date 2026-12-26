@@ -146,7 +146,7 @@ test('a journal says whether today is begun', async ({ page }) => {
   await page.keyboard.type('Today I wrote.')
   await saved(page, 'Today I wrote.')
   await page.locator('.head .home').click()
-  await expect(lastPiece(page)).toHaveAccessibleName('Journal, 1 day, 3 words today')
+  await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, 3 words today')
   await allClosed(page)
   await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, today')
   await page.clock.setFixedTime(new Date('2026-11-08T10:00:00'))

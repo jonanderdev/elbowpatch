@@ -31,7 +31,10 @@ const closed = (piece: Piece): WantedSection[] =>
 /** A piece lies open if this device opened it last and it has a place. */
 const opens = (piece: Piece, last: string | undefined): boolean => piece.id === last && piece.place !== undefined
 
-/** The piece that lies open in the library, at the writer's place (DESIGN.md, The library). The others stand under it, closed. */
+/**
+ * The piece that lies open in the library (DESIGN.md, The library): a book at the writer's place, a journal at today,
+ * an essay at its first page. The others stand under it, closed.
+ */
 export function lyingOpen(pieces: Piece[], last: string | undefined): Piece | undefined {
   return pieces.find((piece) => opens(piece, last))
 }

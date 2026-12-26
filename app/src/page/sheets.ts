@@ -1,6 +1,7 @@
-// The sheets of the piece that lies open in the library (DESIGN.md, The library): a picture of the text at the
-// writer's place, laid out as the page is (pager.ts), in columns, one per sheet. The column that holds the place
-// lies on the right sheet and the one before it on the left, so no line is ever cut: a column breaks between lines.
+// The sheets of the piece that lies open in the library (DESIGN.md, The library): a picture of its text, laid out as
+// the page is (pager.ts), in columns, one per sheet, so no line is ever cut: a column breaks between lines. In a book
+// the column that holds the writer's place lies on the right sheet and the one before it on the left; a journal's days
+// and an essay show their first column.
 
 import type { Block } from '../domain/markdown'
 import type { Place } from '../domain/model'

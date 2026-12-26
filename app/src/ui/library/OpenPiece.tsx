@@ -6,6 +6,7 @@ import { placePage } from '../../domain/pieces'
 import { dayTitle } from '../../domain/words'
 import type { SheetChapter } from '../../page/sheets'
 import { usePhone } from '../components/usePhone'
+import { KINDS } from './NewPiece'
 import { OpenBook, type OpenBookText, type OpenDay, OpenEssay, OpenJournal } from './objects'
 
 interface Props {
@@ -25,6 +26,7 @@ export function OpenPiece({ onOpen, ...props }: Props & { onOpen(): void }): Rea
   const screen = phone ? 'phone' : 'desktop'
   const [titlePage, setTitlePage] = useState(false)
   const name = piece.title.trim() || 'Untitled'
+  const kind = KINDS.find((k) => k.kind === piece.kind)!.word
   const place = openPlace(piece, screen, props.today, Date.now())
   const essay = piece.kind === 'essay' ? openEssay(props) : undefined
   const days = piece.kind === 'journal' ? openJournal(props) : undefined
@@ -34,7 +36,7 @@ export function OpenPiece({ onOpen, ...props }: Props & { onOpen(): void }): Rea
   const titles = { title: piece.title, ...(piece.subtitle && { subtitle: piece.subtitle }) }
   const page = placePage(piece, screen)
   return (
-    <button type="button" className="open-piece" data-kind={piece.kind} aria-label={[name, ...place.split(' · ')].join(', ')} onClick={onOpen}>
+    <button type="button" className="open-piece" data-kind={piece.kind} aria-label={[name, kind, ...place.split(' · ')].join(', ')} onClick={onOpen}>
       {piece.kind === 'book' && <OpenBook {...titles} text={openBook(props)} {...(page !== undefined && { page })} onTitlePage={setTitlePage} />}
       {piece.kind === 'journal' && <OpenJournal {...titles} {...(days && { days })} />}
       {piece.kind === 'essay' && <OpenEssay {...(essay && { page: essay })} />}

@@ -77,7 +77,7 @@ test.describe('a journal', () => {
     await expect(sheet(page, 'right').locator('.open-day-words')).toHaveText('0 words')
     await expect(openPiece(page).locator('.open-name')).toHaveText('Journal')
     await expect(openPiece(page).locator('.open-place')).toHaveText('2 days · nothing yet today')
-    await expect(openPiece(page)).toHaveAccessibleName('Journal, 2 days, nothing yet today')
+    await expect(openPiece(page)).toHaveAccessibleName('Journal, Journal, 2 days, nothing yet today')
     await expect(page.locator('.open-journal')).toHaveAttribute('aria-hidden', 'true')
     // On a phone only today shows: yesterday's words are all off the screen.
     const words = (await sheet(page, 'left').locator('.open-text p').first().boundingBox())!
@@ -115,7 +115,7 @@ test.describe('a journal', () => {
     await expect(sheet(page, 'left').locator('.open-subtitle')).toHaveText('kept by the bed')
     await expect(sheet(page, 'left').locator('.open-day-words')).toHaveCount(0)
     await expect(openPiece(page).locator('.open-name')).toHaveCount(phone(page) ? 1 : 0)
-    await expect(openPiece(page)).toHaveAccessibleName('Dream journal, 1 day, 3 words today')
+    await expect(openPiece(page)).toHaveAccessibleName('Dream journal, Journal, 1 day, 3 words today')
   })
 
   test('has its margin rule down both sheets, left of the text', async ({ page }) => {
@@ -197,7 +197,7 @@ test.describe('an essay', () => {
     expect(whole).toBe(true)
     await expect(openPiece(page).locator('.open-name')).toHaveCount(0)
     await expect(openPiece(page).locator('.open-place')).toHaveText('1.200 words · today')
-    await expect(openPiece(page)).toHaveAccessibleName('The second draft, 1.200 words, today')
+    await expect(openPiece(page)).toHaveAccessibleName('The second draft, Essay, 1.200 words, today')
     await expect(page.locator('.open-essay')).toHaveAttribute('aria-hidden', 'true')
   })
 
@@ -206,7 +206,7 @@ test.describe('an essay', () => {
     await expect(paper(page).locator('.open-title')).toHaveText('Untitled')
     await expect(paper(page).locator('.open-title')).toHaveCSS('color', 'rgb(103, 103, 103)')
     await expect(paper(page).locator('.open-text')).toHaveText('Begin anywhere.')
-    await expect(openPiece(page)).toHaveAccessibleName('Untitled, 0 words, today')
+    await expect(openPiece(page)).toHaveAccessibleName('Untitled, Essay, 0 words, today')
   })
 
   test('opens at the writer’s place', async ({ page }) => {
