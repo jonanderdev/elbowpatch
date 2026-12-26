@@ -5,6 +5,10 @@ import type { Piece, Screen } from './model'
 import { bookPages, placePage, totalWords } from './pieces'
 import { dayShort, isoDay, number, pageLine, shortDate, words } from './words'
 
+/** Of a journal not written in today, and how a short phone shows it: the start of the same words. */
+export const NOTHING_YET = 'nothing yet'
+export const NOTHING_YET_TODAY: string = `${NOTHING_YET} today`
+
 /** "3 chapters", "214 days", "1.240 words". A day left empty is not counted, as in the journal's own rail. */
 export function pieceSize(piece: Piece): string {
   if (piece.kind === 'essay') return words(totalWords(piece))
@@ -21,7 +25,7 @@ export function pieceDate(piece: Piece, today: string, now: number): string {
   if (piece.kind !== 'journal') return shortDate(piece.updatedAt, now)
   const last = writtenDays(piece)[0]
   if (last === today) return 'today'
-  return last === undefined || last === dayBefore(today) ? 'nothing yet today' : dayShort(last, now)
+  return last === undefined || last === dayBefore(today) ? NOTHING_YET_TODAY : dayShort(last, now)
 }
 
 /**
@@ -33,7 +37,7 @@ export function openPlace(piece: Piece, screen: Screen, today: string, now: numb
   if (piece.kind === 'journal') {
     const begun = piece.sections.find((s) => s.title === today)
     const n = (begun && piece.words?.[begun.sectionId]) ?? 0
-    return `${pieceSize(piece)} · ${n ? `${words(n)} today` : 'nothing yet today'}`
+    return `${pieceSize(piece)} · ${n ? `${words(n)} today` : NOTHING_YET_TODAY}`
   }
   const day = isoDay(new Date(piece.updatedAt)) === today ? 'today' : shortDate(piece.updatedAt, now)
   const size = piece.kind === 'essay' ? pieceSize(piece) : pageLine(placePage(piece, screen), bookPages(piece, screen))

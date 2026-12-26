@@ -378,3 +378,95 @@ test('with its letters alone twice as large, no caption runs into the next and e
   await essays.click()
   await expect(essays).toHaveAttribute('aria-current', /.+/)
 })
+
+// Android's keyboard shortens the window. Nothing moves while a name is written (docs/decisions/0015).
+test.describe('a keyboard that shortens the window', () => {
+  /** Where the open piece, its sheets' words and the row stand in the library, however far it is scrolled. */
+  const standing = (page: Page) =>
+    library(page).evaluate((el) =>
+      [...el.querySelectorAll('.open-book, .open-essay, .closed-piece .object, .piece-size')].map((of) => {
+        const { x, y, width, height } = of.getBoundingClientRect()
+        return [x, y + el.scrollTop, width, height].map(Math.round)
+      }),
+    )
+  const rename = async (page: Page, piece: Locator): Promise<Locator> => {
+    await piece.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    const field = page.getByRole('textbox', { name: 'Title' })
+    await expect(field).toBeFocused()
+    return field
+  }
+
+  for (const [which, n, sizes] of [
+    ['the open piece', 6, { phone: [390, 844, 500], desktop: [834, 1112, 640] }],
+    ['a piece in the row', 6, { phone: [390, 844, 500], desktop: [834, 1112, 640] }],
+    ['the open piece on a short phone', 6, { phone: [390, 690, 380], desktop: [1024, 768, 400] }],
+    ['the only piece', 0, { phone: [390, 844, 500], desktop: [834, 1112, 640] }],
+  ] as const)
+    test(`moves nothing while ${which} is renamed`, async ({ page }) => {
+      const [width, tall, short] = sizes[onPhone(page) ? 'phone' : 'desktop']
+      await page.setViewportSize({ width, height: tall })
+      await seed(page, 'book', n)
+      const field = await rename(page, page.locator(which === 'a piece in the row' ? '.closed-piece' : '.open-piece').first())
+      const before = await standing(page)
+      const sheets = await shown(page, 'right')
+      await page.setViewportSize({ width, height: short })
+      await nextFrame(page)
+      expect(await standing(page)).toEqual(before)
+      expect(await shown(page, 'right')).toEqual(sheets)
+      // It is reached above the keyboard.
+      await field.scrollIntoViewIfNeeded()
+      const box = (await field.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(short)
+      // The name is given before the keyboard has gone.
+      await field.press('Enter')
+      await expect(field).toHaveCount(0)
+      expect(await standing(page)).toEqual(before)
+      await page.setViewportSize({ width, height: tall })
+      await nextFrame(page)
+      expect(await standing(page)).toEqual(before)
+    })
+
+  test('a window left short after a name is written takes its own size again', async ({ page }) => {
+    await seed(page, 'book', 6)
+    const width = page.viewportSize()!.width
+    const drawn = (await at(object(page)))[3]!
+    const field = await rename(page, page.locator('.open-piece'))
+    await page.setViewportSize({ width, height: 600 })
+    await field.press('Escape')
+    await expect.poll(async () => (await at(object(page)))[3]).toBeLessThan(drawn)
+  })
+})
+
+test.describe('a scrollbar that always shows', () => {
+  test.beforeEach(({ page }) => test.skip(onPhone(page), 'desktop only'))
+  /** The browser under test hides its scrollbars: a border takes the same room from what the library holds. */
+  const bar = (page: Page): Promise<unknown> => page.addStyleTag({ content: '.library { border-right: 15px solid transparent; }' })
+
+  for (const [width, n, across] of [
+    [1365, 8, 7],
+    [1200, 7, 6],
+    [1034, 6, 5],
+    [866, 5, 4],
+  ] as const)
+    test(`${width}px wide, with ${n} pieces and room for ${across}, the next row shows at the foot`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await seed(page, 'book', n)
+      await bar(page)
+      await nextFrame(page)
+      const tops = await covers(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+      expect(tops.filter((t) => t === tops[0])).toHaveLength(across)
+      expect(tops[across]).toBeLessThan(900 - 30)
+    })
+
+  test('the open book stands 40px from each side of the room it leaves', async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 900 })
+    await seed(page, 'book', 6)
+    await bar(page)
+    await nextFrame(page)
+    const [x, , w] = (await at(object(page))) as [number, number, number]
+    expect(x).toBeGreaterThanOrEqual(40)
+    expect(x + w).toBeLessThanOrEqual(720 - 15 - 40)
+  })
+})
