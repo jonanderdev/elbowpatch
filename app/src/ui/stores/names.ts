@@ -7,8 +7,8 @@ import type { Piece } from '../../domain/model'
 //
 // The newest name given to its piece is the one that counts, whether given in the library or on the piece's page, in
 // any window. Another window can write between any two lines here, so no entry is ever written twice: each name has its
-// own, a newer one is added before the older go, and only a name and those older than it are removed. What a window
-// knows about a name, that storage refused it or that a copy was saved, stays in that window.
+// own, a newer one is added before the older go, and what is removed is only what this window had read, by its key and
+// the oldest first. What a window knows about a name, that storage refused it or that a copy was saved, stays there.
 
 interface Entry {
   /** The piece as the library knew it. */
@@ -20,6 +20,8 @@ interface Entry {
 export interface KeptName extends Entry {
   /** Where it waits: this name's alone. */
   key: string
+  /** Where older names of the piece waited when this one was read, the oldest first: they go before it does. */
+  replaced: string[]
   /** Storage refused this piece's name in this window: the library shows the name from here, and says so. */
   failed: boolean
   /** The writer has saved a copy: it is no longer said, and still waits to be stored. */
@@ -39,10 +41,10 @@ let snapshot = read()
 
 /** An entry as it was written, by this version or by one that kept a single entry per piece, with its marks in it. */
 function keptAs(key: string, { piece, title, at }: Entry): KeptName {
-  return { key, piece, title, at, failed: refused.has(piece.id), copied: saved.has(key) }
+  return { key, replaced: [], piece, title, at, failed: refused.has(piece.id), copied: saved.has(key) }
 }
 
-/** Every name waiting, the ones a newer has replaced too. */
+/** Every name waiting, the ones a newer has replaced too, the oldest first. */
 function waiting(): KeptName[] {
   const out = new Map(memory)
   try {
@@ -54,17 +56,20 @@ function waiting(): KeptName[] {
       if (entry) out.set(key, entry)
     }
   } catch {}
-  return [...out].map(([key, entry]) => keptAs(key, entry))
+  return [...out].map(([key, entry]) => keptAs(key, entry)).sort((a, b) => (older(a, b) ? -1 : 1))
 }
 
-const older = (a: KeptName, b: KeptName): boolean => a.at < b.at || (a.at === b.at && a.key < b.key)
+/** A function, not a constant: names already waiting are read as this file loads. */
+function older(a: KeptName, b: KeptName): boolean {
+  return a.at < b.at || (a.at === b.at && a.key < b.key)
+}
 
 /** The newest name of each piece. */
 function read(): KeptName[] {
   const out = new Map<string, KeptName>()
   for (const k of waiting()) {
     const there = out.get(k.piece.id)
-    if (!there || older(there, k)) out.set(k.piece.id, k)
+    out.set(k.piece.id, there ? { ...k, replaced: [...there.replaced, there.key] } : k)
   }
   return [...out.values()]
 }
@@ -78,8 +83,9 @@ function changed(): void {
 
 const get = (id: string): KeptName | undefined => read().find((k) => k.piece.id === id)
 
-function remove(names: KeptName[]): void {
-  for (const { key } of names) {
+/** In the order given, the oldest first: stopped halfway, or seen by another window, the newest is what is left. */
+function remove(keys: string[]): void {
+  for (const key of keys) {
     memory.delete(key)
     saved.delete(key)
     try {
@@ -89,9 +95,10 @@ function remove(names: KeptName[]): void {
 }
 
 function put(piece: Piece, title: string): void {
-  const before = waiting().filter((k) => k.piece.id === piece.id)
+  const newest = get(piece.id)
+  const before = newest ? [...newest.replaced, newest.key] : []
   // Later than every name it replaces, whatever the clock says.
-  const at = Math.max(Date.now(), ...before.map((k) => k.at + 1))
+  const at = newest ? Math.max(Date.now(), newest.at + 1) : Date.now()
   const key = `${PREFIX}${piece.id}.${at}.${Math.random().toString(36).slice(2)}`
   const entry: Entry = { piece, title, at }
   const write = (): void => localStorage.setItem(key, JSON.stringify(entry))
@@ -134,11 +141,11 @@ export const names = {
     if (now && now.title !== title) put(now.piece, title)
     return now !== undefined
   },
-  /** The database has it: it goes, and any older one. False when a newer name came meanwhile, which stays, or when it was gone already. */
+  /** The database has it: it goes, and the older ones read with it. False when a newer name came meanwhile, which stays, or when it was gone already. */
   stored(kept: KeptName): boolean {
     refused.delete(kept.piece.id)
     const now = get(kept.piece.id)
-    remove(waiting().filter((k) => k.piece.id === kept.piece.id && !older(kept, k)))
+    remove([...kept.replaced, kept.key])
     changed()
     return now?.key === kept.key
   },

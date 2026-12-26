@@ -186,6 +186,65 @@ describe('what a library does with a name, as a newer one is given in another wi
     })
   }
 
+  it('stored, with an older one still waiting: that one is never left as the newest, at any step', async () => {
+    for (const first of ['library', 'page'] as const) {
+      log = []
+      const w = await twoWindows()
+      w.library.names.stored(w.library.names.all()[0]!)
+      w.arrive()
+      // Each gives one before hearing of the other's, the older one landing in storage first, then second.
+      const now = vi.spyOn(Date, 'now')
+      const give = { library: 'Older name', page: NEWER }
+      for (const by of first === 'library' ? (['library', 'page'] as const) : (['page', 'library'] as const)) {
+        now.mockReturnValue(by === 'library' ? 1000 : 1001)
+        w[by].names.keep(w.piece, give[by])
+      }
+      now.mockRestore()
+      w.arrive()
+      const kept = w.library.names.all()[0]!
+      expect(kept.title).toBe(NEWER)
+      const seen: (string | undefined)[] = []
+      const look = (): void => {
+        w.page.arrive()
+        seen.push(w.page.names.get(w.piece.id)?.title)
+      }
+      before = (by) => {
+        if (by === 0) look()
+      }
+      w.library.names.stored(kept)
+      before = () => {}
+      look()
+      expect(seen).not.toContain('Older name')
+      expect(seen.at(-1)).toBeUndefined()
+    }
+  })
+
+  it('two waiting as the app starts, a window having died between adding one and removing the other: the newest is read', async () => {
+    const { piece } = await twoWindows()
+    log = [NEWER, 'Older name'].map((title, i) => {
+      const at = 2000 - i
+      return { by: 1, key: `elbowpatch.unsaved-name.${piece.id}.${at}.x`, value: JSON.stringify({ piece, title, at }) }
+    })
+    // Started again by the window that wrote them.
+    const again = await openWindow(1)
+    expect(again.names.all()).toMatchObject([{ title: NEWER }])
+  })
+
+  it('stored by two windows, the clock set back between them: a name given in between stays', async () => {
+    const { piece, library, page, arrive } = await twoWindows()
+    const kept = library.names.all()[0]!
+    page.names.stored(page.names.all()[0]!)
+    arrive()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    page.names.keep(piece, NEWER)
+    now.mockRestore()
+    arrive()
+    library.names.stored(kept)
+    arrive()
+    expect(library.names.get(piece.id)?.title).toBe(NEWER)
+    expect(page.names.get(piece.id)?.title).toBe(NEWER)
+  })
+
   it('does not bring a name back that another window has stored', async () => {
     for (const mark of ['failed', 'copied', 'stored'] as const) {
       log = []
