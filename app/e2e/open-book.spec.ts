@@ -33,7 +33,7 @@ async function shown(page: Page, side: 'left' | 'right'): Promise<{ words: strin
         const across = r.left + r.width / 2
         const down = r.top + r.height / 2
         // What the sheet shows is what its text's window does not clip.
-        const clip = node.parentElement!.closest('.open-spread, .open-left-words')!.getBoundingClientRect()
+        const clip = node.parentElement!.closest('.open-spread, .open-words')!.getBoundingClientRect()
         if (across < box.left || across > box.right || across < clip.left || across > clip.right) continue
         if (r.bottom <= clip.top || r.top >= clip.bottom) continue
         if (down < box.top || down > box.bottom) continue

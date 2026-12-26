@@ -890,25 +890,15 @@ test('at a normal size nothing scrolls the window, and the library covers the pa
       return r.scrollHeight <= r.clientHeight && r.scrollWidth <= r.clientWidth
     })
   expect(await fits()).toBe(true)
-  // The page's first lines: on desktop the library draws nothing there, its one piece stands lower down.
-  const text = (await page.locator('.pager').boundingBox())!
   await page.locator('.head .home').click()
   await expect(page.locator('.library')).toBeVisible()
   expect(await fits()).toBe(true)
-  // Nothing of the page shows through: on desktop, where its first lines were, the library has
-  // only its background. (Checked by pixels: the covered page is inert, so hit-testing skips it.)
-  if (page.viewportSize()!.width < 700) return
-  await page.waitForTimeout(300)
-  const shot = await page.screenshot({ clip: { ...text, height: 120 }, animations: 'disabled' })
-  const flat = await page.evaluate(async (b64) => {
-    const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
-    const c = new OffscreenCanvas(bm.width, bm.height).getContext('2d')!
-    c.drawImage(bm, 0, 0)
-    const d = c.getImageData(0, 0, bm.width, bm.height).data
-    for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i]! - d[0]!) + Math.abs(d[i + 1]! - d[1]!) + Math.abs(d[i + 2]! - d[2]!) > 24) return false
-    return true
-  }, shot.toString('base64'))
-  expect(flat, 'the page shows through the library').toBe(true)
+  // Nothing of the page shows through: the library looks the same with the page there and gone. (Checked by
+  // pixels: the covered page is inert, so hit-testing skips it.)
+  await expect(page.locator('.library')).toHaveCSS('opacity', '1')
+  const covering = await page.screenshot({ animations: 'disabled' })
+  await page.addStyleTag({ content: '.page-screen { visibility: hidden !important }' })
+  expect(covering.equals(await page.screenshot({ animations: 'disabled' })), 'the page shows through the library').toBe(true)
 })
 
 test('in a window smaller than the page, the head stands on its strip and the folio scrolls with the page', async ({ page }) => {
