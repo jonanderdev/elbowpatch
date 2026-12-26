@@ -1094,16 +1094,6 @@ button.count[aria-expanded='true'] {
   overflow: hidden auto;
   background: var(--page);
 }
-/* The empty library, and an empty kind. */
-.library-inner {
-  max-width: 592px;
-  margin: 0 auto;
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 64px 12px 96px;
-}
-
 /* The library's words: under § on a phone, centred in the head on desktop. The one shown has a thin line under it,
    as wide as the word (DESIGN.md, Control). */
 .library-words {
@@ -1149,10 +1139,12 @@ button.count[aria-expanded='true'] {
 }
 /* The ring goes round the object, not its caption, and over all of it: its tilted sheets and its shade reach past its
    edges, and would lie on a ring of its own. */
-.closed-piece:focus-visible {
+.closed-piece:focus-visible,
+.start:focus-visible {
   outline: none;
 }
-.closed-piece:focus-visible .object::after {
+.closed-piece:focus-visible .object::after,
+.start:focus-visible .object::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1369,89 +1361,125 @@ button.count[aria-expanded='true'] {
   color: var(--secondary);
 }
 
+/* The empty library, and an empty kind: one line over blank objects to start from (DESIGN.md, The library). The line
+   stands where the frames draw it, higher in a shorter window; what is left stands under the objects. A window too
+   short for all of it scrolls. */
 .empty-library {
-  flex: 1;
+  --line-top: clamp(88px, 29.62dvh, 250px);
+  --object-width: 100px;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding-bottom: 92px;
-  text-align: center;
+  padding: var(--line-top) 24px calc(25px + var(--rise));
 }
-.empty-mark {
-  font-size: 96px;
-  line-height: 100px;
-  font-weight: 300;
-  color: var(--secondary);
-}
-.empty-kind .empty-mark .mark {
-  font-size: inherit;
+.empty-kind {
+  --line-top: clamp(124px, 24.88dvh, 210px);
+  --object-width: 156px;
+  /* Clear of Write. */
+  padding-bottom: calc(84px + var(--rise));
 }
 .empty-line {
-  font-size: 18px;
-  line-height: 1.55;
-  color: var(--secondary);
   margin: 0;
+  font-size: 30px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  text-align: center;
+  color: var(--title);
 }
+/* The objects keep their drawn size and the room between them, and give up both only where the window is too narrow. */
 .starts {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, var(--object-width)));
+  justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  max-width: 342px;
+  margin-top: 44px;
+}
+.empty-kind .starts {
+  grid-template-columns: var(--object-width);
+  justify-content: center;
 }
 .start {
-  position: relative;
-  width: 100px;
-  height: 140px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 14px 12px 12px;
-  text-align: left;
-  font-size: 15px;
-  line-height: 19px;
+  gap: 20px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
   color: var(--title);
-  border-radius: 10px;
+  /* Drawn large, so each stands higher than in a row. */
+  --shadow-cover: var(--shadow-raised);
+  --shadow-sheets: var(--shadow-raised);
 }
-.start-outline {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: var(--page);
-  stroke: var(--secondary);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  z-index: -1;
+.empty-kind .start {
+  font-size: 16px;
 }
-.start {
-  isolation: isolate;
+/* Over the shade of the objects, which would dim them. */
+.start-words {
+  position: relative;
+  z-index: 1;
 }
-.start.book {
-  padding-left: 20px;
+/* What is left under the objects: above the Safari note and above the links, as drawn, and at least 24px of each. */
+.empty-library::before,
+.empty-library::after {
+  content: '';
+  order: 1;
+  flex: 72 0 24px;
 }
-.start.journal {
-  padding-right: 26px;
+.empty-library::after {
+  order: 3;
+  flex-grow: 95;
 }
-.start .mark {
-  font-size: 19px;
-  color: var(--secondary);
+.empty-library .first-run {
+  order: 2;
+}
+.empty-library .colophon-links {
+  order: 4;
+}
+/* The three objects on a phone are drawn smaller than any other: their lower sheets are as large as the top one, and
+   the journal's corners less round. A line stands above the links, and has its own room there while it shows. */
+@media (max-width: 699.98px) {
+  .empty-library:not(.empty-kind) .object {
+    aspect-ratio: 100 / 137;
+  }
+  .empty-library:not(.empty-kind) .sheet-under {
+    inset: -0.24px -0.32px;
+  }
+  .empty-library:not(.empty-kind) .sheet-under:first-child {
+    inset: -0.39px -0.52px;
+  }
+  .empty-library:not(.empty-kind) .closed-journal {
+    border-radius: 2px 14px 14px 2px;
+  }
+  .library:has(.colophon-links) .library-lines {
+    bottom: calc(60px + var(--rise));
+  }
+  .library:has(.line) .empty-library:not(.empty-kind)::after {
+    flex-basis: 84px;
+  }
 }
 
+/* The Safari note: under the start objects, or after the last piece. */
 .first-run {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding-top: 12px;
+  max-width: 342px;
   font-size: 13px;
   line-height: 1.4;
+  text-align: center;
   color: var(--secondary);
-  max-width: 300px;
 }
 .first-run p {
   margin: 0;
+}
+.empty-library .links {
+  gap: 3px;
 }
 .first-run.at-foot {
   align-items: flex-start;
@@ -2191,16 +2219,6 @@ button.count[aria-expanded='true'] {
 .colophon-links .text-link {
   padding: 13px 0;
 }
-/* In the empty library on a phone: on Write's row, left-aligned on the text's left edge, so the foot
-   reads as one line — help at the left, the action at the right. */
-.colophon-links.at-foot {
-  position: fixed;
-  left: calc(var(--frame) + 24px);
-  bottom: var(--rise);
-  height: var(--foot);
-  margin: 0;
-}
-
 /* The journal: a hairline down the left margin, top to bottom; on a phone 24px
    in (the text at 44px), on desktop 44px left of the text (DESIGN.md, The journal). */
 .page-screen.journal::before {
@@ -2485,9 +2503,6 @@ button.count[aria-expanded='true'] {
 }
 
 @media (min-width: 700px) {
-  .library-inner {
-    padding: 61px 12px 33px;
-  }
   .library-foot {
     display: none;
   }
@@ -2568,15 +2583,36 @@ button.count[aria-expanded='true'] {
     margin: -16px 0 16px;
     justify-content: center;
   }
+  /* The line and its objects stand in the middle of the window, a little above its true centre. */
   .empty-library {
-    /* Lifted 60px above the true centre, so it looks centred over the links at the foot. */
-    padding-bottom: 120px;
+    --line-top: max(94px, 50dvh - 244px);
+    --object-width: 190px;
+    padding-bottom: 25px;
   }
-  .colophon-links.at-foot {
-    left: 0;
-    right: 0;
-    bottom: calc(42px - var(--foot) / 2);
-    justify-content: center;
+  .empty-kind {
+    padding-bottom: 24px;
+  }
+  .empty-line {
+    font-size: 38.95px;
+  }
+  .starts {
+    max-width: 698px;
+    margin-top: 56px;
+  }
+  .empty-library .start {
+    font-size: 16px;
+  }
+  .empty-library .object {
+    aspect-ratio: 190 / 260;
+  }
+  .empty-library .sheet-under {
+    inset: 1.11px 1.51px;
+  }
+  .empty-library .sheet-under:first-child {
+    inset: 1.79px 2.43px;
+  }
+  .empty-library::before {
+    max-height: 96px;
   }
   /* Settings' line, right of where its areas will stand. */
   .library-lines {

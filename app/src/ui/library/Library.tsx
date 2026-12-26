@@ -10,7 +10,8 @@ import { pdfNote, savedAs } from '../files/exportCopy'
 import { useSettings } from '../stores/settings'
 import { ClosedPiece } from './ClosedPiece'
 import { FootLinks } from './Colophon'
-import { Empty, EmptyKind, NewPiece, WriteMenu } from './NewPiece'
+import { Empty, EmptyKind } from './Empty'
+import { NewPiece, WriteMenu } from './NewPiece'
 import { ExportReminder, SafariNote, UnsavedLine, UpdateLine } from './Notes'
 import { type View, Words } from './Words'
 
@@ -121,7 +122,7 @@ export function Library({
           />
         )}
         <div className="library-actions">
-          {!phone && <WriteMenu today={today} onNew={onNew} />}
+          {!phone && !empty && <WriteMenu today={today} onNew={onNew} />}
           {/* Paper / night is in the corner on desktop; on a phone, settings is. */}
           {!phone && settingsButton}
           <ThemeButton />
@@ -129,13 +130,9 @@ export function Library({
         </div>
       </div>
       {empty ? (
-        <div className="library-inner">
-          <Empty today={today} onNew={onNew} firstRun={!settings.firstRunDone} />
-        </div>
+        <Empty onNew={onNew} firstRun={!settings.firstRunDone} />
       ) : view !== 'all' && shown.length === 0 ? (
-        <div className="library-inner">
-          <EmptyKind kind={view} today={today} onNew={onNew} />
-        </div>
+        <EmptyKind kind={view} onNew={onNew} />
       ) : (
         <div className="library-view">
           <ul className="pieces">
@@ -169,7 +166,8 @@ export function Library({
           {!phone && <FootLinks />}
         </div>
       )}
-      <NewPiece today={today} onNew={onNew} />
+      {/* In an empty library the start objects are the way in. */}
+      {!empty && <NewPiece today={today} onNew={onNew} />}
       <div className="library-lines">
         <UnsavedLine />
         <UpdateLine />
