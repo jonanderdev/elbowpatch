@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved, write } from './helpers'
+import { caretToEnd, lastPiece, library, pieceNamed, saved, write } from './helpers'
 
 // Contents: a sheet on a phone (#55), the rail on desktop (#57).
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -40,7 +40,7 @@ async function importBook(page: Page, markdown: string) {
   await sheet.getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
 }
 
@@ -467,8 +467,8 @@ test('§ and the word beside it stand in the same place in the library, on a boo
   const on = async (home: string) => (await page.locator(home).boundingBox())!.y
   const book = { mark: await on('.head .home span:first-child'), word: await on('.head .home-word') }
   await page.locator('.head .home').click()
-  await expect(page.locator('.rail-mark')).toBeVisible()
-  expect(await on('.rail-mark .home')).toBe(book.mark)
+  await expect(page.locator('.library-mark')).toBeVisible()
+  expect(await on('.library-mark .home')).toBe(book.mark)
   await write(page, 'Essay')
   await expect(page.locator('.title')).toBeFocused()
   expect(await on('.head .home span:first-child')).toBe(book.mark)
@@ -607,15 +607,14 @@ test('with nothing able to read or write, the writer stays on the chapter and th
   expect(kept).toBe(1)
 })
 
-test('a reload opens the chapter the writer was last in, and Where you left off names it', async ({ page }) => {
+test('a reload opens the chapter the writer was last in, and so does the library', async ({ page }) => {
   await importBook(page, TWO)
   await openChapter(page, 'Two')
   await expect.poll(() => placeIn(page)).toBe('Two')
   await page.reload()
   await expect(page.locator('.title')).toHaveText('Two')
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText('Two')
-  await page.locator('.continue').click()
+  await lastPiece(page).click()
   await expect(page.locator('.title')).toHaveText('Two')
 })
 
@@ -733,7 +732,7 @@ test('the path says where § goes, and Escape goes there, keeping the words and 
   await writeHere(page)
   await page.keyboard.type(' still warm')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('navigation', { name: 'Library' })).toBeVisible()
+  await expect(library(page)).toBeVisible()
   await page
     .getByRole('button', { name: /harbour/ })
     .first()
@@ -750,7 +749,7 @@ test('Escape closes a sheet first, and only the next one leaves the page', async
   await expect(page.locator('.sheet')).toBeHidden()
   await expect(page.locator('.page-screen')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('navigation', { name: 'Library' })).toBeVisible()
+  await expect(library(page)).toBeVisible()
 })
 
 test('Escape closes the tools and leaves the caret in the text', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { saved, write } from './helpers'
+import { pieceNamed, saved, write } from './helpers'
 
 // § and `# ` (#56): a chapter started in the text, which takes the words after that point with it.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -18,7 +18,7 @@ async function importBook(page: Page, markdown: string) {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }

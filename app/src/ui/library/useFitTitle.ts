@@ -1,39 +1,47 @@
 import { type RefObject, useLayoutEffect } from 'react'
 
-/** A shelf title's size: 15px, the size Figma draws it at, down to the 12px of the line under it. */
-const LARGEST = 15
-const SMALLEST = 12
+/** What a title shrinks to, in px, when a word is too long for the size its object gives it (DESIGN.md, Long titles). */
+const SMALLER = [13, 12]
 
 /**
- * Shrinks a shelf object's title until its longest word fits across the object, so "Thoughts" is
- * never broken as "Thought / s". Past the smallest size a word still breaks, as it did before.
- * Measured as drawn, so the optical size and the font's own widths count.
+ * Shrinks a title until its longest word fits across its object, so "Housekeeping" is never broken in two.
+ * Past the smallest size a word breaks. Measured as drawn, so the optical size and the font's own widths
+ * count; before paint, so a title is never seen at two sizes. A phone's objects follow its width.
  */
-export function useFitTitle(ref: RefObject<HTMLElement | null>, title: string, on: boolean): void {
+export function useFitTitle(ref: RefObject<HTMLElement | null>, title: string): void {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new title is a new width to fit.
   useLayoutEffect(() => {
     const el = ref.current
-    const object = el?.parentElement
     const text = el?.firstChild
-    if (!on || !el || !object || !(text instanceof Text)) return
+    if (!el || !(text instanceof Text)) return
     const shrink = (): void => {
       el.style.fontSize = ''
-      const style = getComputedStyle(object)
-      const room = object.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
-      let size = LARGEST
-      while (size > SMALLEST && widest(text) > room) {
-        size -= 0.5
+      // On one line and uncut while it is measured: a word broken or cut off by the last line has no width of its own.
+      el.style.whiteSpace = 'nowrap'
+      el.style.setProperty('-webkit-line-clamp', 'none')
+      for (const size of SMALLER) {
+        if (widest(text) <= el.clientWidth) break
         el.style.fontSize = `${size}px`
       }
+      el.style.whiteSpace = ''
+      el.style.removeProperty('-webkit-line-clamp')
     }
     shrink()
+    let width = el.clientWidth
+    const resized = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      shrink()
+    })
+    resized.observe(el)
     let alive = true
     // The fonts change every width.
     void document.fonts.ready.then(() => alive && shrink())
     return () => {
       alive = false
+      resized.disconnect()
     }
-  }, [ref, title, on])
+  }, [ref, title])
 }
 
 /** The widest word in the text as drawn, to the fraction of a pixel. */
@@ -43,10 +51,7 @@ function widest(text: Text): number {
   for (const word of text.data.matchAll(/\S+/g)) {
     range.setStart(text, word.index)
     range.setEnd(text, word.index + word[0].length)
-    // A word already broken across lines is as wide as its pieces together.
-    let width = 0
-    for (const r of range.getClientRects()) width += r.width
-    most = Math.max(most, width)
+    most = Math.max(most, range.getBoundingClientRect().width)
   }
   return most
 }

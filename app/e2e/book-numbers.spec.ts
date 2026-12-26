@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools } from './helpers'
+import { caretToEnd, lastPiece, library, openTools, pieceNamed } from './helpers'
 
 // Page numbers count the whole book (#59), on a phone and on desktop, each with its own counts.
 
@@ -109,7 +109,7 @@ async function reopenIn(page: Page, index: number) {
   )
   await page.goto('./#/')
   await page.reload()
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await pageOpen(page)
 }
 
@@ -160,8 +160,11 @@ test('an imported book gets its numbers by itself, without a chapter being opene
   await importBook(page, BOOK)
   const before = (await stored(page)).updatedAt
   const pages = await counts(page)
-  await expect(page.locator('.row', { hasText: 'harbour' })).toContainText(`3 chapters · ${sum(pages)} pages`)
   expect((await stored(page)).updatedAt).toBe(before)
+  await pieceNamed(page, 'harbour').click()
+  await pageOpen(page)
+  await laidOut(page)
+  await contentsAgree(page, pages)
 })
 
 test('a count measured off screen is the count the page finds when the chapter opens', async ({ page }) => {
@@ -209,10 +212,10 @@ test('the folio, the tools and the library read as one book; the title page is p
   await expect(page.locator('.page-screen > [aria-live]')).toHaveText(`Page ${one! + two! + 2} of ${total}`)
 })
 
-test('where you left off shows the page the folio shows, and none while it is not known', async ({ page }) => {
+test('the page left is the page opened again, and its number is there once it is known', async ({ page }) => {
   await holdIdle(page)
   await importBook(page, BOOK)
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await pageOpen(page)
   // The third chapter, with the second's count not known yet.
   await (await contents(page)).getByRole('button', { name: /^The third/ }).click()
@@ -222,13 +225,11 @@ test('where you left off shows the page the folio shows, and none while it is no
   // The folio stands aside here: the running head is what says the page turned.
   await expect(page.locator('.running-control, .running-head')).toBeVisible()
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText('The third')
-  await expect(page.locator('.continue .patch')).toHaveCount(0)
+  await expect(library(page)).toBeVisible()
 
   await letIdleRun(page)
   const [one, two] = await counts(page)
-  await expect(page.locator('.continue .patch')).toHaveText(`page ${one! + two! + 2}`)
-  await page.locator('.continue').click()
+  await lastPiece(page).click()
   await expect(page.locator('.folio')).toHaveText(String(one! + two! + 2))
 })
 
@@ -303,8 +304,7 @@ test('a text settings change puts every number aside, then updates them everywhe
   const large = await counts(page)
   expect(sum(large)).toBeGreaterThan(sum(small))
   await expect(page.locator('.folio')).toHaveText(String(large[0]! + large[1]! + 1))
-  await page.goto('./#/')
-  await expect(page.locator('.row', { hasText: 'harbour' })).toContainText(`${sum(large)} pages`)
+  await expect((await contents(page)).locator('.contents-pages')).toHaveText(`${sum(large)} pages`)
 })
 
 test('a text settings change that moves no page of the open chapter still brings the total back', async ({ page }) => {

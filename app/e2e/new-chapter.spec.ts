@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { saved, write } from './helpers'
+import { library, pieceNamed, saved, write } from './helpers'
 
 // + New chapter (#60): at the foot of the phone's sheet, and under the chapters in the desktop's rail.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -26,7 +26,7 @@ async function importBook(page: Page, markdown: string) {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
 }
 
@@ -179,7 +179,7 @@ test('a chapter left empty is gone, and leaves nothing behind', async ({ page })
   // Leaving took the book's first moment: no outline ever had the empty chapter.
   expect((await storedBook(page)).outlines.every((o) => o.length === 2)).toBe(true)
   await page.locator('.head .home').click()
-  await expect(page.locator('.row', { hasText: 'harbour' })).toContainText('2 chapters')
+  await expect(pieceNamed(page, 'harbour')).toContainText('2 chapters')
 })
 
 test('a reload on an empty chapter opens the chapter the writer came from, with nothing behind', async ({ page }) => {
@@ -251,7 +251,8 @@ test('in a book with nothing stored yet it opens too; left empty, nothing is sto
   await contents(page).locator('.contents-row').first().click()
   await expect(page.locator('.book-title')).toBeVisible()
   await page.locator('.head .home').click()
-  await expect(page.locator('.row')).toHaveCount(0)
+  await expect(library(page)).toBeVisible()
+  await expect(page.locator('.closed-piece')).toHaveCount(0)
 })
 
 test('in a book with nothing stored yet, a second chapter written in keeps the book at two chapters', async ({ page }) => {

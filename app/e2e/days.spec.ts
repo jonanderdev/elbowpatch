@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved } from './helpers'
+import { caretToEnd, pieceNamed, saved } from './helpers'
 
 // Friday 30 October 2026: fixed, so the month and its days are the ones drawn.
 const NOW = new Date(2026, 9, 30, 10, 0)
@@ -68,7 +68,7 @@ async function openJournal(page: Page, days: Record<string, string> = DAYS): Pro
     { piece, working },
   )
   await page.reload()
-  await page.locator('.row', { hasText: 'Journal' }).click()
+  await pieceNamed(page, 'Journal').click()
   await expect(page.locator('.title')).toHaveText('Friday 30 October')
   // Nothing can be typed until this window is the one writing: the page opens read only, for a moment.
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
@@ -504,7 +504,7 @@ test('left on an earlier day, the journal still opens on today, from the library
   await goTo(page, /^Thursday 29 October/, '29 October, written')
   await expect(page.locator('.title')).toHaveText('Thursday 29 October')
   await page.getByRole('button', { name: 'Library' }).click()
-  await page.locator('.row', { hasText: 'Journal' }).first().click()
+  await pieceNamed(page, 'Journal').click()
   await expect(page.locator('.title')).toHaveText('Friday 30 October')
 
   await goTo(page, /^Thursday 29 October/, '29 October, written')

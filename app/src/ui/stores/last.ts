@@ -1,4 +1,4 @@
-// The piece this window opened last, for Continue and the next launch. Read
+// The piece this window opened last, for the next launch. Read
 // from localStorage once, at load; kept in memory after.
 
 const LAST = 'elbowpatch.last'

@@ -1,4 +1,4 @@
-import { type Download, expect, type Page } from '@playwright/test'
+import { type Download, expect, type Locator, type Page } from '@playwright/test'
 
 // The machine running the tests: the keys and the browsers differ by system.
 declare const process: { platform: string }
@@ -61,9 +61,18 @@ export async function saved(page: Page, words: string): Promise<void> {
     .toBe(true)
 }
 
-/** Starts a new piece of this kind from Write: a bar on a phone, a menu from the rail on desktop. */
+/** The library, over the page. */
+export const library = (page: Page): Locator => page.locator('.library')
+
+/** A piece in the library, by its title; pressed, it opens at the writer's place. */
+export const pieceNamed = (page: Page, title: string): Locator => page.locator('.closed-piece', { hasText: title })
+
+/** The piece written in last. */
+export const lastPiece = (page: Page): Locator => page.locator('.closed-piece').first()
+
+/** Starts a new piece of this kind from Write: a bar on a phone, a menu from the head on desktop. */
 export async function write(page: Page, kind: 'Book' | 'Journal' | 'Essay'): Promise<void> {
-  await page.getByRole('button', { name: 'Write' }).click()
+  await page.getByRole('button', { name: 'Write', exact: true }).click()
   await page
     .getByRole('button', { name: kind, exact: true })
     .or(page.getByRole('menuitem', { name: kind, exact: true }))

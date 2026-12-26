@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved, write } from './helpers'
+import { caretToEnd, openTools, pieceNamed, saved, write } from './helpers'
 
 // The Time Machine across a book's chapters (#90): turning past an end reaches the next chapter at the same time.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -21,7 +21,7 @@ async function importBook(page: Page, markdown: string): Promise<void> {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }

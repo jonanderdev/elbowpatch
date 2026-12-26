@@ -14,6 +14,21 @@
   --selection: #d6d6d0;
   --lift: 0 1px 2px #0000000a, 0 8px 28px #00000014;
   --segment-lift: 0 1px 2px #00000014;
+  /* The library's objects (DESIGN.md, Colour): the four covers and their light title, the sheets and their edge,
+     the board under an open book, and the shadows by height, from a sheet on another to an open book. */
+  --cover-pale: #e4e4df;
+  --cover-mid: #c3c3bc;
+  --cover-dark: #5a5a57;
+  --cover-ink: #2c2c2b;
+  --cover-title: #ecece8;
+  --sheet: #fdfdfb;
+  --sheet-edge: #e3e3dd;
+  --board: #2c2c2b;
+  --shadow-sheet: 0 1px 3px #0000001a;
+  --shadow-sheets: 0 1px 2px #0000001a, 0 2px 5px #0000001a, 0 6px 13px #0000001f;
+  --shadow-cover: 0 1px 2px #0000001a, 0 4px 8px #0000001a, 0 11px 22px #0000001f;
+  --shadow-raised: 0 1px 2px #0000001a, 0 6px 14px #0000001a, 0 19px 38px #0000001f;
+  --shadow-open: 0 1px 2px #0000001a, 0 9px 21px #0000001a, 0 28px 55px #0000001f;
   color-scheme: light;
 }
 
@@ -29,6 +44,19 @@
   --selection: #3a3a38;
   --lift: 0 1px 2px #00000066, 0 10px 32px #00000080;
   --segment-lift: 0 1px 2px #00000066;
+  --cover-pale: #4a4a48;
+  --cover-mid: #3a3a38;
+  --cover-dark: #30302f;
+  --cover-ink: #242423;
+  --cover-title: #e6e6e3;
+  --sheet: #252524;
+  --sheet-edge: #3b3b39;
+  --board: #3a3a38;
+  --shadow-sheet: 0 1px 3px #00000080;
+  --shadow-sheets: 0 1px 2px #00000080, 0 2px 5px #00000073, 0 6px 13px #00000080;
+  --shadow-cover: 0 1px 2px #00000080, 0 4px 8px #00000073, 0 11px 22px #00000080;
+  --shadow-raised: 0 1px 2px #00000080, 0 6px 14px #00000073, 0 19px 38px #00000080;
+  --shadow-open: 0 1px 2px #00000080, 0 9px 21px #00000073, 0 28px 55px #00000080;
   color-scheme: dark;
 }
 
@@ -1062,49 +1090,228 @@ button.count[aria-expanded='true'] {
   position: absolute;
   inset: 0;
   isolation: isolate;
-  overflow-y: auto;
+  /* Down only: a piece menu or its tooltip near the edge never makes the library scroll sideways. */
+  overflow: hidden auto;
   background: var(--page);
-  padding: 64px 12px 96px;
 }
+/* The empty library, and an empty kind. */
 .library-inner {
-  max-width: 568px;
+  max-width: 592px;
   margin: 0 auto;
   min-height: 100%;
   display: flex;
   flex-direction: column;
+  padding: 64px 12px 96px;
 }
 
-.library-head {
+/* The library's words: under § on a phone, centred in the head on desktop. The one shown has a thin line under it,
+   as wide as the word (DESIGN.md, Control). */
+.library-words {
+  position: absolute;
+  top: 73px;
+  left: 24px;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 0 2px 14px 12px;
+  gap: 24px;
 }
-.library-head h1 {
-  margin: 0;
-  font-size: calc(var(--body) * 2.05);
+.library-word {
+  position: relative;
+  padding: 3px 0;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--secondary);
+}
+/* 44px tall to tap, and half the room to the next word. */
+.library-word::after {
+  content: '';
+  position: absolute;
+  inset: -8.5px -12px;
+}
+.library-word[aria-current] {
+  color: var(--title);
+  box-shadow: inset 0 -1px var(--title);
+}
+@media (hover: hover) {
+  .library-word:hover {
+    color: var(--title);
+  }
+}
+
+/* The pieces, two across on a phone. They start under the head and its words, and the last row stops clear of Write. */
+.library-view {
+  min-height: 100%;
+  padding: 124px 24px calc(84px + var(--rise));
+}
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  justify-content: space-between;
+  gap: 32px 30px;
+  max-width: 396px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.closed-piece {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+/* The ring goes round the object, not its caption. */
+.closed-piece:focus-visible {
+  outline: none;
+}
+.closed-piece:focus-visible .object {
+  outline: 2px solid var(--title);
+  outline-offset: 2px;
+}
+.piece-caption {
+  display: flex;
+  flex-direction: column;
+  margin-top: 15px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  font-variant-numeric: lining-nums;
+}
+.piece-size {
+  color: var(--title);
+}
+
+/* A piece as an object (the design file, Components): it stands on the page by soft shade, never by an outline.
+   Its title sits at the same share of it at every size. */
+.object {
+  position: relative;
+  display: block;
+  aspect-ratio: 156 / 214;
+  color: var(--title);
+}
+.object-title {
+  position: absolute;
+  /* Room for the last line's descenders, which the leading leaves none for. */
+  padding-bottom: 0.11em;
+  font-size: 19px;
   font-weight: 300;
   font-variation-settings: 'opsz' 60;
   line-height: 1.12;
   letter-spacing: -0.012em;
-  color: var(--title);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.library-actions {
-  display: flex;
-  gap: 4px;
+.cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--grey);
+  box-shadow: var(--shadow-cover);
+}
+.object[data-grey='pale'] {
+  --grey: var(--cover-pale);
+}
+.object[data-grey='mid'] {
+  --grey: var(--cover-mid);
+}
+.object[data-grey='dark'] {
+  --grey: var(--cover-dark);
+  color: var(--cover-title);
+}
+.object[data-grey='ink'] {
+  --grey: var(--cover-ink);
+  color: var(--cover-title);
 }
 
-.group-heading {
-  margin: 0;
-  padding: 0 0 5px 12px;
-  font-size: 15px;
-  line-height: 1.4;
-  font-style: italic;
-  font-weight: 400;
-  color: var(--secondary);
+.closed-book {
+  border-radius: 2px 4px 4px 2px;
 }
-.group + .group .group-heading {
-  padding-top: 47px;
+/* The pages, just past the cover at the fore-edge. */
+.closed-book::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: -1px;
+  width: 3px;
+  background: var(--sheet);
+  border: 1px solid var(--sheet-edge);
+  border-radius: 0 2px 2px 0;
+}
+/* The spine, and the hinge line beside it. */
+.closed-book .cover::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  background:
+    linear-gradient(#ffffff29, #ffffff29) right / 1px 100% no-repeat,
+    linear-gradient(to right, #00000029, #00000005 45%, #0000001a) left / 9px 100% no-repeat;
+}
+.closed-book .object-title {
+  left: 16.03%;
+  top: 10.94%;
+  width: 75.86%;
+}
+
+.closed-journal {
+  border-radius: 2px 20px 20px 2px;
+}
+.closed-journal .cover::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7px;
+  background: linear-gradient(to right, #ffffff1a, #ffffff00);
+}
+/* The band. */
+.closed-journal .cover::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 85%;
+  width: 3.45%;
+  background: #00000057;
+}
+.closed-journal .object-title {
+  left: 10%;
+  top: 16.98%;
+  width: 68.1%;
+  text-align: center;
+}
+
+.essay-sheets {
+  border-radius: 2px;
+}
+.sheet-under,
+.sheet-top {
+  position: absolute;
+  inset: 0;
+  background: var(--sheet);
+  border: 1px solid var(--sheet-edge);
+  border-radius: 2px;
+  box-shadow: var(--shadow-sheet);
+}
+.sheet-under {
+  transform: rotate(1.8deg);
+}
+.sheet-under:first-child {
+  transform: rotate(-3deg);
+  box-shadow: var(--shadow-sheets);
+}
+.sheet-top {
+  overflow: hidden;
+}
+.essay-sheets .object-title {
+  left: 13.02%;
+  top: 10.19%;
+  width: 75%;
+}
+
+/* After the last piece. */
+.library-notes {
+  max-width: 396px;
+  margin: 0 auto;
 }
 .mark {
   font-style: normal;
@@ -1116,61 +1323,6 @@ button.count[aria-expanded='true'] {
   vertical-align: 0.7em;
   line-height: 0;
   margin-left: 1px;
-}
-
-.continue-heading {
-  padding: 0 0 6px 12px;
-  font-size: 15px;
-  font-style: italic;
-  color: var(--secondary);
-}
-.continue {
-  margin: 0 12px 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px 10px 16px;
-  border-radius: 16px;
-  text-align: left;
-  color: var(--text);
-}
-.continue-excerpt {
-  font-size: 16px;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  width: 100%;
-}
-.continue-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-.continue-meta {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.patch {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--surface-line);
-  border-radius: 50%;
-  font-size: 12px;
-  color: var(--title);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .rows {
@@ -1208,113 +1360,6 @@ button.count[aria-expanded='true'] {
   font-size: 13px;
   line-height: 1.4;
   color: var(--secondary);
-}
-
-/* The shelf (Figma, Library as a shelf): each kind's pieces as outlined objects. On a phone
-   one row scrolls sideways to the screen's right edge, where the next piece shows cut off. */
-.shelf {
-  display: flex;
-  gap: 12px;
-  margin: 0 -12px 0 0;
-  padding: 12px 12px 4px;
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.shelf::-webkit-scrollbar {
-  display: none;
-}
-.shelf-row {
-  position: relative;
-}
-/* The piece menu floats above the row, outside the scroller that would clip it. */
-.shelf .piece {
-  position: static;
-  flex: none;
-}
-.shelf .piece-menu {
-  left: 12px;
-  width: max-content;
-}
-/* 28px under the shelf in Figma, less the 4px the row keeps for focus rings. */
-.group:has(.shelf) + .group .group-heading {
-  padding-top: 24px;
-}
-.shelf-object {
-  position: relative;
-  isolation: isolate;
-  width: 100px;
-  height: 140px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 14px 14px 12px 12px;
-  border-radius: 6px;
-  text-align: left;
-}
-.shelf-object.book {
-  padding: 14px 12px 12px 20px;
-}
-.shelf-object.journal {
-  padding-right: 26px;
-  border-radius: 9px;
-}
-.shelf-outline {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: visible;
-  fill: var(--page);
-  stroke: var(--secondary);
-  stroke-width: 1;
-  transition: fill 160ms;
-}
-.shelf-object:hover .shelf-outline,
-.shelf-object:active .shelf-outline,
-.shelf-object.pressed .shelf-outline {
-  fill: var(--pressed);
-}
-.shelf-object .row-title {
-  /* 15px over 19px; a long word shrinks the size, and the leading with it (useFitTitle). */
-  font-size: 15px;
-  line-height: 1.267;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-.shelf-object .row-meta {
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre-line;
-}
-.shelf-object .rename {
-  font-size: 15px;
-  line-height: 19px;
-}
-@media (min-width: 700px) {
-  /* On desktop the rows wrap inside the column: sideways scrolling is awkward with a wheel. */
-  .shelf {
-    flex-wrap: wrap;
-    row-gap: 16px;
-    margin-right: 0;
-    padding-right: 0;
-    overflow-x: visible;
-  }
-  .shelf .piece {
-    position: relative;
-  }
-  .shelf .piece-menu {
-    left: 0;
-  }
-  /* Five to a row: the last two open their menu leftwards, so it never runs past a narrow window. */
-  .shelf .piece:nth-child(5n) .piece-menu,
-  .shelf .piece:nth-child(5n - 1) .piece-menu {
-    left: auto;
-    right: 0;
-  }
 }
 
 .empty-library {
@@ -1765,7 +1810,7 @@ button.count[aria-expanded='true'] {
   height: 68px;
 }
 
-/* The piece menu floats just above its piece, which takes the pressed tint. */
+/* The piece menu floats just above its piece. */
 .piece {
   position: relative;
 }
@@ -1775,14 +1820,17 @@ button.count[aria-expanded='true'] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-.row.pressed {
-  background: var(--pressed);
-}
+/* As wide as its words, whatever the piece's width; the last piece of a row opens it leftwards, inside the window. */
 .piece-menu {
   position: absolute;
   left: 0;
+  width: max-content;
   bottom: calc(100% + 8px);
   z-index: 3;
+}
+.piece:nth-child(2n) .piece-menu {
+  left: auto;
+  right: 0;
 }
 .piece-menu .menu-item {
   height: 36px;
@@ -1796,14 +1844,14 @@ button.count[aria-expanded='true'] {
 .piece-menu .menu-item:focus-visible {
   background: var(--pressed);
 }
+/* The field that renames a piece, in its title's place on the object. */
 .rename {
-  font: inherit;
-  font-size: calc(var(--body) * 1.12);
-  color: var(--title);
+  font-family: inherit;
+  color: inherit;
+  caret-color: currentColor;
   background: none;
   border: 0;
   padding: 0;
-  width: 100%;
   outline: none;
 }
 
@@ -2087,22 +2135,6 @@ button.count[aria-expanded='true'] {
   }
 }
 
-/* Continue carries the piece menu too: with one piece, it is the only way to it. */
-.continue-piece {
-  margin: 0 12px 32px;
-}
-.continue-piece > .continue {
-  margin: 0;
-  width: 100%;
-}
-.continue.pressed {
-  background: var(--pressed);
-}
-.continue.renaming {
-  padding-top: 16px;
-  padding-bottom: 16px;
-}
-
 /* The export reminder: one quiet line at the library's foot, left of the +'s height. */
 .export-reminder {
   display: flex;
@@ -2118,20 +2150,7 @@ button.count[aria-expanded='true'] {
   padding: 0;
 }
 
-/* The colophon: the library ends with its mark, small, and the plain links under it (DESIGN.md, The colophon). */
-.colophon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 48px;
-}
-.colophon-mark {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 300;
-  line-height: 22px;
-  color: var(--secondary);
-}
+/* Help · About · Source (DESIGN.md, The library). */
 .colophon-links {
   display: flex;
   align-items: center;
@@ -2139,8 +2158,8 @@ button.count[aria-expanded='true'] {
   font-size: 13px;
   line-height: 1.4;
   color: var(--secondary);
-  /* Each link is 44px tall to tap; the row still sits 6px under the mark. */
-  margin: -7px 0 -13px;
+  /* Each link is 44px tall to tap. */
+  margin: -13px 0;
 }
 .colophon-links .text-link {
   padding: 13px 0;
@@ -2331,8 +2350,8 @@ button.count[aria-expanded='true'] {
   color: var(--title);
 }
 
-/* One head on every screen (DESIGN.md, Layout): the library's head line, fixed, its actions at the right.
-   On a phone it is the line from 10 to 54px, with "§ Library" at the left once the title has gone. */
+/* One head on every screen (DESIGN.md, Layout): the library's head line, fixed, its actions at the right. On a phone
+   it is the line from 10 to 54px, with the words on the line under it. */
 .library-top {
   position: fixed;
   top: 0;
@@ -2343,29 +2362,31 @@ button.count[aria-expanded='true'] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px 0 24px;
+  padding: 0 16px 0 24px;
   pointer-events: none;
 }
 .library-top > * {
   pointer-events: auto;
 }
 .library-actions {
-  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.library-path {
+/* § as on a page, with nowhere to go: this is home. */
+.library-mark {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
   color: var(--text);
 }
-.library-path[hidden] {
-  display: none;
-}
-.library-path .home {
+.library-mark .home {
+  position: relative;
+  top: -1px;
   font-size: 22px;
   font-weight: 300;
+  line-height: 1;
   color: var(--title);
 }
 
@@ -2404,6 +2425,20 @@ button.count[aria-expanded='true'] {
   pointer-events: none;
   z-index: -1;
 }
+/* The words stand on the strip with the head. What has scrolled under them cannot be pressed. */
+.library-top[data-words] {
+  --strip: 112px;
+}
+.library-top[data-scrolled] {
+  pointer-events: auto;
+}
+.library-top[data-words][data-scrolled]::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 48px;
+  z-index: -1;
+}
 /* The settings head is the column's width; its strip is the window's. */
 .settings-head[data-scrolled]::before {
   left: calc(50% - 50vw);
@@ -2416,58 +2451,98 @@ button.count[aria-expanded='true'] {
 }
 
 @media (min-width: 700px) {
-  /* The library column, centred in the width right of the rail. */
-  .library {
-    padding: 61px 12px 33px calc(var(--frame) + 336px + 12px);
+  .library-inner {
+    padding: 61px 12px 33px;
   }
   .library-foot {
     display: none;
   }
-  /* There is no big title: the rail says where you are. The heading stays for screen readers. */
-  .library-head {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  /* On desktop the head line is right of the rail: the view switch and paper / night where the tools
-     sit on a page. The rail carries the name, and Settings is at its foot. */
   .library-top {
-    left: calc(var(--frame) + 336px);
     height: 70px;
-    padding: 0 10px 0 20px;
+    padding: 0 26px 0 20px;
   }
-  .library-top[data-scrolled]::before,
-  .library-path,
-  .phone-only {
+  .library-top[data-words] {
+    --strip: 70px;
+  }
+  .library-top[data-words][data-scrolled]::after {
     display: none;
   }
-  /* A short list sits in the middle of the height above the colophon; a long one reaches the top and scrolls. */
-  .library-list {
-    margin-block: auto;
+  /* The path's measures, so § and the word stand as they do on a page. */
+  .library-mark {
+    font-size: 15px;
+    line-height: 20px;
   }
-  /* The rail already carries the wordmark: the colophon is the links alone, at the window's foot. */
-  .colophon-mark {
-    display: none;
+  .library-mark .home {
+    font-size: 20px;
   }
-  .colophon {
-    padding-top: 48px;
+  .library-words {
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .library-actions {
+    gap: 2px;
+  }
+  .library-actions .write-menu-anchor {
+    margin-right: 16px;
+  }
+  /* Four across, their size and the room between them kept: a narrower window takes fewer. A few pieces stand in the
+     middle of the window, a little above its true centre as they are drawn; more start under the head and scroll. */
+  .library-view {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .library-view::before {
+    content: '';
+    flex: 1 0 0;
+    min-height: 122px;
+  }
+  .object {
+    aspect-ratio: 168 / 230;
+  }
+  .pieces {
+    width: 942px;
+    max-width: none;
+    grid-template-columns: repeat(auto-fit, 168px);
+    justify-content: center;
+    gap: 84px 90px;
+  }
+  .piece:nth-child(2n) .piece-menu {
+    left: 0;
+    right: auto;
+  }
+  .piece:nth-child(4n) .piece-menu {
+    left: auto;
+    right: 0;
+  }
+  .library-notes {
+    flex: 1 0 0;
+    width: 100%;
+    max-width: 568px;
+    padding-bottom: 24px;
+  }
+  .library-view .colophon-links {
+    height: 38px;
+    margin: -16px 0 16px;
+    justify-content: center;
   }
   .empty-library {
     /* Lifted 60px above the true centre, so it looks centred over the links at the foot. */
     padding-bottom: 120px;
   }
   .colophon-links.at-foot {
-    left: calc(var(--frame) + 336px);
+    left: 0;
     right: 0;
     bottom: calc(42px - var(--foot) / 2);
     justify-content: center;
   }
+  /* Settings' line, right of where its areas will stand. */
   .library-lines {
     left: calc(var(--frame) + 336px + var(--edge));
+  }
+  .library .library-lines {
+    left: calc(var(--frame) + var(--edge));
   }
 
   .rail {
@@ -2487,69 +2562,6 @@ button.count[aria-expanded='true'] {
   /* A journal's own margin rule is its line: the rail beside it draws none (DESIGN.md, The journal). */
   .days-rail {
     border-right: 0;
-  }
-  /* The head's line: under it the places start 76px from the top, as the right column does. */
-  .rail-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    height: 44px;
-    margin-bottom: 19px;
-  }
-  .rail-mark {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 15px;
-    /* The path's measures, so § and the word stand as they do on a page. */
-    line-height: 20px;
-    color: var(--text);
-  }
-  .rail-mark .home {
-    position: relative;
-    top: -1px;
-    font-size: 20px;
-    font-weight: 300;
-    line-height: 1;
-    color: var(--title);
-  }
-  /* 4px between rows, so two tints (the open place and one hovered) never touch. */
-  .rail-places {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .rail-foot {
-    margin-top: auto;
-  }
-  .rail-place {
-    width: 100%;
-    height: 36px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 12px;
-    border-radius: 18px;
-    font-size: 15px;
-    color: var(--text);
-    transition: background-color 160ms;
-  }
-  .rail-place:hover,
-  .rail-place[aria-current='page'] {
-    background: var(--pressed);
-    color: var(--title);
-  }
-  .rail-place.none {
-    color: var(--secondary);
-  }
-  .rail-count {
-    font-size: 13px;
-    color: var(--secondary);
-    font-variant-numeric: lining-nums tabular-nums;
   }
   /* The path and its toggle, on the head's line (DESIGN.md, Layout). Above the rail, which starts under
      them, so the rail never covers its own toggle. */
@@ -2607,7 +2619,7 @@ button.count[aria-expanded='true'] {
     font-size: 13px;
     color: var(--secondary);
   }
-  /* At least 36px, as the library's places; 4px apart, so two tints never touch. */
+  /* At least 36px; 4px apart, so two tints never touch. */
   .contents-rail .contents-list {
     gap: 4px;
     /* 296px of rows, and the room for the ring either side. */
@@ -2682,6 +2694,32 @@ button.count[aria-expanded='true'] {
     flex-direction: column;
     padding: 6px;
     border-radius: 18px;
+  }
+}
+@media (min-width: 700px) and (max-width: 1039px) {
+  .pieces {
+    width: 684px;
+  }
+  .piece:nth-child(4n) .piece-menu {
+    left: 0;
+    right: auto;
+  }
+  .piece:nth-child(3n) .piece-menu {
+    left: auto;
+    right: 0;
+  }
+}
+@media (min-width: 700px) and (max-width: 779px) {
+  .pieces {
+    width: 426px;
+  }
+  .piece:nth-child(3n) .piece-menu {
+    left: 0;
+    right: auto;
+  }
+  .piece:nth-child(2n) .piece-menu {
+    left: auto;
+    right: 0;
   }
 }
 @media (min-width: 700px) {

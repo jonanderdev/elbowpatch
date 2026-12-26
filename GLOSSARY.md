@@ -126,11 +126,8 @@ _Avoid_: Branch, alternate version
 ## The library
 
 **Library**:
-Where all of a writer's pieces are listed, by kind.
+Where all of a writer's pieces are, each an object whose shape says its kind.
 _Avoid_: Home, dashboard, collection
-
-**Shelf**:
-A view of the library, beside the list, that the app has until the redesign of 2026-12-26 is built. The new library has no shelf and no list: its pieces are objects, the last one open.
 
 **Open piece**:
 The piece the writer was in last, lying open in the library at their place. The others stand under it, closed.
