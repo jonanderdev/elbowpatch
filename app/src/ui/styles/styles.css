@@ -2336,7 +2336,8 @@ button.count[aria-expanded='true'] {
   .settings-head {
     max-width: none;
     height: 70px;
-    padding-left: calc(var(--frame) + var(--edge));
+    /* 20px in, as on a page: 12px of it are the view's own padding. */
+    padding-left: calc(var(--frame) + var(--edge) - 12px);
   }
   .settings-head .path .home {
     height: 36px;
@@ -2345,6 +2346,10 @@ button.count[aria-expanded='true'] {
   .settings-head .path .crumbs {
     padding-top: 8px;
     font-size: 15px;
+  }
+  /* The title starts 76px from the top, level with the rail's first row. */
+  .settings-inner {
+    padding-top: 6px;
   }
 }
 
