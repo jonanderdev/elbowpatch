@@ -752,7 +752,8 @@ button {
   float: left;
   height: 0;
 }
-.body em {
+.body em,
+.open-text em {
   /* EB Garamond italic, scaled so its x-height matches Literata's, on the same baseline. */
   font-family: 'EB Garamond', serif;
   font-style: italic;
@@ -760,10 +761,12 @@ button {
   font-size: 1.17em;
   line-height: 1;
 }
-.body strong {
+.body strong,
+.open-text strong {
   font-weight: 600;
 }
-.body blockquote.pull {
+.body blockquote.pull,
+.open-text blockquote.pull {
   margin: 0 0 1em;
   padding: 0.53em 1.2em 0.58em;
   text-align: center;
@@ -775,11 +778,13 @@ button {
   color: var(--title);
   hyphens: manual;
 }
-.body blockquote.pull em {
+.body blockquote.pull em,
+.open-text blockquote.pull em {
   font-size: 1em;
   font-style: normal;
 }
-.body p.raw {
+.body p.raw,
+.open-text p.raw {
   white-space: pre-wrap;
 }
 
@@ -1374,6 +1379,265 @@ button.count[aria-expanded='true'] {
   position: absolute;
   inset: 59.75% 1px 0.63%;
   background: linear-gradient(transparent, var(--sheet) 62%);
+}
+
+/* ——— The piece that lies open (DESIGN.md, The library; the design file, Components, Open book) ——— */
+
+/* The book and its caption are one button. On a phone the book ends 33px from the screen's right edge and its left
+   sheet runs off the left one, so the sheet read is the one with the writer's place. */
+.open-piece {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.open-piece:focus-visible {
+  outline: none;
+}
+.open-piece:focus-visible .open-book::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid var(--title);
+  outline-offset: 2px;
+}
+/* Two sheets on a board. A sheet's text column and the room between two columns are quarters of a pixel, which
+   every browser lays out exactly: sheet 300 of a long chapter lands where sheet 1 does. */
+.open-book {
+  --sheet-width: 309.5px;
+  --sheet-height: 330px;
+  --sheet-measure: 225.75px;
+  --open-text-height: 228px;
+  --board-side: 7.5px;
+  --sheet-inset: calc((var(--sheet-width) - var(--sheet-measure)) / 2);
+  position: relative;
+  flex: none;
+  display: block;
+  width: calc(2 * (var(--sheet-width) + var(--board-side)));
+  height: calc(var(--sheet-height) + 14px);
+  margin-right: 33px;
+  border-radius: 8px;
+  background: var(--board);
+  box-shadow: var(--shadow-open);
+}
+.open-sheet {
+  position: absolute;
+  top: 7px;
+  width: var(--sheet-width);
+  height: var(--sheet-height);
+  overflow: hidden;
+  background: var(--sheet);
+}
+.open-sheet.left {
+  left: var(--board-side);
+  border-radius: 4px 0 0 4px;
+}
+.open-sheet.right {
+  left: calc(var(--board-side) + var(--sheet-width));
+  border-radius: 0 4px 4px 0;
+}
+/* The gutter: each sheet darkens a little towards the fold. */
+.open-sheet.left::after,
+.open-sheet.right::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.open-sheet.left::after {
+  right: 0;
+  width: 46px;
+  background: linear-gradient(to right, #0000, #0000001a);
+}
+.open-sheet.right::before {
+  left: 0;
+  width: 60px;
+  background: linear-gradient(to right, #00000021, #00000008 40%, #0000);
+}
+/* The chapter in small italic over the text, and the page's number under it. */
+.open-head,
+.open-folio {
+  position: absolute;
+  left: var(--sheet-inset);
+  width: var(--sheet-measure);
+  font-size: 11.3px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--secondary);
+}
+.open-head {
+  top: 21px;
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.open-folio {
+  bottom: 17px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* The text's windows: one over both sheets, for the place's column and the one before it, and one on the left
+   sheet, for the end of the chapter before. Each shows whole columns of its flow, and nothing outside depends on it. */
+.open-spread,
+.open-left-words {
+  position: absolute;
+  height: var(--open-text-height);
+  overflow: hidden;
+  contain: strict;
+}
+.open-spread {
+  top: 65.8px;
+  left: calc(var(--board-side) + var(--sheet-inset));
+  width: calc(2 * var(--sheet-width) - 2 * var(--sheet-inset));
+}
+.open-left-words {
+  top: 58.8px;
+  left: var(--sheet-inset);
+  width: var(--sheet-measure);
+}
+/* The text in columns, one per sheet, as the page's is (src/page/sheets.ts), at the library's own sizes
+   (DESIGN.md, Type): text settings do not reach it. */
+.open-flow {
+  width: var(--sheet-measure);
+  height: 100%;
+  column-width: var(--sheet-measure);
+  column-gap: calc(2 * var(--sheet-inset));
+  column-fill: auto;
+  font-size: 12.6px;
+  line-height: 1.55;
+  font-weight: 360;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  color: var(--text);
+  text-align: left;
+  hyphens: manual;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+.open-title {
+  margin-bottom: 16px;
+  font-size: 23.94px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  color: var(--title);
+  break-inside: avoid;
+  break-after: avoid;
+}
+.open-text p,
+.open-text blockquote {
+  margin: 0 0 10px;
+  orphans: 2;
+  widows: 2;
+}
+.open-text > :last-child {
+  margin-bottom: 0;
+}
+/* The book's title page, on the left sheet at its very start: the title centred, as the page's is. */
+.open-title-page {
+  position: absolute;
+  top: 58.8px;
+  left: var(--sheet-inset);
+  width: var(--sheet-measure);
+  height: var(--open-text-height);
+  overflow: hidden;
+  padding-top: 75px;
+  text-align: center;
+}
+.open-book-title {
+  display: block;
+  font-size: 32.8px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  color: var(--title);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.open-book-title[data-empty] {
+  color: var(--secondary);
+}
+.open-subtitle {
+  display: block;
+  margin-top: 0.9em;
+  font-size: 14.49px;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--text);
+}
+/* Its name, on one line, and where the writer was. */
+.open-caption {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-top: 17px;
+  padding: 0 33px 0 24px;
+}
+.open-name {
+  font-size: 21.28px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.3;
+  color: var(--title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.open-place {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  font-variant-numeric: lining-nums;
+}
+
+/* Under an open piece the library has no side margins of its own: the book runs off the left edge, and the row
+   of the other pieces to the right one. */
+.library-view[data-open] {
+  padding: 117px 0 calc(84px + var(--rise));
+}
+.library-view[data-open] .library-notes {
+  padding: 0 24px;
+}
+/* The row scrolls sideways, to the screen's edge: the piece cut off there is the only sign that it does, so it has
+   no bar. A box that scrolls cuts what leaves it, so it is taller than its pieces: their focus rings and a piece
+   menu have room above, and it lets presses through to the caption it lies over. */
+.pieces.in-row {
+  display: flex;
+  gap: 30px;
+  justify-content: flex-start;
+  max-width: none;
+  margin: -26px 0 0;
+  padding: 60px 24px 8px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.pieces.in-row::-webkit-scrollbar {
+  display: none;
+}
+.pieces.in-row .piece {
+  flex: none;
+  width: 108px;
+  pointer-events: auto;
+}
+.pieces.in-row .piece:nth-child(n) .piece-menu {
+  left: 0;
+  right: auto;
+}
+/* The smaller covers (DESIGN.md, Type): the title at 15px, and a journal's corners in keeping. */
+.pieces.in-row .object-title {
+  font-size: 15px;
+}
+.pieces.in-row .closed-journal {
+  border-radius: 2px 13px 13px 2px;
 }
 
 /* After the last piece. */
@@ -2711,6 +2975,62 @@ button.count[aria-expanded='true'] {
   }
   .sheet-under:first-child {
     inset: 1.26px 1.71px;
+  }
+  /* An open piece stands under the head, centred on the window, with both its sheets showing. */
+  .library-view[data-open] {
+    padding: 0;
+  }
+  .library-view[data-open]::before {
+    flex: none;
+    min-height: 0;
+    height: 89px;
+  }
+  .library-view[data-open] .library-notes {
+    padding: 0 0 24px;
+  }
+  .open-piece {
+    align-items: center;
+    width: fit-content;
+    margin: 0 auto;
+  }
+  .open-book {
+    --sheet-width: 366px;
+    --sheet-height: 452px;
+    --sheet-measure: 267.25px;
+    --open-text-height: 350px;
+    --board-side: 9px;
+    margin-right: 0;
+  }
+  .open-caption {
+    align-self: center;
+    width: 600px;
+    max-width: 100%;
+    margin-top: 19px;
+    padding: 0;
+    text-align: center;
+  }
+  /* The row is centred, eight across at the most, and goes on in rows below: nothing scrolls sideways. */
+  .pieces.in-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, 116px);
+    justify-content: center;
+    gap: 41.6px 50px;
+    width: min(1278px, 100% - 80px);
+    margin: 42px auto 0;
+    padding: 0;
+    overflow: visible;
+    pointer-events: auto;
+  }
+  .pieces.in-row .piece {
+    width: auto;
+  }
+  .pieces.in-row .piece:nth-child(8n) .piece-menu,
+  .pieces.in-row .piece:nth-child(8n - 1) .piece-menu {
+    left: auto;
+    right: 0;
+  }
+  .pieces.in-row .closed-journal {
+    border-radius: 2px 14px 14px 2px;
   }
   .pieces {
     width: 942px;

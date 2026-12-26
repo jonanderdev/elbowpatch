@@ -43,7 +43,10 @@ export interface OpenChapters {
 
 /** A place whose chapter has gone from the book lies at the first chapter's start, as opening the book would. */
 export function openChapters(book: Piece): OpenChapters {
-  const index = Math.max(0, book.sections.findIndex((s) => s.sectionId === book.place?.sectionId))
+  const index = Math.max(
+    0,
+    book.sections.findIndex((s) => s.sectionId === book.place?.sectionId),
+  )
   const before = book.sections[index - 1]
   return { at: book.sections[index]!, ...(before && { before }), first: index === 0 }
 }

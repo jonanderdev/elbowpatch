@@ -1,7 +1,7 @@
 import { type ComponentProps, type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { keepCopy } from '../../domain/copies'
 import { pieceAsMarkdown } from '../../domain/export'
-import { libraryReader, type SectionWords } from '../../domain/libraryWords'
+import { libraryReader, type SectionWords, shown } from '../../domain/libraryWords'
 import type { Moment } from '../../domain/lookBack'
 import type { Kind, Piece } from '../../domain/model'
 import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, recover, rename, restore, withChapter, withDay } from '../../domain/pieces'
@@ -61,7 +61,8 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const [words, setWords] = useState<SectionWords>(new Map())
   const [readLibrary] = useState(() => libraryReader(deps))
   const refresh = useCallback(async () => {
-    const read = await readLibrary()
+    // With the words of the piece that will lie open: the one this device opened last.
+    const read = await readLibrary(shown(readLast()))
     setPieces(read.pieces)
     setWords(read.words)
     setEverything(await deps.store.transaction((tx) => tx.pieces()))
@@ -378,8 +379,9 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
                 if (piece.putAwayAt !== undefined) return all.filter((p) => p.id !== piece.id)
                 return all.some((p) => p.id === piece.id) ? all.map((p) => (p.id === piece.id ? piece : p)) : [piece, ...all]
               })
-            // An essay is listed together with its first lines, never before them.
-            if (piece.kind === 'essay') void refresh().catch(list)
+            // An essay is listed together with its first lines, never before them; and under the library the piece
+            // that lies open, with the words on its sheets.
+            if (piece.kind === 'essay' || (route === '/' && piece.id === readLast())) void refresh().catch(list)
             else list()
           }}
         />
@@ -419,6 +421,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
         <Library
           pieces={pieces}
           words={words}
+          last={readLast()}
           today={today}
           onNew={startNew}
           onRename={async (piece, title) => {

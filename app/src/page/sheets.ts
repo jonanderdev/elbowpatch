@@ -24,17 +24,20 @@ const PAST_THE_PLACE = 4000
  * the columns up to the place's are ever shown, and a long chapter is then laid out no further than it is read.
  * The place is found as opening the piece finds it: by its paragraph, its offset and its words.
  */
-export function sheetFlow(chapter: SheetChapter, place?: Pick<Place, 'paragraph' | 'offset' | 'snippet'>): { flow: HTMLElement; at?: { paragraph: number; offset: number } } {
+export function sheetFlow(
+  chapter: SheetChapter,
+  place?: Pick<Place, 'paragraph' | 'offset' | 'snippet'>,
+): { flow: HTMLElement; at?: { paragraph: number; offset: number } } {
   const flow = document.createElement('div')
-  flow.className = 'sheet-flow'
+  flow.className = 'open-flow'
   flow.lang = chapter.lang
   if (chapter.title.trim()) {
     const title = flow.appendChild(document.createElement('div'))
-    title.className = 'sheet-title'
+    title.className = 'open-title'
     title.textContent = chapter.title
   }
   const text = flow.appendChild(document.createElement('div'))
-  text.className = 'sheet-text'
+  text.className = 'open-text'
   const at = place && placeIn(toDoc(chapter.blocks), place)
   text.append(proseOf(at ? upTo(chapter.blocks, at.paragraph) : chapter.blocks))
   return { flow, ...(at && { at }) }
@@ -65,14 +68,14 @@ function columnAt(flow: HTMLElement, rect: DOMRect | undefined): number {
 
 /** The column that holds a place in the text: where the letter at its offset is drawn. */
 export function columnOf(flow: HTMLElement, at: { paragraph: number; offset: number }): number {
-  const block = flow.querySelector('.sheet-text')?.children[at.paragraph]
+  const block = flow.querySelector('.open-text')?.children[at.paragraph]
   if (!block) return 0
   return columnAt(flow, letterAt(block, at.offset) ?? block.getClientRects()[0])
 }
 
 /** The chapter's last column: where its last line is drawn. */
 export function lastColumn(flow: HTMLElement): number {
-  const lines = flow.querySelector('.sheet-text')?.lastElementChild?.getClientRects()
+  const lines = flow.querySelector('.open-text')?.lastElementChild?.getClientRects()
   return columnAt(flow, lines?.[lines.length - 1])
 }
 

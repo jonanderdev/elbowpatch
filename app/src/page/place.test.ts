@@ -7,7 +7,7 @@ import { toDoc } from './schema'
 const doc = (markdown: string) => toDoc(parse(markdown))
 const place = (paragraph: number, offset: number, snippet: string): Place => ({ sectionId: 's', paragraph, offset, snippet, caret: true, at: 1 })
 
-describe("where a place is in a text, as opening the piece finds it", () => {
+describe('where a place is in a text, as opening the piece finds it', () => {
   const text = 'One.\n\nThe second paragraph begins here and goes on.\n\nThree.'
 
   it('is its paragraph and offset while the paragraph still opens with the same words', () => {
