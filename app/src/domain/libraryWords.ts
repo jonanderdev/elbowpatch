@@ -1,7 +1,7 @@
 // The writer's own words, as the library shows them on its objects (DESIGN.md, The library). It only reads.
 
 import { type Block, parse } from './markdown'
-import type { Piece } from './model'
+import type { OutlineSection, Piece } from './model'
 import { current, type Deps, inLibrary, library } from './pieces'
 
 /** A section the library shows some of: its opening, up to this many letters, or the whole of it. */
@@ -24,6 +24,41 @@ export const OPENING_LETTERS = 800
 /** A closed essay shows its first lines; a closed book or journal shows only its title. */
 const closed = (piece: Piece): WantedSection[] =>
   piece.kind === 'essay' ? piece.sections.slice(0, 1).map(({ sectionId }) => ({ sectionId, letters: OPENING_LETTERS })) : []
+
+/** A piece lies open if this device opened it last and it has a place. A book for now: a journal and an essay stay closed. */
+const opens = (piece: Piece, last: string | undefined): boolean => piece.id === last && piece.place !== undefined && piece.kind === 'book'
+
+/** The piece that lies open in the library, at the writer's place (DESIGN.md, The library). The others stand under it, closed. */
+export function lyingOpen(pieces: Piece[], last: string | undefined): Piece | undefined {
+  return pieces.find((piece) => opens(piece, last))
+}
+
+/** The chapters an open book's sheets show: the one that holds the writer's place, and the one its left sheet may end. */
+export interface OpenChapters {
+  at: OutlineSection
+  /** The chapter before it; none before the first, where the title page is. */
+  before?: OutlineSection
+  first: boolean
+}
+
+/** A place whose chapter has gone from the book lies at the first chapter's start, as opening the book would. */
+export function openChapters(book: Piece): OpenChapters {
+  const index = Math.max(0, book.sections.findIndex((s) => s.sectionId === book.place?.sectionId))
+  const before = book.sections[index - 1]
+  return { at: book.sections[index]!, ...(before && { before }), first: index === 0 }
+}
+
+/**
+ * What the library shows of each piece when the one this device opened last lies open: whole chapters, since
+ * where a sheet's lines fall depends on every line before them.
+ */
+export function shown(last: string | undefined): (piece: Piece) => WantedSection[] {
+  return (piece) => {
+    if (!opens(piece, last)) return closed(piece)
+    const { at, before } = openChapters(piece)
+    return [at, ...(before ? [before] : [])].map(({ sectionId }) => ({ sectionId }))
+  }
+}
 
 /**
  * Reads the library's pieces and the words it shows of them, in one transaction, so neither comes without the

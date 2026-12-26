@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pieceDate, pieceSize } from './captions'
+import { openPlace, pieceDate, pieceSize } from './captions'
 import type { Kind, Piece } from './model'
 
 const at = (iso: string): number => new Date(`${iso}T12:00:00`).getTime()
@@ -69,5 +69,34 @@ describe('the date under a piece', () => {
 
   it('says a journal with no written day has nothing yet today', () => {
     expect(pieceDate(piece('journal', {}), TODAY, NOW)).toBe('nothing yet today')
+  })
+})
+
+describe('where the writer was, under the open book', () => {
+  const book = (updated: string, pages: Piece['pages'], page: number | undefined): Piece => ({
+    ...piece('book', { One: 400, Two: 900 }, updated),
+    pages,
+    place: { sectionId: 'Two', paragraph: 0, offset: 0, snippet: '', ...(page === undefined ? {} : { page, screen: 'phone' as const }), caret: true, at: 1 },
+  })
+  const counted = { phone: { One: 15, Two: 33 } }
+
+  it('says the page as the foot of the page does, the pages, and the day', () => {
+    expect(openPlace(book(TODAY, counted, 3), 'phone', TODAY, NOW)).toBe('Page 18 of 48 · today')
+    expect(openPlace(book('2026-10-26', counted, 3), 'phone', TODAY, NOW)).toBe('Page 18 of 48 · 26 Oct')
+  })
+
+  it('writes thousands with a dot', () => {
+    expect(openPlace(book(TODAY, { phone: { One: 1200, Two: 33 } }, 3), 'phone', TODAY, NOW)).toBe('Page 1.203 of 1.233 · today')
+  })
+
+  it('leaves out the pages while a chapter is not counted yet', () => {
+    expect(openPlace(book(TODAY, { phone: { One: 15 } }, 3), 'phone', TODAY, NOW)).toBe('Page 18 · today')
+  })
+
+  it('leaves out the page too when it is not known: never a guess', () => {
+    // A chapter before it not counted, a place kept on the other screen's page, or one that no longer says its page.
+    expect(openPlace(book(TODAY, { phone: { Two: 33 } }, 3), 'phone', TODAY, NOW)).toBe('today')
+    expect(openPlace(book(TODAY, { ...counted, desktop: { One: 9, Two: 20 } }, 3), 'desktop', TODAY, NOW)).toBe('today')
+    expect(openPlace(book(TODAY, counted, undefined), 'phone', TODAY, NOW)).toBe('today')
   })
 })
