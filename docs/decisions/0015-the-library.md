@@ -49,7 +49,9 @@ Taken on 2026-12-26, where the design left a point open. Each is small and easy 
 - **A book's or a journal's title page on the left sheet carries its subtitle too,** as its own title page does. An untitled one says "Untitled" there in secondary grey.
 - **A row under the open piece that is not full starts at the left,** under the row above it.
 - **The open piece's menu stands under it,** in its caption's place, since there is no room above it. Its new name is written there too, over *Page 18 of 48*; an essay's, whose name is on its page, in place of its one line. Nothing moves while the name is written.
-- **On desktop the piece menu is centred over its piece,** 12px above it and inside the window. Nothing goes quiet there: the pointer already says which piece it belongs to.
+- **On desktop the piece menu is centred over its piece,** 12px above it and inside the window. Nothing goes quiet there: the pointer already says which piece it belongs to. Words under the menu stay for the same reason, except the open piece's own caption, whose place it takes.
 - **A held piece grows as one, by a twentieth, in 160ms,** and at once with reduced motion. Its title grows with it and keeps its lines, so nothing on it moves under the finger. The open piece grows the same.
 - **A piece partly off the screen comes into view at once,** not in a slide, as its menu opens.
 - **Tabbing out of the piece menu, either way, closes it** and gives the focus back to the piece. On a phone nothing else can be reached meanwhile, so there is nowhere else to go.
+- **On a phone the library's words go as a whole** when the menu would cut any of them. One word missing from the row would read as a fault.
+- **A finger may wander 10px and still hold.** A finger is never quite still, and past that it is a scroll.
