@@ -8,7 +8,7 @@ DESIGN.md holds the library's rules, and the design file holds how it looks. The
 
 ### The pieces as objects
 - **Objects, not rows** (2026-12-26): the list read as rows in a tool, and the outlined shelf as a diagram of books. A closed book, a journal and loose sheets, with the writer's own title as the cover, feel like things to pick up. This replaces the list, the shelf and the choice between them: one good view needs no switch.
-- **The last piece lies open** (2026-12-26): most visits are to go on with it, so it comes first and largest, at the page the writer left. It replaces *Continue*, a card that said the same in words.
+- **The last piece lies open** (2026-12-26): most visits are to go on with it, so it comes first and largest: a book at the page the writer left, a journal at today, an essay at its first page. It replaces *Continue*, a card that said the same in words.
 - **The open piece is not in the row under it** (2026-12-26): it would stand twice on one screen. It is closed among its own kind, so no piece is missing where a writer looks for it. This turns round the ruling of 2026-10-28 for *Continue*.
 - **Greys and soft shade** (2026-12-26): outlines made every object a frame. Four greys are enough to tell neighbours apart, and stay inside black, white and grey. No made-up covers: the app would be decorating someone else's work.
 - **No rail in the library** (2026-12-26): it held three words. As words in the head, they leave the window to the pieces and let the library centre on the page's own line (0018).
