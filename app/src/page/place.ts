@@ -57,20 +57,26 @@ export function paragraphOf(doc: Node, paragraph: number, snippet: string): numb
   return found
 }
 
+/**
+ * Where a place is in a text now, after edits made elsewhere: found by its words, else the paragraph now at its
+ * index, else the end of the text (an empty last paragraph is not stored). The offset stops at the paragraph's end.
+ */
+export function placeIn(doc: Node, place: Pick<Place, 'paragraph' | 'offset' | 'snippet'>): { paragraph: number; offset: number } {
+  const found = paragraphOf(doc, place.paragraph, place.snippet)
+  if (found === undefined && place.paragraph >= doc.childCount) {
+    const last = doc.childCount - 1
+    return { paragraph: last, offset: doc.child(last).content.size }
+  }
+  const paragraph = found ?? place.paragraph
+  return { paragraph, offset: Math.min(place.offset, doc.child(paragraph).content.size) }
+}
+
 /** Finds the place again after edits made elsewhere: by its words, else the nearest paragraph. */
 export function restorePlace(view: EditorView, place: Place | undefined, sectionId: string): void {
   if (!place || place.sectionId !== sectionId) return
   const doc = view.state.doc
-  let index = paragraphOf(doc, place.paragraph, place.snippet) ?? -1
-  if (index < 0 && place.paragraph >= doc.childCount) {
-    // Past the end (an empty last paragraph is not stored): the end of the text.
-    view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(doc)))
-    return
-  }
-  if (index < 0) index = place.paragraph
+  const { paragraph, offset } = placeIn(doc, place)
   let pos = 0
-  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize
-  const node = doc.child(index)
-  const at = pos + 1 + Math.min(place.offset, node.content.size)
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, at)))
+  for (let i = 0; i < paragraph; i++) pos += doc.child(i).nodeSize
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos + 1 + offset)))
 }

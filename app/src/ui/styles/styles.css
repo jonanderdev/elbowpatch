@@ -14,6 +14,21 @@
   --selection: #d6d6d0;
   --lift: 0 1px 2px #0000000a, 0 8px 28px #00000014;
   --segment-lift: 0 1px 2px #00000014;
+  /* The library's objects (DESIGN.md, Colour): the four covers and their light title, the sheets and their edge,
+     the board under an open book, and the shadows by height, from a sheet on another to an open book. */
+  --cover-pale: #e4e4df;
+  --cover-mid: #c3c3bc;
+  --cover-dark: #5a5a57;
+  --cover-ink: #2c2c2b;
+  --cover-title: #ecece8;
+  --sheet: #fdfdfb;
+  --sheet-edge: #e3e3dd;
+  --board: #2c2c2b;
+  --shadow-sheet: 0 1px 3px #0000001a;
+  --shadow-sheets: 0 1px 2px #0000001a, 0 2px 5px #0000001a, 0 6px 13px #0000001f;
+  --shadow-cover: 0 1px 2px #0000001a, 0 4px 8px #0000001a, 0 11px 22px #0000001f;
+  --shadow-raised: 0 1px 2px #0000001a, 0 6px 14px #0000001a, 0 19px 38px #0000001f;
+  --shadow-open: 0 1px 2px #0000001a, 0 9px 21px #0000001a, 0 28px 55px #0000001f;
   color-scheme: light;
 }
 
@@ -29,6 +44,19 @@
   --selection: #3a3a38;
   --lift: 0 1px 2px #00000066, 0 10px 32px #00000080;
   --segment-lift: 0 1px 2px #00000066;
+  --cover-pale: #4a4a48;
+  --cover-mid: #3a3a38;
+  --cover-dark: #30302f;
+  --cover-ink: #242423;
+  --cover-title: #e6e6e3;
+  --sheet: #252524;
+  --sheet-edge: #3b3b39;
+  --board: #3a3a38;
+  --shadow-sheet: 0 1px 3px #00000080;
+  --shadow-sheets: 0 1px 2px #00000080, 0 2px 5px #00000073, 0 6px 13px #00000080;
+  --shadow-cover: 0 1px 2px #00000080, 0 4px 8px #00000073, 0 11px 22px #00000080;
+  --shadow-raised: 0 1px 2px #00000080, 0 6px 14px #00000073, 0 19px 38px #00000080;
+  --shadow-open: 0 1px 2px #00000080, 0 9px 21px #00000073, 0 28px 55px #00000080;
   color-scheme: dark;
 }
 
@@ -185,6 +213,10 @@ button {
   background: var(--surface);
   border: 1px solid var(--surface-line);
   box-shadow: var(--lift);
+}
+/* A surface that stands on the page rather than over it: its thin edge is enough. */
+.surface.flat {
+  box-shadow: none;
 }
 
 .icon {
@@ -524,36 +556,39 @@ button {
   display: none;
 }
 
-.word-button {
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
+/* The one word that stands in a shape (DESIGN.md, Control): *Write*. The button is the tap area. */
+.write {
   flex: none;
-  border-radius: 15px;
-}
-.word-button .word {
   display: inline-flex;
   align-items: center;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--title);
-  border-radius: 15px;
-  font-size: 13px;
+  height: 44px;
+  border-radius: 22px;
+}
+.write-shape {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 17px;
+  border-radius: 22px;
+  font-size: 15px;
   line-height: 1;
-  /* The title colour: Write is the library's primary action (DESIGN.md, The word button). */
   color: var(--title);
   transition: background-color 160ms;
 }
-.word-button:hover .word,
-.word-button:active .word,
-.word-button[aria-expanded='true'] .word {
+.write:active .write-shape,
+.write[aria-expanded='true'] .write-shape {
   background: var(--pressed);
 }
-/* The focus ring goes round the pill, not the tap area. */
-.word-button:focus-visible {
+@media (hover: hover) {
+  .write:hover .write-shape {
+    background: var(--pressed);
+  }
+}
+/* The focus ring goes round the shape, not the tap area. */
+.write:focus-visible {
   outline: none;
 }
-.word-button:focus-visible .word {
+.write:focus-visible .write-shape {
   outline: 2px solid var(--title);
   outline-offset: 2px;
 }
@@ -717,7 +752,8 @@ button {
   float: left;
   height: 0;
 }
-.body em {
+.body em,
+.open-text em {
   /* EB Garamond italic, scaled so its x-height matches Literata's, on the same baseline. */
   font-family: 'EB Garamond', serif;
   font-style: italic;
@@ -725,10 +761,12 @@ button {
   font-size: 1.17em;
   line-height: 1;
 }
-.body strong {
+.body strong,
+.open-text strong {
   font-weight: 600;
 }
-.body blockquote.pull {
+.body blockquote.pull,
+.open-text blockquote.pull {
   margin: 0 0 1em;
   padding: 0.53em 1.2em 0.58em;
   text-align: center;
@@ -740,11 +778,13 @@ button {
   color: var(--title);
   hyphens: manual;
 }
-.body blockquote.pull em {
+.body blockquote.pull em,
+.open-text blockquote.pull em {
   font-size: 1em;
   font-style: normal;
 }
-.body p.raw {
+.body p.raw,
+.open-text p.raw {
   white-space: pre-wrap;
 }
 
@@ -1059,52 +1099,702 @@ button.count[aria-expanded='true'] {
 /* ——— The library ——— */
 
 .library {
+  /* Its height, which a keyboard does not shorten while a piece is renamed, and its width without a scrollbar (useRoom). */
+  --tall: max(100dvh, var(--held, 0px));
+  --wide: 100vw;
   position: absolute;
   inset: 0;
   isolation: isolate;
-  overflow-y: auto;
+  /* Down only: a piece menu's tooltip near the edge never makes the library scroll sideways. */
+  overflow: hidden auto;
   background: var(--page);
-  padding: 64px 12px 96px;
 }
-.library-inner {
-  max-width: 568px;
-  margin: 0 auto;
-  min-height: 100%;
+/* The library's words: under § on a phone, centred in the head on desktop. The one shown has a thin line under it,
+   as wide as the word (DESIGN.md, Control). */
+.library-words {
+  position: absolute;
+  /* With larger letters they are wider than a phone and scroll sideways; the padding holds the room to tap them. */
+  top: 64.5px;
+  left: 0;
+  max-width: 100%;
+  padding: 8.5px 24px;
+  overflow: auto hidden;
+  scrollbar-width: none;
   display: flex;
-  flex-direction: column;
+  gap: 24px;
+}
+.library-words::-webkit-scrollbar {
+  display: none;
+}
+.library-word {
+  position: relative;
+  display: flex;
+  padding: 3px 0;
+  font-size: 15px;
+  line-height: 21px;
+}
+/* 44px tall to tap, and half the room to the next word. */
+.library-word::after {
+  content: '';
+  position: absolute;
+  inset: -8.5px -12px;
 }
 
-.library-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 0 2px 14px 12px;
+/* The pieces, two across on a phone. They start under the head and its words, and the last row stops clear of Write. */
+.library-view {
+  min-height: 100%;
+  padding: 124px 24px calc(84px + var(--rise));
 }
-.library-head h1 {
-  margin: 0;
-  font-size: calc(var(--body) * 2.05);
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  justify-content: space-between;
+  gap: 32px 30px;
+  max-width: 396px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.closed-piece {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+/* The ring goes round the object, not its caption, and over all of it: its tilted sheets and its shade reach past its
+   edges, and would lie on a ring of its own. */
+.closed-piece:focus-visible,
+.start:focus-visible {
+  outline: none;
+}
+.closed-piece:focus-visible .object::after,
+.start:focus-visible .object::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid var(--title);
+  outline-offset: 2px;
+}
+/* Over the shade of its object, which would dim it; the open piece's too. */
+.piece-caption {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-top: 15px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  font-variant-numeric: lining-nums;
+}
+.piece-size {
+  color: var(--title);
+}
+
+/* A piece as an object (the design file, Components): it stands on the page by soft shade, never by an outline.
+   Its title sits at the same share of it at every size. */
+.object {
+  position: relative;
+  display: block;
+  aspect-ratio: 156 / 214;
+  color: var(--title);
+}
+.object-title {
+  position: absolute;
+  /* Room for the last line's descenders, which the leading leaves none for. */
+  padding-bottom: 0.11em;
+  font-size: 19px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--grey);
+  box-shadow: var(--shadow-cover);
+}
+.object[data-grey='pale'] {
+  --grey: var(--cover-pale);
+}
+.object[data-grey='mid'] {
+  --grey: var(--cover-mid);
+}
+.object[data-grey='dark'] {
+  --grey: var(--cover-dark);
+  color: var(--cover-title);
+}
+.object[data-grey='ink'] {
+  --grey: var(--cover-ink);
+  color: var(--cover-title);
+}
+
+.closed-book {
+  border-radius: 2px 4px 4px 2px;
+}
+/* The pages, just past the cover at the fore-edge. */
+.closed-book::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: -1px;
+  width: 3px;
+  background: var(--sheet);
+  border: 1px solid var(--sheet-edge);
+  border-radius: 0 2px 2px 0;
+}
+/* The spine, and the hinge line beside it. */
+.closed-book .cover::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  background:
+    linear-gradient(#ffffff29, #ffffff29) right / 1px 100% no-repeat,
+    linear-gradient(to right, #00000029, #00000005 45%, #0000001a) left / 9px 100% no-repeat;
+}
+.closed-book .object-title {
+  left: 16.03%;
+  top: 10.94%;
+  width: 75.86%;
+}
+
+.closed-journal {
+  border-radius: 2px 20px 20px 2px;
+}
+.closed-journal .cover::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7px;
+  background: linear-gradient(to right, #ffffff1a, #ffffff00);
+}
+/* The band. */
+.closed-journal .cover::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 85%;
+  width: 3.45%;
+  background: #00000057;
+}
+.closed-journal .object-title {
+  left: 10%;
+  top: 16.98%;
+  width: 68.1%;
+  text-align: center;
+}
+
+.essay-sheets {
+  border-radius: 2px;
+}
+.sheet-under,
+.sheet-top,
+.open-paper {
+  position: absolute;
+  background: var(--sheet);
+  border-radius: 2px;
+  box-shadow: var(--shadow-sheet);
+}
+/* Tilted, a larger sheet's corners stand out further. So each sheet under the top one is smaller by what keeps its corners as
+   far out at every size, as drawn: as large as the top one at 116px wide, a little larger under that. */
+.sheet-under {
+  inset: calc(1.1% - 1.75px) calc(2.043% - 2.37px);
+  border: 1px solid var(--sheet-edge);
+  transform: rotate(1.8deg);
+}
+.sheet-under:first-child {
+  inset: calc(1.787% - 2.84px) calc(3.28% - 3.805px);
+  transform: rotate(-3deg);
+  box-shadow: var(--shadow-sheets);
+}
+.sheet-top,
+.open-paper {
+  inset: 0;
+  overflow: hidden;
+}
+/* The top sheet's edge, drawn on it, so what it holds is placed from the sheet itself. */
+.sheet-top::before,
+.open-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--sheet-edge);
+  border-radius: inherit;
+}
+/* The title, and the first lines under it. */
+.sheet-words {
+  position: absolute;
+  left: 13.02%;
+  top: 10.19%;
+  width: 75%;
+  height: 88.68%;
+  overflow: hidden;
+}
+/* Over the fade: only the lines thin out, however far down a long title reaches. */
+.essay-sheets .object-title {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+/* A picture of the text, larger on the larger sheets (DESIGN.md, Type), in the page's own shapes. Text settings do not reach it. */
+.sheet-top {
+  container-type: inline-size;
+}
+.first-lines {
+  display: block;
+  /* 8px under the title's last line, whose own room for descenders (0.11em of 19px) counts. */
+  margin-top: 5.9px;
+  font-size: 5.5px;
+  /* The cut the frames draw: at its own size the font would widen to be legible, and look less like a page. */
+  font-variation-settings: 'opsz' 14;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 136px) {
+  .first-lines {
+    font-size: 7px;
+  }
+}
+.first-lines > span {
+  display: block;
+  margin-bottom: 0.79em;
+}
+.first-lines em,
+.first-lines .quote {
+  font-family: 'EB Garamond', serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.17em;
+  line-height: 1;
+}
+.first-lines strong {
+  font-weight: 600;
+}
+.first-lines .quote {
+  font-size: 1.36em;
+  line-height: 1.32;
+  text-align: center;
+}
+.first-lines .quote em {
+  font-size: 1em;
+  font-style: normal;
+}
+/* They thin out into the sheet towards its foot. */
+.sheet-top::after {
+  content: '';
+  position: absolute;
+  inset: 59.75% 1px 0.63%;
+  background: linear-gradient(transparent, var(--sheet) 62%);
+}
+
+/* ——— The piece that lies open (DESIGN.md, The library; the design file, Components, Open book) ——— */
+
+/* The book and its caption are one button. On a phone the book ends 33px from the screen's right edge and its left
+   sheet runs off the left one, so the sheet read is the one with the writer's place. */
+.open-piece {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  /* Over the row under it, which reaches up behind the caption. */
+  position: relative;
+  z-index: 1;
+}
+.open-piece:focus-visible {
+  outline: none;
+}
+.open-piece:focus-visible :is(.open-book, .open-essay)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 2px solid var(--title);
+  outline-offset: 2px;
+}
+/* Two sheets on a board. A sheet's text column and the room between two columns are quarters of a pixel, which
+   every browser lays out exactly: sheet 300 of a long chapter lands where sheet 1 does. */
+.open-book {
+  /* On a phone narrower than 360px the right sheet narrows, so that it stays whole on the screen, fold and all. */
+  --sheet-width: min(309.5px, var(--wide) - 50.5px);
+  --sheet-height: calc(var(--open-height) - 14px);
+  --sheet-inset: 41.875px;
+  --sheet-measure: calc(var(--sheet-width) - 2 * var(--sheet-inset));
+  --open-text-height: calc(var(--sheet-height) - 102px);
+  --board-side: 7.5px;
+  position: relative;
+  flex: none;
+  display: block;
+  width: calc(2 * (var(--sheet-width) + var(--board-side)));
+  height: var(--open-height);
+  /* On a wider phone the fold stays as near the left edge, or the left sheet's words would show cut. */
+  margin-right: max(33px, var(--wide) - 357px);
+  border-radius: 8px;
+  background: var(--board);
+  box-shadow: var(--shadow-open);
+}
+.open-sheet {
+  position: absolute;
+  top: 7px;
+  width: var(--sheet-width);
+  height: var(--sheet-height);
+  overflow: hidden;
+  background: var(--sheet);
+}
+.open-sheet.left {
+  left: var(--board-side);
+  border-radius: 4px 0 0 4px;
+}
+.open-sheet.right {
+  left: calc(var(--board-side) + var(--sheet-width));
+  border-radius: 0 4px 4px 0;
+}
+/* The gutter: each sheet darkens a little towards the fold. */
+.open-sheet.left::after,
+.open-sheet.right::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.open-sheet.left::after {
+  right: 0;
+  width: 46px;
+  background: linear-gradient(to right, #0000, #0000001a);
+}
+.open-sheet.right::before {
+  left: 0;
+  width: 60px;
+  background: linear-gradient(to right, #00000021, #00000008 40%, #0000);
+}
+/* The chapter in small italic over the text, and the page's number or the day's words under it. */
+.open-head,
+.open-folio,
+.open-day-words {
+  position: absolute;
+  left: var(--sheet-inset);
+  width: var(--sheet-measure);
+  font-size: 11.3px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--secondary);
+}
+.open-head {
+  top: 21px;
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.open-folio,
+.open-day-words {
+  bottom: 17px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.open-day-words {
+  text-align: left;
+}
+/* The text's windows: one over both sheets, for a book's place and the column before it, and one on a single sheet,
+   for the end of the chapter before, a day or an essay's first page. Each shows whole columns of its flow, and nothing outside depends on it. */
+.open-spread,
+.open-words {
+  position: absolute;
+  height: var(--open-text-height);
+  overflow: hidden;
+  contain: strict;
+}
+.open-spread {
+  top: 65.8px;
+  left: calc(var(--board-side) + var(--sheet-inset));
+  width: calc(2 * var(--sheet-width) - 2 * var(--sheet-inset));
+}
+.open-words {
+  top: 58.8px;
+  left: var(--sheet-inset);
+  width: var(--sheet-measure);
+}
+/* The text in columns, one per sheet, as the page's is (src/page/sheets.ts), at the library's own sizes
+   (DESIGN.md, Type): text settings do not reach it. */
+.open-flow {
+  width: var(--sheet-measure);
+  height: 100%;
+  column-width: var(--sheet-measure);
+  column-gap: calc(2 * var(--sheet-inset));
+  column-fill: auto;
+  font-size: 12.6px;
+  line-height: 1.55;
+  font-weight: 360;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  color: var(--text);
+  text-align: left;
+  hyphens: manual;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  /* A picture: a press is the piece's. And over text in columns WebKit's elementsFromPoint names the whole document first,
+     which the browser tests ask before they press. */
+  pointer-events: none;
+}
+.open-title {
+  margin-bottom: 16px;
+  font-size: 23.94px;
   font-weight: 300;
   font-variation-settings: 'opsz' 60;
   line-height: 1.12;
   letter-spacing: -0.012em;
   color: var(--title);
+  break-inside: avoid;
+  break-after: avoid;
 }
-.library-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.group-heading {
-  margin: 0;
-  padding: 0 0 5px 12px;
-  font-size: 15px;
-  line-height: 1.4;
-  font-style: italic;
-  font-weight: 400;
+/* "Untitled", and "Begin anywhere." where nothing is written yet. */
+.open-title[data-empty],
+.open-text[data-empty] {
   color: var(--secondary);
 }
-.group + .group .group-heading {
-  padding-top: 47px;
+.open-text p,
+.open-text blockquote {
+  margin: 0 0 10px;
+  orphans: 2;
+  widows: 2;
+}
+.open-text > :last-child {
+  margin-bottom: 0;
+}
+/* The title page, on the left sheet at a book's or a journal's very start: the title centred, as the page's is. On a
+   shorter sheet the room over it goes first, then its size: five lines always fit. A subtitle with no room under it
+   wraps into a second column, off the sheet, so none of its lines is cut. */
+.open-title-page {
+  --over-title: min(75px, (var(--open-text-height) - 110px) * 0.42);
+  position: absolute;
+  top: 58.8px;
+  left: var(--sheet-inset);
+  width: var(--sheet-measure);
+  height: var(--open-text-height);
+  overflow: hidden;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  padding-top: var(--over-title);
+  text-align: center;
+}
+.open-title-page > * {
+  width: 100%;
+}
+.open-book-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: min(32.8px, (var(--open-text-height) - var(--over-title)) * 0.178);
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  color: var(--title);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.open-book-title[data-empty] {
+  color: var(--secondary);
+}
+.open-subtitle {
+  display: block;
+  margin-top: 0.9em;
+  font-size: 14.49px;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--text);
+}
+/* An open journal is bound as a book is, with rounder corners, and has its margin rule down each sheet. */
+.open-journal {
+  --margin-rule: 30px;
+  border-radius: 14px;
+}
+.open-journal .open-sheet {
+  background:
+    linear-gradient(var(--surface-line), var(--surface-line)) var(--margin-rule) 0 / 1px 100% no-repeat,
+    var(--sheet);
+}
+/* An open essay: its first page on the top one of its sheets, centred. The two under it reach a little past it on a
+   phone, as drawn. */
+.open-essay {
+  --sheet-width: 260px;
+  --sheet-height: calc(var(--open-height) + 2px);
+  --sheet-measure: 189.8px;
+  /* The box is drawn 246px tall, and its last drawn line ends 2px past it: a line shows only whole. */
+  --open-text-height: calc(var(--sheet-height) - 97.75px);
+  --sheet-inset: calc((var(--sheet-width) - var(--sheet-measure)) / 2);
+  position: relative;
+  flex: none;
+  display: block;
+  width: var(--sheet-width);
+  height: var(--sheet-height);
+  margin-top: 9px;
+  border-radius: 2px;
+}
+.open-essay .sheet-under {
+  inset: -1.17px -1.75px;
+  transform: rotate(1.5deg);
+}
+.open-essay .sheet-under:first-child {
+  inset: -1.96px -2.92px;
+  transform: rotate(-2.55deg);
+  box-shadow: var(--shadow-raised);
+}
+.open-essay .open-words {
+  top: 56.4px;
+}
+/* Its name, on one line, and where the writer was. */
+.open-caption {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-top: 17px;
+  padding: 0 33px 0 24px;
+}
+.open-name {
+  font-size: 21.28px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.3;
+  color: var(--title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* An essay's stands centred under its sheets, clear of the tilted ones, and the row under it where a book's does. */
+.open-piece[data-kind='essay'] {
+  align-items: center;
+  margin-bottom: 7.8px;
+}
+[data-kind='essay'] .open-caption {
+  margin-top: 28px;
+  padding: 0 24px;
+  text-align: center;
+}
+.open-place {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  font-variant-numeric: lining-nums;
+}
+
+/* Under an open piece the library has no side margins of its own: the book runs off the left edge, and the row
+   of the other pieces to the right one. --open-height is how tall an open book is, and an essay's sheets follow it: what
+   the rest leaves of the screen, never more than drawn (344px) nor less than on a short phone (226px). */
+.library-view[data-open] {
+  --open-height: clamp(226px, var(--tall) - var(--rise) - 500px, 344px);
+  padding: 117px 0 calc(84px + var(--rise));
+}
+/* The only piece stands lower, with no words over it, and larger. It keeps clear of Write. */
+.library-view[data-alone] {
+  --open-height: clamp(226px, var(--tall) - var(--rise) - 293px, 424px);
+  padding-top: 143px;
+}
+[data-alone] .open-essay {
+  --sheet-width: min(320px, var(--wide) - 48px);
+  --sheet-measure: calc(var(--sheet-width) - 86.5px);
+}
+.library-view[data-open] .library-notes {
+  padding: 0 24px;
+}
+/* The row scrolls sideways, to the screen's edge: the piece cut off there is the only sign that it does, so it has
+   no bar. A box that scrolls cuts what leaves it, so it reaches up over the caption: the focus rings
+   and a held piece have room above the pieces, and the open piece stays on top of it, so its caption can be pressed. With one
+   row, all of it fits a phone 844px tall, clear of Write. */
+.pieces.in-row {
+  display: flex;
+  gap: 30px;
+  justify-content: flex-start;
+  max-width: none;
+  margin: -26px 0 0;
+  padding: 60px 24px 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.pieces.in-row::-webkit-scrollbar {
+  display: none;
+}
+.pieces.in-row .piece {
+  flex: none;
+  width: 108px;
+}
+/* A little wider than its object, for "nothing yet today", and never into the next one's: larger letters take more lines. */
+.pieces.in-row .piece-caption {
+  margin-right: -18px;
+}
+/* The smaller covers (DESIGN.md, Type): the title at 15px, and a journal's outer corners at 14px, as drawn. */
+.pieces.in-row .object-title {
+  font-size: 15px;
+}
+.pieces.in-row .closed-journal {
+  border-radius: 2px 14px 14px 2px;
+}
+
+/* Wide enough for both sheets, as a small window is, it shows them. */
+@media (min-width: 600px) and (max-width: 699.98px) {
+  .open-book {
+    --sheet-width: min(309.5px, var(--wide) / 2 - 31.5px);
+    margin: 0 auto;
+  }
+}
+/* A short phone (DESIGN.md, The library), such as 390 × 664 in Safari: the row is smaller and everything closer, so all of
+   it fits. Under 726px tall (useRoom); taller, the open piece alone gives up the height, and is by here as short as it is drawn. */
+.library[data-short] .library-view[data-open]:not([data-alone]) {
+  --open-height: clamp(226px, var(--tall) - var(--rise) - 438px, 344px);
+  padding-bottom: calc(70px + var(--rise));
+}
+.library[data-short] .library-view:not([data-alone]) .open-caption {
+  margin-top: 13px;
+}
+.library[data-short] .library-view:not([data-alone]) [data-kind='essay'] .open-caption {
+  margin-top: 24px;
+}
+.library[data-short] .pieces.in-row {
+  gap: 26px;
+  margin-top: -42px;
+}
+.library[data-short] .pieces.in-row .piece {
+  width: 88px;
+}
+.library[data-short] .pieces.in-row .object {
+  aspect-ratio: 88 / 120;
+}
+.library[data-short] .pieces.in-row .essay-sheets .object-title {
+  font-size: 13px;
+}
+/* "nothing yet today" is wider than its journal: it says "nothing yet". */
+.library[data-short] .library-view[data-open] .today-too {
+  display: none;
+}
+/* Shorter still, it scrolls, and its end stands as far above Write as any list's. */
+@media (max-width: 699.98px) and (max-height: 663.98px) {
+  .library[data-short] .library-view[data-open]:not([data-alone]) {
+    padding-bottom: calc(84px + var(--rise));
+  }
+}
+
+/* After the last piece. */
+.library-notes {
+  max-width: 396px;
+  margin: 0 auto;
 }
 .mark {
   font-style: normal;
@@ -1116,61 +1806,6 @@ button.count[aria-expanded='true'] {
   vertical-align: 0.7em;
   line-height: 0;
   margin-left: 1px;
-}
-
-.continue-heading {
-  padding: 0 0 6px 12px;
-  font-size: 15px;
-  font-style: italic;
-  color: var(--secondary);
-}
-.continue {
-  margin: 0 12px 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px 10px 16px;
-  border-radius: 16px;
-  text-align: left;
-  color: var(--text);
-}
-.continue-excerpt {
-  font-size: 16px;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  width: 100%;
-}
-.continue-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-.continue-meta {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.patch {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--surface-line);
-  border-radius: 50%;
-  font-size: 12px;
-  color: var(--title);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .rows {
@@ -1203,6 +1838,9 @@ button.count[aria-expanded='true'] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* The tails of its letters reach past its line, and would be cut: room for them, which moves nothing. */
+  padding-bottom: 2px;
+  margin-bottom: -2px;
 }
 .row-meta {
   font-size: 13px;
@@ -1210,196 +1848,125 @@ button.count[aria-expanded='true'] {
   color: var(--secondary);
 }
 
-/* The shelf (Figma, Library as a shelf): each kind's pieces as outlined objects. On a phone
-   one row scrolls sideways to the screen's right edge, where the next piece shows cut off. */
-.shelf {
-  display: flex;
-  gap: 12px;
-  margin: 0 -12px 0 0;
-  padding: 12px 12px 4px;
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.shelf::-webkit-scrollbar {
-  display: none;
-}
-.shelf-row {
-  position: relative;
-}
-/* The piece menu floats above the row, outside the scroller that would clip it. */
-.shelf .piece {
-  position: static;
-  flex: none;
-}
-.shelf .piece-menu {
-  left: 12px;
-  width: max-content;
-}
-/* 28px under the shelf in Figma, less the 4px the row keeps for focus rings. */
-.group:has(.shelf) + .group .group-heading {
-  padding-top: 24px;
-}
-.shelf-object {
-  position: relative;
-  isolation: isolate;
-  width: 100px;
-  height: 140px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 14px 14px 12px 12px;
-  border-radius: 6px;
-  text-align: left;
-}
-.shelf-object.book {
-  padding: 14px 12px 12px 20px;
-}
-.shelf-object.journal {
-  padding-right: 26px;
-  border-radius: 9px;
-}
-.shelf-outline {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: visible;
-  fill: var(--page);
-  stroke: var(--secondary);
-  stroke-width: 1;
-  transition: fill 160ms;
-}
-.shelf-object:hover .shelf-outline,
-.shelf-object:active .shelf-outline,
-.shelf-object.pressed .shelf-outline {
-  fill: var(--pressed);
-}
-.shelf-object .row-title {
-  /* 15px over 19px; a long word shrinks the size, and the leading with it (useFitTitle). */
-  font-size: 15px;
-  line-height: 1.267;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-.shelf-object .row-meta {
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre-line;
-}
-.shelf-object .rename {
-  font-size: 15px;
-  line-height: 19px;
-}
-@media (min-width: 700px) {
-  /* On desktop the rows wrap inside the column: sideways scrolling is awkward with a wheel. */
-  .shelf {
-    flex-wrap: wrap;
-    row-gap: 16px;
-    margin-right: 0;
-    padding-right: 0;
-    overflow-x: visible;
-  }
-  .shelf .piece {
-    position: relative;
-  }
-  .shelf .piece-menu {
-    left: 0;
-  }
-  /* Five to a row: the last two open their menu leftwards, so it never runs past a narrow window. */
-  .shelf .piece:nth-child(5n) .piece-menu,
-  .shelf .piece:nth-child(5n - 1) .piece-menu {
-    left: auto;
-    right: 0;
-  }
-}
-
+/* The empty library, and an empty kind: one line over blank objects to start from (DESIGN.md, The library). The line
+   stands where the frames draw it, higher in a shorter window; what is left stands under the objects. A window too
+   short for all of it scrolls. */
 .empty-library {
-  flex: 1;
+  --line-top: clamp(88px, 29.62dvh, 250px);
+  --object-width: 100px;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding-bottom: 92px;
-  text-align: center;
+  padding: var(--line-top) 24px calc(25px + var(--rise));
 }
-.empty-mark {
-  font-size: 96px;
-  line-height: 100px;
-  font-weight: 300;
-  color: var(--secondary);
-}
-.empty-kind .empty-mark .mark {
-  font-size: inherit;
+.empty-kind {
+  --line-top: clamp(124px, 24.88dvh, 210px);
+  --object-width: 156px;
+  /* Clear of Write. */
+  padding-bottom: calc(84px + var(--rise));
 }
 .empty-line {
-  font-size: 18px;
-  line-height: 1.55;
-  color: var(--secondary);
   margin: 0;
+  font-size: 30px;
+  font-weight: 300;
+  font-variation-settings: 'opsz' 60;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  text-align: center;
+  color: var(--title);
 }
+/* The objects keep their drawn size and the room between them, and give up both only where the window is too narrow. */
 .starts {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, var(--object-width)));
+  justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  max-width: 342px;
+  margin-top: 44px;
+}
+.empty-kind .starts {
+  grid-template-columns: var(--object-width);
+  justify-content: center;
 }
 .start {
-  position: relative;
-  width: 100px;
-  height: 140px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 14px 12px 12px;
-  text-align: left;
-  font-size: 15px;
-  line-height: 19px;
+  gap: 20px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
   color: var(--title);
-  border-radius: 10px;
+  /* Drawn large, so each stands higher than in a row. */
+  --shadow-cover: var(--shadow-raised);
+  --shadow-sheets: var(--shadow-raised);
 }
-.start-outline {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: var(--page);
-  stroke: var(--secondary);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  z-index: -1;
+.empty-kind .start {
+  font-size: 16px;
 }
-.start {
-  isolation: isolate;
+/* Over the shade of the objects, which would dim them. */
+.start-words {
+  position: relative;
+  z-index: 1;
 }
-.start.book {
-  padding-left: 20px;
+/* What is left under the objects: above the Safari note and above the links, as drawn, and at least 24px of each. */
+.empty-library::before,
+.empty-library::after {
+  content: '';
+  order: 1;
+  flex: 72 0 24px;
 }
-.start.journal {
-  padding-right: 26px;
+.empty-library::after {
+  order: 3;
+  flex-grow: 95;
 }
-.start .mark {
-  font-size: 19px;
-  color: var(--secondary);
+.empty-library .first-run {
+  order: 2;
+}
+.empty-library .colophon-links {
+  order: 4;
+}
+/* The three objects on a phone are drawn smaller than any other: their lower sheets are as large as the top one, and
+   the journal's corners less round. A line stands above the links, and has its own room there while it shows. */
+@media (max-width: 699.98px) {
+  .empty-library:not(.empty-kind) .object {
+    aspect-ratio: 100 / 137;
+  }
+  .empty-library:not(.empty-kind) .sheet-under {
+    inset: -0.24px -0.32px;
+  }
+  .empty-library:not(.empty-kind) .sheet-under:first-child {
+    inset: -0.39px -0.52px;
+  }
+  .empty-library:not(.empty-kind) .closed-journal {
+    border-radius: 2px 14px 14px 2px;
+  }
+  .library:has(.colophon-links) .library-foot {
+    bottom: calc(60px + var(--rise));
+  }
+  .library:has(.library-line) .empty-library:not(.empty-kind)::after {
+    flex-basis: 84px;
+  }
 }
 
+/* The Safari note: under the start objects, or after the last piece. */
 .first-run {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding-top: 12px;
+  max-width: 342px;
   font-size: 13px;
   line-height: 1.4;
+  text-align: center;
   color: var(--secondary);
-  max-width: 300px;
 }
 .first-run p {
   margin: 0;
+}
+.empty-library .links {
+  gap: 3px;
 }
 .first-run.at-foot {
   align-items: flex-start;
@@ -1435,15 +2002,58 @@ button.count[aria-expanded='true'] {
 }
 .new-piece-bar .mark,
 .write-menu .mark {
-  min-width: 20px;
   text-align: center;
   font-size: 19px;
+}
+/* The date is one word here, as large as the other marks. */
+.new-piece-bar sup,
+.write-menu sup {
+  margin: 0;
+  font-size: inherit;
+  vertical-align: baseline;
 }
 /* In the Write menu the marks share one column, as wide as the widest (the journal's date), each centred
    in it, so the words line up. */
 .write-menu .mark {
   flex: none;
-  width: 32px;
+  width: 42px;
+}
+.new-piece-bar {
+  gap: 2px;
+  padding: 0 5px;
+}
+.new-piece-bar .bar-separator {
+  margin: 0 6px;
+}
+/* Where a phone has no room for it as drawn, its spaces draw in, to stay 16px from the screen's edges. */
+@media (max-width: 374px) {
+  .new-piece-bar {
+    gap: 0;
+    padding: 0 3px;
+  }
+  .new-piece-bar .bar-separator {
+    margin: 0 3px;
+  }
+  .new-piece-bar .menu-item {
+    gap: 3px;
+    padding: 0 6px 0 5px;
+  }
+}
+/* What Write opens fades in, and on desktop drops a little, in the time a press takes. */
+@media (prefers-reduced-motion: no-preference) {
+  .new-piece-bar,
+  .write-menu {
+    animation: write-opens 160ms ease-out;
+  }
+  .write-menu {
+    --drop: -4px;
+  }
+}
+@keyframes write-opens {
+  from {
+    opacity: 0;
+    transform: translateY(var(--drop, 0));
+  }
 }
 
 /* ——— Launch ——— */
@@ -1499,6 +2109,33 @@ button.count[aria-expanded='true'] {
   text-underline-offset: 3px;
 }
 
+/* The current one in a list (DESIGN.md, Control): .list-choice is the button, .list-name the name in it. Grey at rest; the
+   title colour when it is chosen, pressed or under the pointer; and under the name of the current one, a line. Never a fill. */
+.list-choice {
+  color: var(--secondary);
+}
+.list-choice:active,
+.list-choice[aria-current] {
+  color: var(--title);
+}
+@media (hover: hover) {
+  .list-choice:hover {
+    color: var(--title);
+  }
+}
+.list-name {
+  position: relative;
+}
+/* A border, not a fill, so it stays where the system draws the colours. */
+.list-choice[aria-current] .list-name::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid;
+}
+
 /* Contents on a phone: dropped under the head, its list scrolling inside it, so its head and foot
    stay in reach. It ends 12px above the bar at the foot, the tools or the writing bar. */
 .sheet.contents {
@@ -1507,11 +2144,13 @@ button.count[aria-expanded='true'] {
   max-height: calc(var(--visible-height, 100dvh) - 136px - var(--rise));
   overflow: hidden;
   gap: 0;
-  padding: 18px 10px 16px;
+  /* 18px, 10px and 16px, less the 1px edge, which the frame draws inside them. */
+  padding: 17px 9px 15px;
 }
 .contents .sheet-title {
   flex: none;
   padding: 0 10px 10px;
+  line-height: 25px;
 }
 .contents-name {
   min-width: 0;
@@ -1519,6 +2158,7 @@ button.count[aria-expanded='true'] {
 }
 .contents .sheet-aside {
   flex: none;
+  line-height: 19px;
 }
 .contents-list {
   min-height: 0;
@@ -1539,39 +2179,29 @@ button.count[aria-expanded='true'] {
   display: flex;
   align-items: baseline;
   gap: 16px;
-  /* 44px for a thumb, from one line of 21px. */
-  padding: 11.5px 10px;
+  /* 44px for a thumb, from one line of 22px. */
+  padding: 11px 10px;
   border-radius: 10px;
   text-align: left;
   font-size: 15px;
-  line-height: 1.4;
-  color: var(--title);
-  transition: background-color 160ms;
+  line-height: 22px;
 }
-.contents-row:active,
-.contents-row[aria-current='true'] {
-  background: var(--pressed);
-}
-@media (hover: hover) {
-  .contents-row:hover {
-    background: var(--pressed);
-  }
-}
+/* As wide as its words, so the line under the current one is too. */
 .contents-title {
-  flex: 1;
   min-width: 0;
+  margin-right: auto;
   overflow-wrap: anywhere;
 }
 .contents-page {
   flex: none;
   font-size: 13px;
-  color: var(--secondary);
+  line-height: 19px;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .contents-line {
   position: relative;
 }
-/* Each line paints over the one before it: the ring stays over its neighbour's tint. */
+/* Each line paints over the one before it: the ring stays over its neighbour's words. */
 .contents-line:focus-within {
   z-index: 1;
 }
@@ -1703,20 +2333,74 @@ button.count[aria-expanded='true'] {
   margin-left: auto;
 }
 
-/* The library's foot is not reserved: the + floats over the last rows. */
+/* A phone's foot is not reserved: Write floats over a longer list, which runs on under it, and the library's line
+   stands at its left (DESIGN.md, The library). */
 .library-foot {
   position: fixed;
+  left: 24px;
+  right: 16px;
+  bottom: calc(16px + var(--rise));
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.library-foot > * {
+  pointer-events: auto;
+}
+.write-anchor {
+  flex: none;
 }
 
+/* The library's one line (LineBeside): plain words beside Write, or on a flat surface where they stand over pieces. */
+.line-beside {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.library-foot .line-beside {
+  margin-right: auto;
+}
+.line-beside[data-over],
+.line-beside[data-under],
+.library-foot[data-open] .line-beside {
+  padding: 0 17px;
+  border: 1px solid var(--surface-line);
+  border-radius: 22px;
+  background: var(--surface);
+}
+/* The bar Write opens into takes the whole foot: the line waits above it. */
+.library-foot[data-open] .line-beside {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 12px);
+}
+.library-line {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.library-line :is(button, a) {
+  position: relative;
+  color: var(--title);
+  text-decoration: none;
+}
+/* 44px tall to tap. */
+.library-line :is(button, a)::after {
+  content: '';
+  position: absolute;
+  inset: -13px -6px;
+}
+
+/* Settings' lines, after an action there. */
 .library-lines {
   position: fixed;
   left: calc(var(--frame) + var(--edge));
   bottom: calc(var(--rise) + (var(--foot) - 44px) / 2);
   max-width: calc(100% - 2 * var(--edge) - 56px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
   z-index: 3;
 }
 .library-lines .line {
@@ -1765,7 +2449,19 @@ button.count[aria-expanded='true'] {
   height: 68px;
 }
 
-/* The piece menu floats just above its piece, which takes the pressed tint. */
+/* The piece menu floats over its piece, or under the open one, where PieceMenu puts it: over the head and the foot, and
+   over the quiet rest on a phone. */
+.piece-menu {
+  position: absolute;
+  width: max-content;
+  gap: 2px;
+  /* 6px with its edge, which is drawn inside. */
+  padding: 0 5px;
+  z-index: 5;
+}
+.piece-menu .bar-separator {
+  margin: 0 6px;
+}
 .piece {
   position: relative;
 }
@@ -1775,14 +2471,53 @@ button.count[aria-expanded='true'] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-.row.pressed {
-  background: var(--pressed);
+/* The open piece's menu stands in its caption's place. */
+.open-piece[data-menu] .open-caption {
+  visibility: hidden;
 }
-.piece-menu {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
-  z-index: 3;
+/* While a piece is held on a phone, everything else lies under the page colour (DESIGN.md, Colour), and the piece stands
+   over it, a little larger. A press on the piece itself falls through to the quiet rest, and closes the menu too. */
+.library-quiet {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: color-mix(in srgb, var(--page) 66%, transparent);
+  touch-action: none;
+}
+/* The finger that holds a piece scrolls nothing away from under its menu. */
+.library:has(> .library-quiet) .in-row {
+  overflow: hidden;
+}
+@media (hover: none) {
+  .library:has(> .library-quiet) {
+    overflow: hidden;
+  }
+}
+@media (max-width: 699.98px) {
+  [data-menu] {
+    --shadow-cover: var(--shadow-raised);
+    --shadow-sheets: var(--shadow-raised);
+    z-index: 5;
+    pointer-events: none;
+  }
+  /* The same number as GROWS in PieceMenu, which stands clear of it. */
+  [data-menu] :is(.object, .open-book, .open-essay) {
+    transform: scale(1.05);
+  }
+}
+@media (max-width: 699.98px) and (prefers-reduced-motion: no-preference) {
+  .piece .object,
+  .open-book,
+  .open-essay {
+    transition: transform 160ms ease-out;
+  }
+  .library-quiet {
+    animation: write-opens 160ms ease-out;
+  }
+}
+/* Words the menu would cut across go while it is open. */
+[data-cut] {
+  visibility: hidden;
 }
 .piece-menu .menu-item {
   height: 36px;
@@ -1796,15 +2531,33 @@ button.count[aria-expanded='true'] {
 .piece-menu .menu-item:focus-visible {
   background: var(--pressed);
 }
+/* The field that renames a piece, in its title's place on the object. */
 .rename {
-  font: inherit;
-  font-size: calc(var(--body) * 1.12);
-  color: var(--title);
+  font-family: inherit;
+  color: inherit;
+  caret-color: currentColor;
   background: none;
   border: 0;
   padding: 0;
-  width: 100%;
   outline: none;
+}
+/* The open piece's, in its caption's place: as tall as the name's line. Where only the place stood, it takes no more
+   room than that did, so the row under it stays. */
+.open-caption .rename {
+  display: block;
+  width: 100%;
+  height: 1.3em;
+  color: var(--title);
+  text-align: inherit;
+}
+.open-caption .rename:only-child {
+  margin: calc((18.2px - 1.3em) / 2) 0;
+}
+/* On the narrowest phones its words draw in, to keep its margins. */
+@media (max-width: 340px) {
+  .piece-menu .menu-item {
+    padding: 0 8px;
+  }
 }
 
 /* ——— Settings ——— */
@@ -1848,6 +2601,7 @@ button.count[aria-expanded='true'] {
   margin: 0;
   padding: 0 12px 29px;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -1876,6 +2630,7 @@ button.count[aria-expanded='true'] {
 .answer p {
   margin: 0;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -1896,6 +2651,7 @@ button.count[aria-expanded='true'] {
   list-style: none;
   counter-reset: step;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -2045,28 +2801,20 @@ button.count[aria-expanded='true'] {
   gap: 24px;
 }
 
-/* The line after putting away: the words in secondary grey, Undo in the title colour. */
-.line .quiet-text {
-  color: var(--secondary);
-}
-.library-lines .line button {
-  text-decoration: none;
-}
-
-/* Tooltips are rare and desktop only (DESIGN.md, Control): after a short pause on hover or keyboard focus. */
+/* Tooltips are rare and desktop only (DESIGN.md, Control): after a short pause on hover or keyboard focus. The only one
+   stands 8px over the piece menu, which is 4px taller than its words on each side; PieceMenu places it across. */
 .tooltip-anchor {
   position: relative;
   display: inline-flex;
 }
 .tooltip {
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 7px 12px;
+  bottom: calc(100% + 12px);
+  /* 7 and 12px with its edge, which is drawn inside. */
+  padding: 6px 11px;
   border-radius: 12px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 19px;
   color: var(--title);
   white-space: nowrap;
   opacity: 0;
@@ -2087,51 +2835,7 @@ button.count[aria-expanded='true'] {
   }
 }
 
-/* Continue carries the piece menu too: with one piece, it is the only way to it. */
-.continue-piece {
-  margin: 0 12px 32px;
-}
-.continue-piece > .continue {
-  margin: 0;
-  width: 100%;
-}
-.continue.pressed {
-  background: var(--pressed);
-}
-.continue.renaming {
-  padding-top: 16px;
-  padding-bottom: 16px;
-}
-
-/* The export reminder: one quiet line at the library's foot, left of the +'s height. */
-.export-reminder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  padding: 48px 12px 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--secondary);
-}
-.export-reminder .text-link {
-  padding: 0;
-}
-
-/* The colophon: the library ends with its mark, small, and the plain links under it (DESIGN.md, The colophon). */
-.colophon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 48px;
-}
-.colophon-mark {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 300;
-  line-height: 22px;
-  color: var(--secondary);
-}
+/* Help · About · Source (DESIGN.md, The library). */
 .colophon-links {
   display: flex;
   align-items: center;
@@ -2139,22 +2843,12 @@ button.count[aria-expanded='true'] {
   font-size: 13px;
   line-height: 1.4;
   color: var(--secondary);
-  /* Each link is 44px tall to tap; the row still sits 6px under the mark. */
-  margin: -7px 0 -13px;
 }
+/* Each link is 44px tall to tap. */
 .colophon-links .text-link {
+  margin: -13px 0;
   padding: 13px 0;
 }
-/* In the empty library on a phone: on Write's row, left-aligned on the text's left edge, so the foot
-   reads as one line — help at the left, the action at the right. */
-.colophon-links.at-foot {
-  position: fixed;
-  left: calc(var(--frame) + 24px);
-  bottom: var(--rise);
-  height: var(--foot);
-  margin: 0;
-}
-
 /* The journal: a hairline down the left margin, top to bottom; on a phone 24px
    in (the text at 44px), on desktop 44px left of the text (DESIGN.md, The journal). */
 .page-screen.journal::before {
@@ -2234,7 +2928,7 @@ button.count[aria-expanded='true'] {
      tools at the right, each 20px in, within the frame. There is no page button: the tools are here. */
   .head {
     height: 70px;
-    padding: 0 calc(var(--frame) + 10px) 0 calc(var(--frame) + var(--edge));
+    padding: 0 calc(var(--frame) + var(--edge));
   }
   :root {
     --strip: 56px;
@@ -2283,15 +2977,22 @@ button.count[aria-expanded='true'] {
     line-clamp: 3;
     overflow: hidden;
   }
-  /* Still centred over the column, but clear of the path and the tools (about 330px from each edge),
+  /* Still over the column, but clear of the path and the tools (about 330px from each edge),
      cut with "…" where a narrow window brings them close. */
   .running-head {
+    /* On the window's middle, a journal's too, whose column stands a little right of it. */
+    left: calc(50% - var(--measure-px) / 2);
     padding: 0 max(0px, calc(330px - var(--head-room)));
   }
   .head-tools {
     display: flex;
     align-items: center;
     gap: 2px;
+    padding: 0 6px;
+  }
+  /* The line's own margin is all that stands between the words and it. */
+  .head-tools .count {
+    padding: 0;
   }
   .page-button {
     display: none;
@@ -2309,7 +3010,8 @@ button.count[aria-expanded='true'] {
   .settings-head {
     max-width: none;
     height: 70px;
-    padding-left: calc(var(--frame) + var(--edge));
+    /* 20px in, as on a page: 12px of it are the view's own padding. */
+    padding-left: calc(var(--frame) + var(--edge) - 12px);
   }
   .settings-head .path .home {
     height: 36px;
@@ -2319,20 +3021,14 @@ button.count[aria-expanded='true'] {
     padding-top: 8px;
     font-size: 15px;
   }
+  /* The title starts 76px from the top, level with the rail's first row. */
+  .settings-inner {
+    padding-top: 6px;
+  }
 }
 
-/* Write, on a phone: a raised word in the page button's place (DESIGN.md, The library). */
-.write {
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 22px;
-  font-size: 15px;
-  line-height: 1;
-  color: var(--title);
-}
-
-/* One head on every screen (DESIGN.md, Layout): the library's head line, fixed, its actions at the right.
-   On a phone it is the line from 10 to 54px, with "§ Library" at the left once the title has gone. */
+/* One head on every screen (DESIGN.md, Layout): the library's head line, fixed, its actions at the right. On a phone
+   it is the line from 10 to 54px, with the words on the line under it. */
 .library-top {
   position: fixed;
   top: 0;
@@ -2343,29 +3039,31 @@ button.count[aria-expanded='true'] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px 0 24px;
+  padding: 0 16px 0 24px;
   pointer-events: none;
 }
 .library-top > * {
   pointer-events: auto;
 }
 .library-actions {
-  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.library-path {
+/* § as on a page, with nowhere to go: this is home. */
+.library-mark {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
   color: var(--text);
 }
-.library-path[hidden] {
-  display: none;
-}
-.library-path .home {
+.library-mark .home {
+  position: relative;
+  top: -1px;
   font-size: 22px;
   font-weight: 300;
+  line-height: 1;
   color: var(--title);
 }
 
@@ -2404,6 +3102,20 @@ button.count[aria-expanded='true'] {
   pointer-events: none;
   z-index: -1;
 }
+/* The words stand on the strip with the head. What has scrolled under them cannot be pressed. */
+.library-top[data-words] {
+  --strip: 112px;
+}
+.library-top[data-scrolled] {
+  pointer-events: auto;
+}
+.library-top[data-words][data-scrolled]::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 48px;
+  z-index: -1;
+}
 /* The settings head is the column's width; its strip is the window's. */
 .settings-head[data-scrolled]::before {
   left: calc(50% - 50vw);
@@ -2416,56 +3128,232 @@ button.count[aria-expanded='true'] {
 }
 
 @media (min-width: 700px) {
-  /* The library column, centred in the width right of the rail. */
-  .library {
-    padding: 61px 12px 33px calc(var(--frame) + 336px + 12px);
+  .library-top {
+    height: 70px;
+    padding: 0 26px 0 20px;
   }
-  .library-foot {
+  .library-top[data-words] {
+    --strip: 70px;
+  }
+  .library-top[data-words][data-scrolled]::after {
     display: none;
   }
-  /* There is no big title: the rail says where you are. The heading stays for screen readers. */
-  .library-head {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+  /* The path's measures, so § and the word stand as they do on a page. */
+  .library-mark {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .library-mark .home {
+    font-size: 20px;
+  }
+  .library-words {
+    top: 22px;
+    left: 50%;
+    max-width: none;
     padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
+    overflow: visible;
+    transform: translateX(-50%);
+  }
+  .library-actions {
+    gap: 2px;
+  }
+  .library-actions .write-anchor {
+    margin-right: 16px;
+  }
+  .library-actions .line-beside {
+    flex: none;
+    margin-right: 10px;
     white-space: nowrap;
   }
-  /* On desktop the head line is right of the rail: the view switch and paper / night where the tools
-     sit on a page. The rail carries the name, and Settings is at its foot. */
-  .library-top {
-    left: calc(var(--frame) + 336px);
-    height: 70px;
-    padding: 0 10px 0 20px;
+  /* No room for it beside the words: under Write, its end level with Write's, as far below it as the menu. */
+  .library-actions .line-beside[data-under] {
+    position: absolute;
+    top: 60px;
+    right: 118px;
+    max-width: calc(100% - 138px);
+    margin: 0;
+    white-space: normal;
   }
-  .library-top[data-scrolled]::before,
-  .library-path,
-  .phone-only {
-    display: none;
+  /* While Write's menu is open the line stands under it, so both can be pressed. */
+  .library-actions:has(.write-menu) .line-beside[data-under] {
+    top: 196px;
   }
-  /* A short list sits in the middle of the height above the colophon; a long one reaches the top and scrolls. */
-  .library-list {
-    margin-block: auto;
+  /* Four across, their size and the room between them kept: a narrower window takes fewer. A few pieces stand in the
+     middle of the window, a little above its true centre as they are drawn; more start under the head and scroll. */
+  .library-view {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    /* Its middle stays where it was while a keyboard shortens the window under a piece's new name. */
+    min-height: max(100%, var(--held, 0px));
   }
-  /* The rail already carries the wordmark: the colophon is the links alone, at the window's foot. */
-  .colophon-mark {
-    display: none;
+  .library-view::before {
+    content: '';
+    flex: 1 0 24px;
+    min-height: 122px;
   }
-  .colophon {
-    padding-top: 48px;
+  .object {
+    aspect-ratio: 168 / 230;
   }
-  .empty-library {
-    /* Lifted 60px above the true centre, so it looks centred over the links at the foot. */
-    padding-bottom: 120px;
+  /* An open piece stands under the head, centred on the window, with both its sheets showing. A shorter window takes its
+     height first, down to a short phone's; then the library scrolls. */
+  .library-view[data-open] {
+    --open-height: clamp(226px, var(--tall) - 434px - var(--next-row, 0px), 466px);
+    padding: 0;
   }
-  .colophon-links.at-foot {
-    left: calc(var(--frame) + 336px);
-    right: 0;
-    bottom: calc(42px - var(--foot) / 2);
+  /* More pieces than one row holds (useRoom): the open piece is shorter, so that 44px of the next row show at the window's
+     foot, or more where the open piece's name is on its sheet. */
+  .library[data-wraps] {
+    --next-row: 60px;
+  }
+  .library-view[data-alone] {
+    --open-height: clamp(226px, var(--tall) - 182px, 508px);
+  }
+  .library-view[data-open]::before {
+    flex: none;
+    min-height: 0;
+    height: 89px;
+  }
+  /* The only piece stands in the middle of the window, a little above its true centre as it is drawn. */
+  .library-view[data-alone]::before {
+    height: max(89px, var(--tall) / 2 - 287px);
+  }
+  /* One row under the book ends 26px from the foot of a window 900px high: the room after it does not make that scroll. */
+  .library-view[data-open] .library-notes {
+    flex: 1 0 0;
+    padding: 0 0 24px;
+  }
+  .open-piece {
+    align-items: center;
+    width: fit-content;
+    margin: 0 auto;
+  }
+  /* It narrows to stay 40px from each side of the window. */
+  .open-book {
+    --sheet-width: min(366px, var(--wide) / 2 - 40px - var(--board-side));
+    --sheet-inset: 49.375px;
+    --board-side: 9px;
+    margin-right: 0;
+  }
+  [data-alone] .open-book {
+    --sheet-width: min(399.25px, var(--wide) / 2 - 40px - var(--board-side));
+    --sheet-inset: 53.875px;
+    --board-side: 9.75px;
+  }
+  .open-journal {
+    --margin-rule: 36px;
+  }
+  .open-essay {
+    --sheet-width: 380px;
+    --sheet-height: calc(var(--open-height) + 4px);
+    --sheet-measure: 277.4px;
+    --open-text-height: calc(var(--sheet-height) - 100px);
+    margin-top: 7px;
+  }
+  [data-alone] .open-essay {
+    --sheet-width: 414px;
+    --sheet-measure: 302px;
+  }
+  .open-essay .sheet-under {
+    inset: 0;
+    transform: rotate(1.4deg);
+  }
+  .open-essay .sheet-under:first-child {
+    inset: 0;
+    transform: rotate(-2.4deg);
+  }
+  .open-caption {
+    align-self: center;
+    width: 600px;
+    max-width: 100%;
+    margin-top: 19px;
+    padding: 0;
+    text-align: center;
+  }
+  .open-piece[data-kind='essay'] {
+    margin-bottom: 9.8px;
+  }
+  /* The row is centred, eight across at the most, and goes on in rows below: nothing scrolls sideways. */
+  .pieces.in-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, 116px);
+    justify-content: center;
+    gap: 41.6px 50px;
+    width: min(1278px, 100% - 80px);
+    margin: 42px auto 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .pieces.in-row .piece {
+    width: auto;
+  }
+  .pieces.in-row .object {
+    aspect-ratio: 116 / 159;
+  }
+  .pieces.in-row .piece-caption {
+    margin-right: -38px;
+  }
+  .pieces {
+    width: 942px;
+    max-width: none;
+    grid-template-columns: repeat(auto-fit, 168px);
+    justify-content: center;
+    gap: 84px 90px;
+  }
+  /* It grows as the room above the pieces does, from a little more, so a single row stands a little above the middle. */
+  .library-notes {
+    flex: 1 0 62.6px;
+    width: 100%;
+    max-width: 568px;
+    padding-bottom: 62.6px;
+  }
+  .library-view .colophon-links {
+    /* Raised into the room left after the last row, 25px from the end. */
+    position: relative;
+    top: -17px;
+    flex: none;
+    height: 27px;
+    align-items: flex-start;
     justify-content: center;
   }
+  /* Under rows less room is left after the last one: the links bring what they need. */
+  .library-view[data-open] .colophon-links {
+    top: 0;
+    height: 65.6px;
+    padding-top: 21.6px;
+  }
+  /* The line and its objects stand in the middle of the window, a little above its true centre. */
+  .empty-library {
+    --line-top: max(94px, 50dvh - 244px);
+    --object-width: 190px;
+    padding-bottom: 25px;
+  }
+  .empty-kind {
+    padding-bottom: 24px;
+  }
+  .empty-line {
+    font-size: 38.95px;
+  }
+  .starts {
+    max-width: 698px;
+    margin-top: 56px;
+  }
+  .empty-library .start {
+    font-size: 16px;
+  }
+  .empty-library .object {
+    aspect-ratio: 190 / 260;
+  }
+  .empty-library .sheet-under {
+    inset: 1.11px 1.51px;
+  }
+  .empty-library .sheet-under:first-child {
+    inset: 1.79px 2.43px;
+  }
+  .empty-library::before {
+    max-height: 96px;
+  }
+  /* Settings' line, right of its areas. */
   .library-lines {
     left: calc(var(--frame) + 336px + var(--edge));
   }
@@ -2481,75 +3369,6 @@ button.count[aria-expanded='true'] {
     flex-direction: column;
     padding: 13px 20px 24px;
     background: var(--page);
-    /* A hairline, the journal's line: the surface line (DESIGN.md, Layout). Decorative only. */
-    border-right: 1px solid var(--surface-line);
-  }
-  /* A journal's own margin rule is its line: the rail beside it draws none (DESIGN.md, The journal). */
-  .days-rail {
-    border-right: 0;
-  }
-  /* The head's line: under it the places start 76px from the top, as the right column does. */
-  .rail-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    height: 44px;
-    margin-bottom: 19px;
-  }
-  .rail-mark {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 15px;
-    /* The path's measures, so § and the word stand as they do on a page. */
-    line-height: 20px;
-    color: var(--text);
-  }
-  .rail-mark .home {
-    position: relative;
-    top: -1px;
-    font-size: 20px;
-    font-weight: 300;
-    line-height: 1;
-    color: var(--title);
-  }
-  /* 4px between rows, so two tints (the open place and one hovered) never touch. */
-  .rail-places {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .rail-foot {
-    margin-top: auto;
-  }
-  .rail-place {
-    width: 100%;
-    height: 36px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 12px;
-    border-radius: 18px;
-    font-size: 15px;
-    color: var(--text);
-    transition: background-color 160ms;
-  }
-  .rail-place:hover,
-  .rail-place[aria-current='page'] {
-    background: var(--pressed);
-    color: var(--title);
-  }
-  .rail-place.none {
-    color: var(--secondary);
-  }
-  .rail-count {
-    font-size: 13px;
-    color: var(--secondary);
-    font-variant-numeric: lining-nums tabular-nums;
   }
   /* The path and its toggle, on the head's line (DESIGN.md, Layout). Above the rail, which starts under
      them, so the rail never covers its own toggle. */
@@ -2565,30 +3384,29 @@ button.count[aria-expanded='true'] {
     position: relative;
     top: 0.75px;
   }
-  /* Contents on a book's page. It stands in the head, under the path, and starts under the head's line. */
+  /* Contents or Days beside a page: words on it, with no edge (DESIGN.md, Layout). It stands in the head, under the path,
+     and starts under the head's line. Its colour is the page's, for where it opens over the text. */
   .contents-rail {
     z-index: 0;
     padding: 76px 12px 24px 20px;
   }
-  .days-month {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  /* Where a long book holds + New chapter, 28px above the window's foot. */
+  .contents-rail:has(> .new-chapter) {
+    padding-bottom: 28px;
   }
   .days-month + .days-month {
     margin-top: 16px;
   }
   .days-month-name {
     margin: 0 0 4px;
+    padding-left: 20px;
     font-size: 13px;
+    line-height: 19px;
     font-style: italic;
     font-weight: 400;
     color: var(--secondary);
   }
   .days-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -2603,44 +3421,55 @@ button.count[aria-expanded='true'] {
   }
   .rail-line {
     flex: none;
-    margin: 0 0 20px;
+    margin: 0 0 16px;
+    padding-left: 20px;
     font-size: 13px;
+    line-height: 19px;
     color: var(--secondary);
   }
-  /* At least 36px, as the library's places; 4px apart, so two tints never touch. */
+  /* 296px of rows, and 6px round them for the focus ring, which puts the list's top on the head's foot, 70px down. Where
+     it goes on past an end it thins out there over 58px, in step with how much is hidden (useListFades). */
   .contents-rail .contents-list {
-    gap: 4px;
-    /* 296px of rows, and the room for the ring either side. */
-    width: 304px;
+    --gone-below: 0px;
+    gap: 0;
+    width: 308px;
+    margin: -6px;
+    padding: 6px;
+    /* A row the keyboard goes to stands clear of the fades. */
+    scroll-padding-block: 64px calc(64px + var(--gone-below));
+    mask-image: linear-gradient(
+      transparent,
+      #000 calc(58px * var(--more-above, 0)),
+      #000 calc(100% - (58px + var(--gone-below)) * var(--more-below, 0)),
+      transparent calc(100% - var(--gone-below) * var(--more-below, 0))
+    );
+  }
+  /* Its last words are gone 25px above + New chapter's. */
+  .contents-rail:has(> .new-chapter) .contents-list {
+    --gone-below: 12px;
   }
   /* A long title wraps, as on the sheet. From the top, not centred, so the page number keeps to the first line;
-     it shares that line's height, so a line of 23px in 36px stands where a centred one would. */
+     it shares that line's height, so a line of 22px in 36px stands where a centred one would. */
   .contents-rail .contents-row {
     align-items: flex-start;
     gap: 12px;
-    min-height: 36px;
-    padding: 6.5px 12px;
+    padding: 7px 12px 7px 20px;
     border-radius: 18px;
-    line-height: 23px;
-    color: var(--text);
   }
-  .contents-rail .contents-row:hover,
-  .contents-rail .contents-row[aria-current='true'] {
-    color: var(--title);
+  .contents-rail .contents-page {
+    line-height: 22px;
   }
   .contents-rail .contents-remove {
     padding: 0 12px;
   }
-  /* Under the chapters, on the rail's line; it stays in reach while a long list scrolls. */
+  /* A row of its own, 12px under the chapters and on the names' line; it stays in reach while a long list scrolls. */
   .contents-rail .new-chapter {
     flex: none;
     align-self: flex-start;
-    margin-top: 8px;
+    margin: 12px 0 0 20px;
+    padding: 7px 0;
     font-size: 15px;
-    line-height: normal;
-  }
-  .contents-rail .new-chapter-mark {
-    margin-right: 0.25em;
+    line-height: 22px;
   }
   /* On a page the line keeps to the rail's rows, and wraps; it never reaches the text. */
   .page-screen .line {
@@ -2653,15 +3482,13 @@ button.count[aria-expanded='true'] {
     max-width: var(--measure-px);
     bottom: 23px;
   }
-  /* A line in the rail stands 12px above *+ New chapter*, which a long book holds at the rail's foot (24px up, 31px tall). */
+  /* A line in the rail stands 12px above *+ New chapter*, which a long book holds at the rail's foot (28px up, 36px tall). */
   .page-screen:has(.contents-rail:not([data-folded]) .new-chapter) .line:not(.calm) {
-    bottom: calc(24px + 31px + 12px);
+    bottom: calc(28px + 36px + 12px);
   }
   /* A long list can still scroll its last rows clear of the line. The room is out of flow, so nothing in
-     the rail moves when the line comes: it holds the line's two lines and the 12px above them. */
-  .page-screen:has(> .line) .contents-rail .contents-list {
-    scroll-padding-bottom: 72px;
-  }
+     the rail moves when the line comes: it holds the line's two lines and the 12px above them. The list's scroll padding
+     already keeps a row the keyboard goes to above it. */
   .page-screen:has(> .line) .contents-rail .contents-line:last-child::after {
     content: '';
     position: absolute;
@@ -2669,19 +3496,36 @@ button.count[aria-expanded='true'] {
     width: 1px;
     height: 72px;
   }
-  /* Write's menu drops under it, right-aligned to it, never over it. */
-  .write-menu-anchor {
+  .write-shape {
+    height: 30px;
+    padding: 0 15px;
+    border-radius: 15px;
+    font-size: 14px;
+  }
+  /* Write's menu drops under it, on its middle, never over it. */
+  .write-anchor {
     position: relative;
   }
   .write-menu {
     position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
+    top: calc(100% + 3px);
+    left: calc(50% - 100px);
+    width: 200px;
     z-index: 5;
     display: flex;
     flex-direction: column;
-    padding: 6px;
-    border-radius: 18px;
+    padding: 7px;
+    border-radius: 20px;
+  }
+}
+@media (min-width: 700px) and (max-width: 1039px) {
+  .pieces {
+    width: 684px;
+  }
+}
+@media (min-width: 700px) and (max-width: 779px) {
+  .pieces {
+    width: 426px;
   }
 }
 @media (min-width: 700px) {
@@ -2926,7 +3770,7 @@ button.count[aria-expanded='true'] {
   .moment-bar,
   .moment-bar[data-state='nothing'] {
     right: auto;
-    left: calc(var(--side) + var(--measure-px) / 2 - 179px);
+    left: calc(50% - 179px);
     bottom: calc(var(--rise) + 20px);
     width: 358px;
   }

@@ -16,19 +16,3 @@ export function useScrolled(scroller?: RefObject<HTMLElement | null>): boolean {
   }, [scroller])
   return scrolled
 }
-
-/** Whether an element has scrolled up under the head (the top `head` px of its scroller), as a big title does. */
-export function useGoneUnder(el: RefObject<HTMLElement | null>, scroller: RefObject<HTMLElement | null>, head: number): boolean {
-  const [gone, setGone] = useState(false)
-  useEffect(() => {
-    const target = el.current
-    if (!target) return
-    const io = new IntersectionObserver(([entry]) => setGone(!!entry && !entry.isIntersecting && entry.boundingClientRect.top < head), {
-      root: scroller.current,
-      rootMargin: `-${head}px 0px 0px 0px`,
-    })
-    io.observe(target)
-    return () => io.disconnect()
-  }, [el, scroller, head])
-  return gone
-}

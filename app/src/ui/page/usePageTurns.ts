@@ -83,7 +83,8 @@ export function usePageTurns({ screen, viewport, bookTitle, editor, pager, cover
     }
 
     const onKey = (e: KeyboardEvent): void => {
-      if (now.current.covered) return
+      // For a moment after another section opens, the page left still listens: the key is not for it.
+      if (now.current.covered || !el.isConnected) return
       // Alt + ← / → alone: with Shift, ⌘ or Ctrl too they move or select by word, as the system does.
       const alt = e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey
       if (e.key === 'PageDown' || (alt && e.key === 'ArrowRight')) turn(1, e.shiftKey)

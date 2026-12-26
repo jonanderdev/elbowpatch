@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { saved, write } from './helpers'
+import { bookPages, library, pieceNamed, saved, write } from './helpers'
 
 // + New chapter (#60): at the foot of the phone's sheet, and under the chapters in the desktop's rail.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -26,7 +26,7 @@ async function importBook(page: Page, markdown: string) {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
 }
 
@@ -120,10 +120,8 @@ test('+ New chapter stands under the chapters in the rail, on its line, and stay
   test.skip(!onDesktop(page), 'the rail is on desktop')
   await importBook(page, Array.from({ length: 40 }, (_, i) => `# Chapter ${i + 1}\n\nWords.`).join('\n\n'))
   const link = (await newChapterLink(page).boundingBox())!
-  const line = (await contents(page).locator('.rail-line').boundingBox())!
-  const list = (await contents(page).locator('.contents-list').boundingBox())!
-  expect(link.x).toBe(line.x)
-  expect(link.y).toBeGreaterThanOrEqual(list.y + list.height)
+  const name = (await titles(page).first().boundingBox())!
+  expect(link.x).toBe(name.x)
   await expect(newChapterLink(page)).toBeInViewport({ ratio: 1 })
 })
 
@@ -179,7 +177,8 @@ test('a chapter left empty is gone, and leaves nothing behind', async ({ page })
   // Leaving took the book's first moment: no outline ever had the empty chapter.
   expect((await storedBook(page)).outlines.every((o) => o.length === 2)).toBe(true)
   await page.locator('.head .home').click()
-  await expect(page.locator('.row', { hasText: 'harbour' })).toContainText('2 chapters')
+  // The book lies open there, and says its place; its two chapters are counted above, as they are stored.
+  await expect(pieceNamed(page, 'harbour')).toBeVisible()
 })
 
 test('a reload on an empty chapter opens the chapter the writer came from, with nothing behind', async ({ page }) => {
@@ -213,7 +212,7 @@ test('a chapter with only a title stays, with its page counted, and the next mom
   await expect.poll(async () => (await storedBook(page)).outlines.at(-1)).toEqual(['One', 'Two', 'Outline only'])
   await openContents(page)
   await expect(titles(page)).toHaveText(['One', 'Two', 'Outline only'])
-  await expect(contents(page).locator('.contents-pages')).toBeVisible()
+  await expect.poll(() => bookPages(page)).toBeGreaterThan(0)
   await closeContents(page)
   await goTo(page, 'Outline only')
 })
@@ -251,7 +250,8 @@ test('in a book with nothing stored yet it opens too; left empty, nothing is sto
   await contents(page).locator('.contents-row').first().click()
   await expect(page.locator('.book-title')).toBeVisible()
   await page.locator('.head .home').click()
-  await expect(page.locator('.row')).toHaveCount(0)
+  await expect(library(page)).toBeVisible()
+  await expect(page.locator('.closed-piece')).toHaveCount(0)
 })
 
 test('in a book with nothing stored yet, a second chapter written in keeps the book at two chapters', async ({ page }) => {

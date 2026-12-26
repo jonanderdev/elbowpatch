@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { openTools, saved, TO_END, TO_START, write } from './helpers'
+import { lastPiece, library, openTools, pieceNamed, saved, TO_END, TO_START, write } from './helpers'
 
 const PARAGRAPH =
   'Nobody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say.'
@@ -25,6 +25,25 @@ const pageLabel = (page: Page) => page.locator('.page-button').getAttribute('ari
 const pageNow = async (page: Page) => Number((await pageLabel(page))?.match(/^Page (\d+) of/)?.[1])
 const onPage = (page: Page, n: string | number) => expect(page.locator('.page-button')).toHaveAttribute('aria-label', new RegExp(`^Page ${n} of `))
 
+test('the desktop head says an essay’s words alone, and a screen reader hears the page too', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'a phone’s tools bar says the page')
+  await newEssay(page)
+  await page.keyboard.type('Four words are here.')
+  await expect(page.locator('.head-tools .count > [aria-hidden]')).toHaveText('4 words')
+  await expect(page.locator('.head-tools .count .visually-hidden')).toHaveText('Page 1 of 1, 4 words')
+})
+
+test('the desktop head’s tools stand as drawn: 8px from the words to the line, the last icon 44px in', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'a phone’s tools are in its bar')
+  await newEssay(page)
+  const tools = page.locator('.head-tools')
+  const words = (await tools.locator('.count > [aria-hidden]').boundingBox())!
+  const line = (await tools.locator('.bar-separator').boundingBox())!
+  expect(line.x - (words.x + words.width)).toBeCloseTo(8, 0)
+  const last = (await tools.getByRole('button').last().boundingBox())!
+  expect(page.viewportSize()!.width - (last.x + last.width / 2)).toBeCloseTo(44, 0)
+})
+
 test('what is typed is there after a reload', async ({ page }) => {
   await newEssay(page)
   await page.keyboard.type('Some *italic* and **bold** words.')
@@ -41,10 +60,10 @@ test('leaving the page saves at once', async ({ page }) => {
   await newEssay(page)
   await page.keyboard.type('Written just before leaving.')
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText('Written just before leaving.')
+  await expect(library(page)).toBeVisible()
   await page.reload()
-  await page.goto('./#/')
-  await expect(page.locator('.continue')).toContainText('Written just before leaving.')
+  await lastPiece(page).click()
+  await expect(page.locator('.body')).toContainText('Written just before leaving.')
 })
 
 test('a long text pages instead of scrolling, and the caret stays in view', async ({ page }) => {
@@ -533,6 +552,8 @@ test("← and → across a page break never leave the caret where it is painted 
   ] as const) {
     for (let i = 0; i < steps; i++) {
       await page.keyboard.press(key)
+      // As quick as a key held down, no quicker: ten in a few milliseconds can outrun the browser's word that the caret moved.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
       await expect.poll(atBadBreak, { message: `after ${key}` }).toBe(false)
     }
     expect(await letterPage(), `${key} crosses the break`).toBe(to)
@@ -553,7 +574,7 @@ test('a piece left while writing opens with the caret where it was, ready to typ
   await page.keyboard.type('HERE')
   await saved(page, 'HERE')
   await page.locator('.head .home').click()
-  await page.locator('.continue').click()
+  await lastPiece(page).click()
   await expect(page.locator('.body')).toBeFocused()
   await page.keyboard.type('NOW')
   await expect(page.locator('.body p').nth(1)).toContainText('HERENOW')
@@ -627,11 +648,11 @@ test('a book opens on its title page; chapter 1 begins on the next', async ({ pa
   await expect(page.locator('.running-head')).toHaveCount(0)
   await saved(page, 'The boats came in.')
   await page.locator('.head .home').click()
-  // The title page and chapter 1's: the pages as laid out on this kind of screen.
-  await expect(page.locator('.row', { hasText: 'The Long Winter' })).toContainText('1 chapter · 2 pages')
+  // The book lies open in the library, at the page left: its chapter's opening, after the title page.
+  await expect(pieceNamed(page, 'The Long Winter')).toContainText('Page 2 of 2')
   await page.reload()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'The Long Winter' }).click()
+  await pieceNamed(page, 'The Long Winter').click()
   await expect(page.locator('.book-title')).toHaveText('The Long Winter')
   await expect(page.locator('.subtitle')).toHaveText('a novel in four seasons')
   await expect(page.locator('.chapter-opening')).toHaveText('Salt on the windows')
@@ -663,7 +684,7 @@ test('a journal opens on its title page, named there; the first day begins on th
   await page.keyboard.type('I dreamt of the sea.')
   await saved(page, 'I dreamt of the sea.')
   await page.locator('.head .home').click()
-  await expect(page.locator('.row', { hasText: 'Dream journal' })).toBeVisible()
+  await expect(pieceNamed(page, 'Dream journal')).toBeVisible()
 })
 
 test('the folio says the page, and stands aside while the tools bar says it', async ({ page }) => {
@@ -695,15 +716,15 @@ test('§ and the tools: text edge on a phone, the head within the frame on deskt
   const t = (await tools.boundingBox())!
   const frame = Math.max(0, (width - 2560) / 2)
   expect(Math.abs(home.x - (frame + 20))).toBeLessThan(3)
-  // The last icon's box ends 10px in, its ink 18px, as in the Figma frames.
-  expect(Math.round(width - (t.x + t.width))).toBe(Math.round(frame + 10))
+  // The group ends 20px in, as the path starts, with 6px inside it (the Brilliant frames).
+  expect(Math.round(width - (t.x + t.width))).toBe(Math.round(frame + 20))
   // At an iMac 27" (2560 wide) they are at the edges; on anything wider, within the frame.
   for (const w of [2560, 3440]) {
     await page.setViewportSize({ width: w, height: 1200 })
     await page.waitForTimeout(100)
     const h = (await page.locator('.head .home').boundingBox())!
     const b = (await tools.boundingBox())!
-    expect(Math.round(b.x + b.width - h.x)).toBe(2560 - 30)
+    expect(Math.round(b.x + b.width - h.x)).toBe(2560 - 40)
   }
 })
 
@@ -798,7 +819,7 @@ test('a piece opens straight at the place it was left, with no frame of page 1 f
     }
     requestAnimationFrame(tick)
   })
-  await page.locator('.row', { hasText: 'Long one' }).click()
+  await pieceNamed(page, 'Long one').click()
   await page.waitForTimeout(900)
   const shown = await page.evaluate(() => (window as unknown as { shown: string[] }).shown)
   expect(shown.length).toBeGreaterThan(0)
@@ -871,25 +892,15 @@ test('at a normal size nothing scrolls the window, and the library covers the pa
       return r.scrollHeight <= r.clientHeight && r.scrollWidth <= r.clientWidth
     })
   expect(await fits()).toBe(true)
-  // The head's count: on desktop the library draws nothing where it was (its own icons sit further right).
-  const head = (await page.locator('.head-tools .count').boundingBox())!
   await page.locator('.head .home').click()
   await expect(page.locator('.library')).toBeVisible()
   expect(await fits()).toBe(true)
-  // Nothing of the page shows through: on desktop, where its tools were, the library has
-  // only its background. (Checked by pixels: the covered page is inert, so hit-testing skips it.)
-  if (page.viewportSize()!.width < 700) return
-  await page.waitForTimeout(300)
-  const shot = await page.screenshot({ clip: head, animations: 'disabled' })
-  const flat = await page.evaluate(async (b64) => {
-    const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
-    const c = new OffscreenCanvas(bm.width, bm.height).getContext('2d')!
-    c.drawImage(bm, 0, 0)
-    const d = c.getImageData(0, 0, bm.width, bm.height).data
-    for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i]! - d[0]!) + Math.abs(d[i + 1]! - d[1]!) + Math.abs(d[i + 2]! - d[2]!) > 24) return false
-    return true
-  }, shot.toString('base64'))
-  expect(flat, "the page's tools show through the library").toBe(true)
+  // Nothing of the page shows through: the library looks the same with the page there and gone. (Checked by
+  // pixels: the covered page is inert, so hit-testing skips it.)
+  await expect(page.locator('.library')).toHaveCSS('opacity', '1')
+  const covering = await page.screenshot({ animations: 'disabled' })
+  await page.addStyleTag({ content: '.page-screen { visibility: hidden !important }' })
+  expect(covering.equals(await page.screenshot({ animations: 'disabled' })), 'the page shows through the library').toBe(true)
 })
 
 test('in a window smaller than the page, the head stands on its strip and the folio scrolls with the page', async ({ page }) => {
@@ -1158,14 +1169,14 @@ test('a journal opened again lands on today, not its title page', async ({ page 
   await page.keyboard.type('A first line.')
   await saved(page, 'A first line.')
   await page.locator('.head .home').click()
-  await page.locator('.row', { hasText: 'Thoughts' }).last().click()
+  await pieceNamed(page, 'Thoughts').click()
   await expect(page.locator('.body')).toContainText('A first line.')
   await onPage(page, '2')
   // From a reload too, read rather than written.
   await page.reload()
   await onPage(page, '2')
   await page.locator('.head .home').click()
-  await page.locator('.row', { hasText: 'Thoughts' }).last().click()
+  await pieceNamed(page, 'Thoughts').click()
   await onPage(page, '2')
   // Turned back to the title page and left there, it still opens on today.
   await page.locator('.body').blur()
@@ -1173,7 +1184,7 @@ test('a journal opened again lands on today, not its title page', async ({ page 
   await page.keyboard.press('PageUp')
   await onPage(page, '1')
   await page.locator('.head .home').click()
-  await page.locator('.row', { hasText: 'Thoughts' }).last().click()
+  await pieceNamed(page, 'Thoughts').click()
   await onPage(page, '2')
   // And after a reload, its place kept at the day's very start.
   await page.keyboard.press('PageUp')

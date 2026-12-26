@@ -57,12 +57,12 @@ export const unsaved = {
   /**
    * Keeps words for a section, unless what is kept there already is newer
    * than `since` (when this page read its text): an older save must not
-   * replace newer words.
+   * replace newer words. `at`: when they were written, if not now.
    */
-  keep(u: Omit<Unsaved, 'at'>, since: number = Date.now()): void {
+  keep(u: Omit<Unsaved, 'at'>, since: number = Date.now(), at: number = Date.now()): void {
     const there = unsaved.get(u.sectionId)
     if (there && there.at > since && there.markdown !== u.markdown) return
-    const entry: Unsaved = { ...u, at: Date.now() }
+    const entry: Unsaved = { ...u, at }
     try {
       localStorage.setItem(PREFIX + u.sectionId, JSON.stringify(entry))
       memory.delete(u.sectionId)
@@ -81,6 +81,19 @@ export const unsaved = {
     try {
       localStorage.removeItem(PREFIX + sectionId)
     } catch {}
+    changed()
+  },
+  /** The piece has a newer name than any typed on its page and waiting here: only the words, and its chapters' titles, still wait. */
+  renamed(piece: Pick<Piece, 'id' | 'kind'>): void {
+    for (const u of read()) {
+      if (u.pieceId !== piece.id || (piece.kind === 'essay' ? u.title === null : !u.bookTitle)) continue
+      const entry: Unsaved = piece.kind === 'essay' ? { ...u, title: null } : { ...u, bookTitle: null }
+      if (memory.has(u.sectionId)) memory.set(u.sectionId, entry)
+      else
+        try {
+          localStorage.setItem(PREFIX + u.sectionId, JSON.stringify(entry))
+        } catch {}
+    }
     changed()
   },
   get(sectionId: string): Unsaved | undefined {

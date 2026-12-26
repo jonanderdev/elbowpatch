@@ -181,7 +181,6 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
     settings,
     keyboard: false,
     short: !nothing,
-    rail: book && !phone && !settings.railFolded,
     onRelayout: (p) => rail.laidOut(p.g.side),
     say: (at, total) => pageLine(at + 1, total) || 'Page turned',
   })
@@ -293,13 +292,16 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
 
   // Read when a key comes; re-attached on each render, an Escape could reach the listener from before it.
   const back = useRef(leave)
-  back.current = leave
+  back.current = () => {
+    // What is open closes first: a rail opened over the text.
+    if (!(railed && rail.letGo())) leave()
+  }
   const gone = useRef(leaving)
   gone.current = leaving
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      // Already answered: the rail lets go of the focus first. And once left, Escape is the page's.
-      if (e.key !== 'Escape' || e.defaultPrevented || gone.current) return
+      // Already answered: the rail lets go of the focus first. And once left, Escape is the page's. A held key is not a press.
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || gone.current) return
       e.preventDefault()
       back.current()
     }
@@ -410,7 +412,6 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
         {book && !phone && list ? (
           <ContentsRail
             chapters={list.chapters}
-            {...(list.pages !== undefined && { pages: list.pages })}
             current={sectionId}
             removable={NONE}
             still={!asItWas}
