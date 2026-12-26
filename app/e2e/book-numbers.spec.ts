@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools } from './helpers'
+import { bookPages, caretToEnd, openTools } from './helpers'
 
 // Page numbers count the whole book (#59), on a phone and on desktop, each with its own counts.
 
@@ -123,7 +123,7 @@ const laidOut = (page: Page) =>
 /** Contents as it reads on an open page, which counts the chapter on it as laid out, against the counts given. */
 async function contentsAgree(page: Page, [one, two, three]: number[]) {
   const list = await contents(page)
-  await expect(list.locator('.contents-pages')).toHaveText(`${one! + two! + three!} pages`)
+  await expect.poll(() => bookPages(page)).toBe(one! + two! + three!)
   await expect(list.locator('.contents-page')).toHaveText(['1', String(one! + 1), String(one! + two! + 1)])
 }
 
@@ -246,7 +246,7 @@ test('Contents agrees with the folio and the tools', async ({ page }) => {
   const [one, two, three] = await counts(page)
   await reopenIn(page, 2)
   const list = await contents(page)
-  await expect(list.locator('.contents-pages')).toHaveText(`${one! + two! + three!} pages`)
+  await expect.poll(() => bookPages(page)).toBe(one! + two! + three!)
   await expect(list.locator('.contents-page')).toHaveText(['1', String(one! + 1), String(one! + two! + 1)])
 })
 
@@ -255,19 +255,19 @@ test('open Contents fills in as the chapters are measured, and empties and fills
   await importBook(page, BOOK)
   await reopenIn(page, 0)
   const list = await contents(page)
-  await expect(list.locator('.contents-pages')).toHaveCount(0)
+  expect(await bookPages(page)).toBeUndefined()
   await expect(list.locator('.contents-page')).toHaveCount(2)
 
   await letIdleRun(page)
   const small = await counts(page)
-  await expect(list.locator('.contents-pages')).toHaveText(`${sum(small)} pages`)
+  await expect.poll(() => bookPages(page)).toBe(sum(small))
   await expect(list.locator('.contents-page')).toHaveCount(3)
 
   // The rail stays open beside the text; on a phone the sheet goes with the tools, and comes back.
   await textSize(page, 'Large')
   await expect.poll(async () => sum(await counts(page))).toBeGreaterThan(sum(small))
-  const again = await contents(page)
-  await expect(again.locator('.contents-pages')).toHaveText(`${sum(await counts(page))} pages`)
+  await contents(page)
+  await expect.poll(() => bookPages(page)).toBe(sum(await counts(page)))
 })
 
 test('no number shows while an earlier chapter is not counted, and each comes back once it is', async ({ page }) => {

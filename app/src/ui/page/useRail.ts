@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
-import { RAIL_WIDTH } from '../../page/pager'
 import { update, useSettings } from '../stores/settings'
+
+/** The rail's width (DESIGN.md, Layout). */
+const RAIL_WIDTH = 336
 
 /** The last layout's answer: each chapter opens a new page, which must not start from a guess and slide. */
 let roomLastSeen: boolean | undefined
@@ -16,8 +18,8 @@ export interface Rail {
 
 /**
  * Whether the rail is open. Open or folded is remembered on this device. Where the window has room for
- * it, it takes its place and the page centres right of it (geometry). Where it has none it starts folded,
- * and opens over the text for this page alone.
+ * it, it stands beside the text, which is centred on the window either way. Where it has none it starts
+ * folded, and opens over the text for this page alone.
  */
 export function useRail(): Rail {
   const { railFolded } = useSettings()
