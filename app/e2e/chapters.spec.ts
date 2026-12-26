@@ -731,13 +731,15 @@ test('the open chapter has a thin line under its name, as wide as the name, and 
   expect(await look(chapter(page, 'One'))).toMatchObject({ name: TITLE, number: TITLE, fill: CLEAR, line: null })
 })
 
-test('on a phone the chapters start where the frame draws them, 110px down', async ({ page }) => {
+test('on a phone the chapters start where the frame draws them, 109px down and 32px in', async ({ page }) => {
   phoneOnly(page)
   await importBook(page, THREE)
   await openChapter(page, 'Two')
   await runningHead(page).click()
   await expect(contents(page).locator('.contents-pages')).toBeVisible()
-  expect((await rows(page).first().boundingBox())!.y).toBeCloseTo(110, 1)
+  // The sheet at 56, 18 above the book's name, and 35 of it: the sheet's outline is drawn inside it, and adds nothing.
+  expect((await rows(page).first().boundingBox())!.y).toBeCloseTo(109, 1)
+  expect((await rows(page).first().locator('.contents-title').boundingBox())!.x).toBeCloseTo(32, 1)
 })
 
 test('the rail is words on the page: no edge, rows with no space between them, names 40px in, + New chapter 12px under', async ({ page }) => {

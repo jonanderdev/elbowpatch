@@ -1534,7 +1534,8 @@ button.count[aria-expanded='true'] {
   max-height: calc(var(--visible-height, 100dvh) - 136px - var(--rise));
   overflow: hidden;
   gap: 0;
-  padding: 18px 10px 16px;
+  /* 18px, 10px and 16px, less the 1px edge, which the frame draws inside them. */
+  padding: 17px 9px 15px;
 }
 .contents .sheet-title {
   flex: none;
