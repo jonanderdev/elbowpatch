@@ -65,7 +65,10 @@ export async function saved(page: Page, words: string): Promise<void> {
 export const library = (page: Page): Locator => page.locator('.library')
 
 /** A piece in the library, by its title; pressed, it opens at the writer's place. */
-export const pieceNamed = (page: Page, title: string): Locator => page.locator('.closed-piece', { hasText: title })
+export const pieceNamed = (page: Page, title: string): Locator => page.locator('.closed-piece', { has: page.locator('.object-title', { hasText: title }) })
+
+/** The first lines on an essay's sheets in the library. */
+export const firstLines = (page: Page, title: string): Locator => pieceNamed(page, title).locator('.first-lines')
 
 /** The piece written in last. */
 export const lastPiece = (page: Page): Locator => page.locator('.closed-piece').first()

@@ -1308,10 +1308,72 @@ button.count[aria-expanded='true'] {
   border: 1px solid var(--sheet-edge);
   border-radius: inherit;
 }
-.essay-sheets .object-title {
+/* The title, and the first lines under it. */
+.sheet-words {
+  position: absolute;
   left: 13.02%;
   top: 10.19%;
   width: 75%;
+  height: 88.68%;
+  overflow: hidden;
+}
+/* Over the fade: only the lines thin out, however far down a long title reaches. */
+.essay-sheets .object-title {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+/* A picture of the text, larger on the larger sheets (DESIGN.md, Type), in the page's own shapes. Text settings do not reach it. */
+.sheet-top {
+  container-type: inline-size;
+}
+.first-lines {
+  display: block;
+  /* 8px under the title's last line, whose own room for descenders (0.11em of 19px) counts. */
+  margin-top: 5.9px;
+  font-size: 5.5px;
+  /* The cut the frames draw: at its own size the font would widen to be legible, and look less like a page. */
+  font-variation-settings: 'opsz' 14;
+  line-height: 1.55;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 136px) {
+  .first-lines {
+    font-size: 7px;
+  }
+}
+.first-lines > span {
+  display: block;
+  margin-bottom: 0.79em;
+}
+.first-lines em,
+.first-lines .quote {
+  font-family: 'EB Garamond', serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.17em;
+  line-height: 1;
+}
+.first-lines strong {
+  font-weight: 600;
+}
+.first-lines .quote {
+  font-size: 1.36em;
+  line-height: 1.32;
+  text-align: center;
+}
+.first-lines .quote em {
+  font-size: 1em;
+  font-style: normal;
+}
+/* They thin out into the sheet towards its foot. */
+.sheet-top::after {
+  content: '';
+  position: absolute;
+  inset: 59.75% 1px 0.63%;
+  background: linear-gradient(transparent, var(--sheet) 62%);
 }
 
 /* After the last piece. */
