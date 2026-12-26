@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, pieceNamed, saved } from './helpers'
+import { bookPages, caretToEnd, openTools, pieceNamed, saved } from './helpers'
 
 // Bring chapter back (#91): a chapter's words, or a chapter removed since, back into the book.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -241,8 +241,7 @@ test('a chapter removed since returns in its old place with its old title, in a 
   await expect(rowsOf(page)).toHaveText([/^One/, /^Two/, /^Three/])
   await expect(rowsOf(page).nth(1)).toHaveAttribute('aria-current', 'true')
   // The counts follow: three chapters again, and pages once the chapter that came back has been laid out.
-  if (onDesktop(page)) await expect(contents(page).locator('.rail-line')).toContainText('3 chapters')
-  await expect(contents(page).locator('.contents-pages')).toHaveText(/^\d+ pages?$/, { timeout: 15000 })
+  await expect.poll(() => bookPages(page), { timeout: 15000 }).toBeGreaterThan(0)
   const piece = (await stored<{ words: Record<string, number>; sections: { sectionId: string }[] }>(page, 'pieces'))[0]!
   expect(piece.words[piece.sections[1]!.sectionId]).toBe(1)
   await closeSheet(page)

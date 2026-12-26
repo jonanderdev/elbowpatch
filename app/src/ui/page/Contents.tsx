@@ -1,8 +1,9 @@
-import { type ReactElement, type ReactNode, type RefObject, useEffect, useRef } from 'react'
+import { type ReactElement, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import type { ContentsChapter } from '../../domain/pieces'
 import { number } from '../../domain/words'
 import { Icon } from '../components/Icon'
 import { showCurrent } from './showCurrent'
+import { useListFades } from './useListFades'
 
 interface ContentsListProps {
   chapters: ContentsChapter[]
@@ -20,7 +21,7 @@ interface ContentsListProps {
 const REMOVED = 'removed since'
 
 /**
- * The book's chapters, each with the page it starts on once that is known, the current one tinted
+ * The book's chapters, each with the page it starts on once that is known, the current one with a line under its name
  * (DESIGN.md, Books and chapters). It knows nothing of what holds it: the phone's sheet, or the rail.
  */
 export function ContentsList({ chapters, current, removable, still, onOpen, onRemove }: ContentsListProps): ReactElement {
@@ -30,8 +31,13 @@ export function ContentsList({ chapters, current, removable, still, onOpen, onRe
         const goes = removable.has(c.sectionId)
         return (
           <li key={c.sectionId} className="contents-line">
-            <button type="button" className="contents-row" aria-current={c.sectionId === current ? 'true' : undefined} onClick={() => onOpen(c.sectionId)}>
-              <span className="contents-title">{c.title.trim() || 'Untitled'}</span>
+            <button
+              type="button"
+              className="list-choice contents-row"
+              aria-current={c.sectionId === current ? 'true' : undefined}
+              onClick={() => onOpen(c.sectionId)}
+            >
+              <span className="list-name contents-title">{c.title.trim() || 'Untitled'}</span>
               {c.removed ? (
                 <span className="contents-page">{REMOVED}</span>
               ) : goes || c.startPage === undefined ? null : (
@@ -55,7 +61,7 @@ export function ContentsList({ chapters, current, removable, still, onOpen, onRe
 export function NewChapter({ onAdd }: { onAdd(): void }): ReactElement {
   return (
     <button type="button" className="text-link strong new-chapter" onClick={onAdd}>
-      <span className="new-chapter-mark">+</span> New chapter
+      + New chapter
     </button>
   )
 }
@@ -115,8 +121,6 @@ export function ContentsSheet({
 
 interface ContentsRailProps extends ContentsListProps {
   open: boolean
-  /** The book's pages, once every chapter's are known. */
-  pages?: number
   /** Escape, from inside it. */
   onLeave(): void
   /** What stands under the chapters: *+ New chapter*, in a window that is writing. */
@@ -126,15 +130,17 @@ interface ContentsRailProps extends ContentsListProps {
 export const RAIL_ID = 'contents-rail'
 
 /**
- * Contents on desktop: the rail, which folds away, and the text centres in what it leaves (DESIGN.md, Layout). Folded,
+ * Contents on desktop: the rail, words beside a page that stays where it is, open or folded (DESIGN.md, Layout). Folded,
  * it stays out of the way of the keyboard and of a screen reader.
  */
-export function ContentsRail({ chapters, current, removable, still, pages, open, onOpen, onRemove, onLeave, children }: ContentsRailProps): ReactElement {
+export function ContentsRail({ chapters, current, removable, still, open, onOpen, onRemove, onLeave, children }: ContentsRailProps): ReactElement {
   const ref = useRef<HTMLElement>(null)
-  // A new page opens for each chapter, so a long list starts at the current one; and again on opening.
-  useEffect(() => {
-    if (open) showCurrent(ref.current)
+  // A new page opens for each chapter, so a long list starts at the current one; and again on opening. Before paint, so
+  // it is never seen to jump there.
+  useLayoutEffect(() => {
+    if (open) showCurrent(ref.current, true)
   }, [open])
+  useListFades(ref)
   return (
     <nav
       ref={ref}
@@ -150,15 +156,6 @@ export function ContentsRail({ chapters, current, removable, still, pages, open,
         onLeave()
       }}
     >
-      <p className="rail-line">
-        {`${number(chapters.length)} ${chapters.length === 1 ? 'chapter' : 'chapters'}`}
-        {pages === undefined ? null : (
-          <>
-            {' · '}
-            <span className="contents-pages">{pagesWord(pages)}</span>
-          </>
-        )}
-      </p>
       <ContentsList chapters={chapters} current={current} removable={removable} still={still} onOpen={onOpen} onRemove={onRemove} />
       {children}
     </nav>

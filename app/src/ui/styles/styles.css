@@ -1560,6 +1560,33 @@ button.count[aria-expanded='true'] {
   text-underline-offset: 3px;
 }
 
+/* The current one in a list (DESIGN.md, Control): .list-choice is the button, .list-name the name in it. Grey at rest; the
+   title colour when it is chosen, pressed or under the pointer; and under the name of the current one, a line. Never a fill. */
+.list-choice {
+  color: var(--secondary);
+}
+.list-choice:active,
+.list-choice[aria-current] {
+  color: var(--title);
+}
+@media (hover: hover) {
+  .list-choice:hover {
+    color: var(--title);
+  }
+}
+.list-name {
+  position: relative;
+}
+/* A border, not a fill, so it stays where the system draws the colours. */
+.list-choice[aria-current] .list-name::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  border-bottom: 1px solid;
+}
+
 /* Contents on a phone: dropped under the head, its list scrolling inside it, so its head and foot
    stay in reach. It ends 12px above the bar at the foot, the tools or the writing bar. */
 .sheet.contents {
@@ -1568,11 +1595,13 @@ button.count[aria-expanded='true'] {
   max-height: calc(var(--visible-height, 100dvh) - 136px - var(--rise));
   overflow: hidden;
   gap: 0;
-  padding: 18px 10px 16px;
+  /* 18px, 10px and 16px, less the 1px edge, which the frame draws inside them. */
+  padding: 17px 9px 15px;
 }
 .contents .sheet-title {
   flex: none;
   padding: 0 10px 10px;
+  line-height: 25px;
 }
 .contents-name {
   min-width: 0;
@@ -1580,6 +1609,7 @@ button.count[aria-expanded='true'] {
 }
 .contents .sheet-aside {
   flex: none;
+  line-height: 19px;
 }
 .contents-list {
   min-height: 0;
@@ -1600,39 +1630,29 @@ button.count[aria-expanded='true'] {
   display: flex;
   align-items: baseline;
   gap: 16px;
-  /* 44px for a thumb, from one line of 21px. */
-  padding: 11.5px 10px;
+  /* 44px for a thumb, from one line of 22px. */
+  padding: 11px 10px;
   border-radius: 10px;
   text-align: left;
   font-size: 15px;
-  line-height: 1.4;
-  color: var(--title);
-  transition: background-color 160ms;
+  line-height: 22px;
 }
-.contents-row:active,
-.contents-row[aria-current='true'] {
-  background: var(--pressed);
-}
-@media (hover: hover) {
-  .contents-row:hover {
-    background: var(--pressed);
-  }
-}
+/* As wide as its words, so the line under the current one is too. */
 .contents-title {
-  flex: 1;
   min-width: 0;
+  margin-right: auto;
   overflow-wrap: anywhere;
 }
 .contents-page {
   flex: none;
   font-size: 13px;
-  color: var(--secondary);
+  line-height: 19px;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .contents-line {
   position: relative;
 }
-/* Each line paints over the one before it: the ring stays over its neighbour's tint. */
+/* Each line paints over the one before it: the ring stays over its neighbour's words. */
 .contents-line:focus-within {
   z-index: 1;
 }
@@ -2318,9 +2338,11 @@ button.count[aria-expanded='true'] {
     line-clamp: 3;
     overflow: hidden;
   }
-  /* Still centred over the column, but clear of the path and the tools (about 330px from each edge),
+  /* Still over the column, but clear of the path and the tools (about 330px from each edge),
      cut with "…" where a narrow window brings them close. */
   .running-head {
+    /* On the window's middle, a journal's too, whose column stands a little right of it. */
+    left: calc(50% - var(--measure-px) / 2);
     padding: 0 max(0px, calc(330px - var(--head-room)));
   }
   .head-tools {
@@ -2587,10 +2609,6 @@ button.count[aria-expanded='true'] {
     /* A hairline, the journal's line: the surface line (DESIGN.md, Layout). Decorative only. */
     border-right: 1px solid var(--surface-line);
   }
-  /* A journal's own margin rule is its line: the rail beside it draws none (DESIGN.md, The journal). */
-  .days-rail {
-    border-right: 0;
-  }
   /* The path and its toggle, on the head's line (DESIGN.md, Layout). Above the rail, which starts under
      them, so the rail never covers its own toggle. */
   .head-path {
@@ -2605,30 +2623,30 @@ button.count[aria-expanded='true'] {
     position: relative;
     top: 0.75px;
   }
-  /* Contents on a book's page. It stands in the head, under the path, and starts under the head's line. */
+  /* Contents or Days beside a page: words on it, with no edge (DESIGN.md, Layout). It stands in the head, under the path,
+     and starts under the head's line. Its colour is the page's, for where it opens over the text. */
   .contents-rail {
     z-index: 0;
     padding: 76px 12px 24px 20px;
+    border-right: 0;
   }
-  .days-month {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  /* Where a long book holds + New chapter, 28px above the window's foot. */
+  .contents-rail:has(> .new-chapter) {
+    padding-bottom: 28px;
   }
   .days-month + .days-month {
     margin-top: 16px;
   }
   .days-month-name {
     margin: 0 0 4px;
+    padding-left: 20px;
     font-size: 13px;
+    line-height: 19px;
     font-style: italic;
     font-weight: 400;
     color: var(--secondary);
   }
   .days-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -2643,44 +2661,55 @@ button.count[aria-expanded='true'] {
   }
   .rail-line {
     flex: none;
-    margin: 0 0 20px;
+    margin: 0 0 16px;
+    padding-left: 20px;
     font-size: 13px;
+    line-height: 19px;
     color: var(--secondary);
   }
-  /* At least 36px; 4px apart, so two tints never touch. */
+  /* 296px of rows, and 6px round them for the focus ring, which puts the list's top on the head's foot, 70px down. Where
+     it goes on past an end it thins out there over 58px, in step with how much is hidden (useListFades). */
   .contents-rail .contents-list {
-    gap: 4px;
-    /* 296px of rows, and the room for the ring either side. */
-    width: 304px;
+    --gone-below: 0px;
+    gap: 0;
+    width: 308px;
+    margin: -6px;
+    padding: 6px;
+    /* A row the keyboard goes to stands clear of the fades. */
+    scroll-padding-block: 64px calc(64px + var(--gone-below));
+    mask-image: linear-gradient(
+      transparent,
+      #000 calc(58px * var(--more-above, 0)),
+      #000 calc(100% - (58px + var(--gone-below)) * var(--more-below, 0)),
+      transparent calc(100% - var(--gone-below) * var(--more-below, 0))
+    );
+  }
+  /* Its last words are gone 25px above + New chapter's. */
+  .contents-rail:has(> .new-chapter) .contents-list {
+    --gone-below: 12px;
   }
   /* A long title wraps, as on the sheet. From the top, not centred, so the page number keeps to the first line;
-     it shares that line's height, so a line of 23px in 36px stands where a centred one would. */
+     it shares that line's height, so a line of 22px in 36px stands where a centred one would. */
   .contents-rail .contents-row {
     align-items: flex-start;
     gap: 12px;
-    min-height: 36px;
-    padding: 6.5px 12px;
+    padding: 7px 12px 7px 20px;
     border-radius: 18px;
-    line-height: 23px;
-    color: var(--text);
   }
-  .contents-rail .contents-row:hover,
-  .contents-rail .contents-row[aria-current='true'] {
-    color: var(--title);
+  .contents-rail .contents-page {
+    line-height: 22px;
   }
   .contents-rail .contents-remove {
     padding: 0 12px;
   }
-  /* Under the chapters, on the rail's line; it stays in reach while a long list scrolls. */
+  /* A row of its own, 12px under the chapters and on the names' line; it stays in reach while a long list scrolls. */
   .contents-rail .new-chapter {
     flex: none;
     align-self: flex-start;
-    margin-top: 8px;
+    margin: 12px 0 0 20px;
+    padding: 7px 0;
     font-size: 15px;
-    line-height: normal;
-  }
-  .contents-rail .new-chapter-mark {
-    margin-right: 0.25em;
+    line-height: 22px;
   }
   /* On a page the line keeps to the rail's rows, and wraps; it never reaches the text. */
   .page-screen .line {
@@ -2693,15 +2722,13 @@ button.count[aria-expanded='true'] {
     max-width: var(--measure-px);
     bottom: 23px;
   }
-  /* A line in the rail stands 12px above *+ New chapter*, which a long book holds at the rail's foot (24px up, 31px tall). */
+  /* A line in the rail stands 12px above *+ New chapter*, which a long book holds at the rail's foot (28px up, 36px tall). */
   .page-screen:has(.contents-rail:not([data-folded]) .new-chapter) .line:not(.calm) {
-    bottom: calc(24px + 31px + 12px);
+    bottom: calc(28px + 36px + 12px);
   }
   /* A long list can still scroll its last rows clear of the line. The room is out of flow, so nothing in
-     the rail moves when the line comes: it holds the line's two lines and the 12px above them. */
-  .page-screen:has(> .line) .contents-rail .contents-list {
-    scroll-padding-bottom: 72px;
-  }
+     the rail moves when the line comes: it holds the line's two lines and the 12px above them. The list's scroll padding
+     already keeps a row the keyboard goes to above it. */
   .page-screen:has(> .line) .contents-rail .contents-line:last-child::after {
     content: '';
     position: absolute;
@@ -2992,7 +3019,7 @@ button.count[aria-expanded='true'] {
   .moment-bar,
   .moment-bar[data-state='nothing'] {
     right: auto;
-    left: calc(var(--side) + var(--measure-px) / 2 - 179px);
+    left: calc(50% - 179px);
     bottom: calc(var(--rise) + 20px);
     width: 358px;
   }

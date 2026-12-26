@@ -353,7 +353,7 @@ test('a journal’s head has the tools alone: its words stand at the day’s foo
   await expect(page.locator('.day-words')).toHaveText('0 words')
 })
 
-test('the rail lists the days under their months, Today first, the open day tinted', async ({ page }) => {
+test('the rail lists the days under their months, Today first, the open day marked', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page)
   await expect(rail(page).locator('.rail-line')).toHaveText('4 days · 3 in October')
@@ -362,10 +362,18 @@ test('the rail lists the days under their months, Today first, the open day tint
   const today = rail(page).locator('.contents-row').first()
   await expect(today.locator('.contents-page')).toHaveText('nothing yet')
   await expect(today).toHaveAttribute('aria-current', 'true')
+  await expect(today).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  // On the name's own line: the days' line, the month and the names all start 40px in, the rows with no space between them.
+  for (const words of [rail(page).locator('.days-month-name').first(), today.locator('.contents-title')]) {
+    expect(await words.evaluate((el) => el.getBoundingClientRect().x + Number.parseFloat(getComputedStyle(el).paddingLeft))).toBe(40)
+  }
+  const first = (await today.boundingBox())!
+  const second = (await rail(page).locator('.contents-row').nth(1).boundingBox())!
+  expect([first.y, first.height, second.y]).toEqual([134, 36, 170])
   await expect(rail(page).locator('.contents-row').nth(1).locator('.contents-page')).toHaveText('4')
 })
 
-test('a day chosen in the rail opens, takes the tint, and its month is the one counted', async ({ page }) => {
+test('a day chosen in the rail opens, takes the line under its name, and its month is the one counted', async ({ page }) => {
   desktopOnly(page)
   await openJournal(page)
   await rail(page)
@@ -530,4 +538,9 @@ test('the Time Machine opens a day with its page where it stood', async ({ page 
   const pager = page.locator('.time-machine .pager')
   await expect(pager).toBeVisible()
   await expect.poll(async () => (await pager.boundingBox())!.x).toBeCloseTo(before.x, 1)
+  // The date and the bar stand on the window's middle, though the text stands a little right of it for the margin rule.
+  for (const what of ['.running-head', '.moment-bar']) {
+    const box = (await page.locator(`.time-machine ${what}`).boundingBox())!
+    expect(box.x + box.width / 2).toBeCloseTo(1440 / 2, 0)
+  }
 })
