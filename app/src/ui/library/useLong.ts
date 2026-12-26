@@ -14,7 +14,9 @@ export function useLong(scroller: RefObject<HTMLElement | null>, shows: string):
     if (!window || !list) return
     const measure = (): void => {
       const links = list.matches('.library-view') ? (list.querySelector('.colophon-links')?.getBoundingClientRect().height ?? 0) : 0
-      setLong(list.getBoundingClientRect().height - links > window.clientHeight + 0.5)
+      // While a piece is renamed, the height a keyboard took from it still counts (useRoom).
+      const held = Number.parseFloat(window.style.getPropertyValue('--held')) || 0
+      setLong(list.getBoundingClientRect().height - links > Math.max(window.clientHeight, held) + 0.5)
     }
     measure()
     const sizes = new ResizeObserver(measure)

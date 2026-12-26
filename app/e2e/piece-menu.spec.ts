@@ -269,7 +269,7 @@ test.describe('held on a phone', () => {
   })
 
   test('a piece partly off the screen comes into view first', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 })
+    await page.setViewportSize({ width: 390, height: 560 })
     const many = Array.from({ length: 9 }, (_, i) => ({ title: `Room ${i + 1}`, kind: 'essay' as const }))
     await seedBook(page, { ...BOOK, others: many })
     const inside = async (title: string) => {
@@ -277,13 +277,13 @@ test.describe('held on a phone', () => {
       // Clear of the head's line, and whole at the foot.
       expect(bar.y).toBeGreaterThanOrEqual(54)
       expect(held.y - bar.y - bar.height).toBeCloseTo(8, 0)
-      expect(caption.y + caption.height).toBeLessThanOrEqual(664)
+      expect(caption.y + caption.height).toBeLessThanOrEqual(560)
       expect(held.x).toBeGreaterThanOrEqual(0)
       expect(held.x + held.width).toBeLessThanOrEqual(390)
     }
     // Its caption is under the foot of the screen.
     const at = await boxOf(pieceNamed(page, 'Room 1'))
-    expect(at.y + at.height).toBeGreaterThan(664)
+    expect(at.y + at.height).toBeGreaterThan(560)
     await page.mouse.click(at.x + 50, at.y + 40, { button: 'right' })
     await inside('Room 1')
     await page.keyboard.press('Escape')

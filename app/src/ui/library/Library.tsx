@@ -21,6 +21,7 @@ import { ExportReminder, exportDue, PutAwayLine, SafariNote, UnsavedLine, Update
 import { OpenPiece } from './OpenPiece'
 import { PieceMenu } from './PieceMenu'
 import { useLong } from './useLong'
+import { useRoom } from './useRoom'
 import { type View, Words } from './Words'
 
 interface Props {
@@ -175,6 +176,7 @@ export function Library({
   else if (restart) said = <UpdateLine onRestart={restart} />
   else if (!emptyKind && exportDue(pieces)) said = <ExportReminder onExport={onExportEverything} onDone={setLine} />
 
+  useRoom(scroller, open ? closed.length : 0, renaming !== null)
   const long = useLong(scroller, empty ? 'nothing' : emptyKind ? 'no kind' : 'pieces')
   const lineBeside = said && (
     <LineBeside phone={phone} over={long}>
@@ -223,7 +225,7 @@ export function Library({
       ) : emptyKind ? (
         <EmptyKind kind={view} onNew={onNew} />
       ) : (
-        <div className="library-view" data-open={open ? '' : undefined}>
+        <div className="library-view" data-open={open ? '' : undefined} data-alone={open && !choosing ? '' : undefined}>
           {open && <OpenPiece {...pieceProps(open)} words={words} />}
           {closed.length > 0 && (
             <ul className={open ? 'pieces in-row' : 'pieces'}>

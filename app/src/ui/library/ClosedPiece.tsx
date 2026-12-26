@@ -5,6 +5,7 @@ import type { Piece } from '../../domain/model'
 import { KINDS } from './NewPiece'
 import { ClosedObject } from './objects'
 import { RenameField } from './RenameField'
+import { shorter } from './shorter'
 import { useFitTitle } from './useFitTitle'
 import { usePress } from './usePress'
 
@@ -36,7 +37,7 @@ export function ClosedPiece(props: {
   const caption = (
     <span className="piece-caption">
       <span className="piece-size">{size}</span>
-      <span>{date}</span>
+      <span>{shorter(date)}</span>
     </span>
   )
 

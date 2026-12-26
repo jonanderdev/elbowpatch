@@ -4,7 +4,6 @@ import type { Block, Span } from '../../domain/markdown'
 import type { Kind, Place } from '../../domain/model'
 import { number, words } from '../../domain/words'
 import { columnOf, lastColumn, type SheetChapter, sheetFlow, showColumn } from '../../page/sheets'
-import { usePhone } from '../components/usePhone'
 
 // The library's objects (DESIGN.md, The library; the design file, Components). The shape says the kind, and
 // nothing is on a closed one but the title, given as children: a line of text, or the field that renames it. An
@@ -108,7 +107,6 @@ export function OpenBook(props: {
   onTitlePage?(titlePage: boolean): void
 }): ReactElement {
   const { at, place, before, first } = props.text
-  const phone = usePhone()
   const spread = useRef<HTMLSpanElement>(null)
   const leftWords = useRef<HTMLSpanElement>(null)
   const [sheets, setSheets] = useState(BLANK)
@@ -116,8 +114,9 @@ export function OpenBook(props: {
   onTitlePage.current = props.onTitlePage
 
   // Before the first paint, so the book is never seen with blank sheets first; again when a face arrives late and
-  // moves the lines, and when the sheets change size. Laid out anew only when what they show has changed.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the place by what finds it, and `phone` for the sheets' size.
+  // moves the lines, and when the sheets change size with the window, which can move the place to another column. Laid
+  // out anew only when what they show has changed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the place by what finds it.
   useLayoutEffect(() => {
     const [across, left] = [spread.current, leftWords.current]
     if (!across || !left) return
@@ -151,9 +150,20 @@ export function OpenBook(props: {
       onTitlePage.current?.(next.left.titlePage)
     }
     lay()
+    let size = `${across.clientWidth} ${across.clientHeight}`
+    const resized = new ResizeObserver(() => {
+      const now = `${across.clientWidth} ${across.clientHeight}`
+      if (now === size) return
+      size = now
+      lay()
+    })
+    resized.observe(across)
     document.fonts.addEventListener('loadingdone', lay)
-    return () => document.fonts.removeEventListener('loadingdone', lay)
-  }, [at?.blocks, at?.title, at?.lang, before?.blocks, before?.title, first, place?.paragraph, place?.offset, place?.snippet, phone])
+    return () => {
+      resized.disconnect()
+      document.fonts.removeEventListener('loadingdone', lay)
+    }
+  }, [at?.blocks, at?.title, at?.lang, before?.blocks, before?.title, first, place?.paragraph, place?.offset, place?.snippet])
 
   const { page } = props
   return (

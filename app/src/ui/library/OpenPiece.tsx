@@ -9,6 +9,7 @@ import { usePhone } from '../components/usePhone'
 import { KINDS } from './NewPiece'
 import { OpenBook, type OpenBookText, type OpenDay, OpenEssay, OpenJournal } from './objects'
 import { RenameField } from './RenameField'
+import { shorter } from './shorter'
 import { usePress } from './usePress'
 
 interface Props {
@@ -72,7 +73,7 @@ export function OpenPiece({
         {whole(
           <>
             <RenameField title={piece.title} className="open-name" onDone={onRenamed} />
-            {!said && <span className="open-place">{place}</span>}
+            {!said && <span className="open-place">{shorter(place)}</span>}
           </>,
         )}
       </div>
@@ -92,7 +93,7 @@ export function OpenPiece({
       {whole(
         <>
           {!said && <span className="open-name">{name}</span>}
-          <span className="open-place">{place}</span>
+          <span className="open-place">{shorter(place)}</span>
         </>,
       )}
     </button>
