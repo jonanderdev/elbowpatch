@@ -1156,11 +1156,16 @@ button.count[aria-expanded='true'] {
   width: 100%;
   text-align: left;
 }
-/* The ring goes round the object, not its caption. */
+/* The ring goes round the object, not its caption, and over all of it: its tilted sheets and its shade reach past its
+   edges, and would lie on a ring of its own. */
 .closed-piece:focus-visible {
   outline: none;
 }
-.closed-piece:focus-visible .object {
+.closed-piece:focus-visible .object::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   outline: 2px solid var(--title);
   outline-offset: 2px;
 }
@@ -1278,10 +1283,6 @@ button.count[aria-expanded='true'] {
   top: 16.98%;
   width: 68.1%;
   text-align: center;
-  /* Room each side for the ellipsis, which hangs past a centred line. */
-  box-sizing: content-box;
-  padding-inline: 6px;
-  margin-inline: -6px;
 }
 
 .essay-sheets {
@@ -1290,21 +1291,32 @@ button.count[aria-expanded='true'] {
 .sheet-under,
 .sheet-top {
   position: absolute;
-  inset: 0;
   background: var(--sheet);
-  border: 1px solid var(--sheet-edge);
   border-radius: 2px;
   box-shadow: var(--shadow-sheet);
 }
+/* Each sheet under the top one is a little smaller, as drawn. */
 .sheet-under {
+  inset: 0.6px 0.82px;
+  border: 1px solid var(--sheet-edge);
   transform: rotate(1.8deg);
 }
 .sheet-under:first-child {
+  inset: 0.98px 1.31px;
   transform: rotate(-3deg);
   box-shadow: var(--shadow-sheets);
 }
 .sheet-top {
+  inset: 0;
   overflow: hidden;
+}
+/* The top sheet's edge, drawn on it, so what it holds is placed from the sheet itself. */
+.sheet-top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--sheet-edge);
+  border-radius: inherit;
 }
 .essay-sheets .object-title {
   left: 13.02%;
@@ -2504,11 +2516,17 @@ button.count[aria-expanded='true'] {
   }
   .library-view::before {
     content: '';
-    flex: 1 0 0;
+    flex: 1 0 24px;
     min-height: 122px;
   }
   .object {
     aspect-ratio: 168 / 230;
+  }
+  .sheet-under {
+    inset: 0.78px 1.07px;
+  }
+  .sheet-under:first-child {
+    inset: 1.26px 1.71px;
   }
   .pieces {
     width: 942px;
@@ -2525,14 +2543,15 @@ button.count[aria-expanded='true'] {
     left: auto;
     right: 0;
   }
+  /* It grows as the room above the pieces does, from the same 24px, so a single row stands in the middle. */
   .library-notes {
-    flex: 1 0 0;
+    flex: 1 0 24px;
     width: 100%;
     max-width: 568px;
     padding-bottom: 24px;
   }
   .library-view .colophon-links {
-    height: 38px;
+    height: 38.6px;
     margin: -16px 0 16px;
     justify-content: center;
   }

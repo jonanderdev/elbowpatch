@@ -65,7 +65,7 @@ const openWord = (page: Page) => page.getByRole('navigation', { name: 'Library' 
 const word = (page: Page, name: string) => page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name, exact: true })
 
 /** A library as it would be stored, without writing each piece. */
-async function shelved(page: Page, titles: string[], kind: 'essay' | 'book' = 'essay') {
+async function shelved(page: Page, titles: string[], kind: 'essay' | 'book' | 'journal' = 'essay') {
   await page.goto('./#/')
   await expect(page.locator('.start.essay')).toBeVisible()
   await page.evaluate(
@@ -166,6 +166,114 @@ test('the pieces stand two across on a phone and four on desktop, and a few in t
   const [one, two] = [await box(page, 'One'), await box(page, 'Two')]
   expect((one.x + two.x + two.width) / 2).toBeCloseTo(width / 2, 0)
   expect(Math.abs(one.y + one.height / 2 - height / 2)).toBeLessThan(60)
+})
+
+test('on desktop a single row stands at the height the frames draw, whichever word is chosen', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'desktop only')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await shelved(page, ['One', 'Two', 'Three'])
+  expect(Math.abs((await box(page, 'One')).y - 290)).toBeLessThan(0.5)
+  await word(page, 'Essays').click()
+  expect(Math.abs((await box(page, 'One')).y - 290)).toBeLessThan(0.5)
+})
+
+test('an essay is as drawn: its title measured from the sheet itself, each sheet under it a little smaller', async ({ page }) => {
+  await shelved(page, ['One'])
+  const { width, title, under } = await pieceNamed(page, 'One')
+    .locator('.object')
+    .evaluate((el) => {
+      const sheet = el.getBoundingClientRect()
+      const t = el.querySelector('.object-title')!.getBoundingClientRect()
+      const size = (s: Element) => {
+        const { width, height } = getComputedStyle(s)
+        return [Number.parseFloat(width).toFixed(1), Number.parseFloat(height).toFixed(1)]
+      }
+      return {
+        width: sheet.width,
+        title: { left: (t.x - sheet.x) / sheet.width, top: (t.y - sheet.y) / sheet.height, width: t.width / sheet.width },
+        under: [...el.querySelectorAll('.sheet-under')].map(size),
+      }
+    })
+  expect(title.left * 168).toBeCloseTo(21.87, 1)
+  expect(title.top * 230).toBeCloseTo(23.43, 1)
+  expect(title.width * 168).toBeCloseTo(126, 1)
+  // Lowest first, as the frames draw them at each size.
+  if (width === 168)
+    expect(under).toEqual([
+      ['164.6', '227.5'],
+      ['165.9', '228.4'],
+    ])
+  if (width === 156)
+    expect(under).toEqual([
+      ['153.4', '212.0'],
+      ['154.4', '212.8'],
+    ])
+})
+
+/** The colours of the screen at these points, as "r,g,b". */
+async function colours(page: Page, points: { x: number; y: number }[]): Promise<string[]> {
+  const png = [...(await page.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' }))]
+  return page.evaluate(
+    async ({ png, points }) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(png)]))
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      canvas.drawImage(image, 0, 0)
+      return points.map(({ x, y }) => [...canvas.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3)].join())
+    },
+    { png, points },
+  )
+}
+
+for (const kind of ['essay', 'book'] as const)
+  test(`the focus ring shows whole round the object: ${kind}`, async ({ page }) => {
+    await shelved(page, ['One', 'Two'], kind)
+    // Whole pixels, so a point is on the ring or off it.
+    await page.addStyleTag({ content: '.pieces { position: fixed; top: 200px; left: 24px; margin: 0 }' })
+    await pieceNamed(page, 'One').focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(pieceNamed(page, 'One')).toBeFocused()
+    const b = await box(page, 'One')
+    // Along the middle of the ring: 2px wide, 2px off the object.
+    const along = [0.03, 0.1, 0.3, 0.5, 0.7, 0.9, 0.97]
+    const ring = [
+      ...along.flatMap((f) => [
+        { x: b.x + b.width * f, y: b.y - 3 },
+        { x: b.x + b.width * f, y: b.y + b.height + 2.5 },
+        { x: b.x - 3, y: b.y + b.height * f },
+        { x: b.x + b.width + 2.5, y: b.y + b.height * f },
+      ]),
+    ]
+    const title = await library(page).evaluate((el) => {
+      const probe = document.createElement('i')
+      probe.style.color = 'var(--title)'
+      el.append(probe)
+      const rgb = getComputedStyle(probe).color.match(/\d+/g)!.join()
+      probe.remove()
+      return rgb
+    })
+    expect(new Set(await colours(page, ring))).toEqual(new Set([title]))
+  })
+
+test('a journal’s title cut off after five lines keeps its last line in the middle, ellipsis and all', async ({ page }) => {
+  const long = 'A journal for the year we lived above the chandler’s shop'
+  await shelved(page, [long, 'Short'], 'journal')
+  const title = pieceNamed(page, 'A journal for').locator('.object-title')
+  const { off, lines, end, clipped } = await title.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const rects = [...range.getClientRects()]
+    const middle = (r: DOMRect) => r.x + r.width / 2
+    const own = el.getBoundingClientRect()
+    return { off: rects.map((r) => middle(r) - middle(own)), lines: rects.length, end: el.textContent, clipped: el.scrollWidth > el.clientWidth }
+  })
+  expect(lines).toBe(5)
+  expect(end).toMatch(/…$/)
+  expect(clipped).toBe(false)
+  for (const o of off) expect(Math.abs(o)).toBeLessThan(3)
+  await expect(pieceNamed(page, 'A journal for')).toHaveAccessibleName(new RegExp(`^${long}, Journal`))
+  // A title that fits is left alone.
+  await expect(pieceNamed(page, 'Short').locator('.object-title')).toHaveText('Short')
 })
 
 test('a title stops at five lines, and a long word makes it smaller before it is broken', async ({ page }) => {
