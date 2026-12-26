@@ -1304,14 +1304,15 @@ button.count[aria-expanded='true'] {
   border-radius: 2px;
   box-shadow: var(--shadow-sheet);
 }
-/* Each sheet under the top one is a little smaller, as drawn. */
+/* Tilted, a larger sheet's corners stand out further. So each sheet under the top one is smaller by what keeps its corners as
+   far out at every size, as drawn: as large as the top one at 116px wide, a little larger under that. */
 .sheet-under {
-  inset: 0.6px 0.82px;
+  inset: calc(1.1% - 1.75px) calc(2.043% - 2.37px);
   border: 1px solid var(--sheet-edge);
   transform: rotate(1.8deg);
 }
 .sheet-under:first-child {
-  inset: 0.98px 1.31px;
+  inset: calc(1.787% - 2.84px) calc(3.28% - 3.805px);
   transform: rotate(-3deg);
   box-shadow: var(--shadow-sheets);
 }
@@ -3177,6 +3178,8 @@ button.count[aria-expanded='true'] {
     display: flex;
     flex-direction: column;
     padding: 0;
+    /* Its middle stays where it was while a keyboard shortens the window under a piece's new name. */
+    min-height: max(100%, var(--held, 0px));
   }
   .library-view::before {
     content: '';
@@ -3185,12 +3188,6 @@ button.count[aria-expanded='true'] {
   }
   .object {
     aspect-ratio: 168 / 230;
-  }
-  .sheet-under {
-    inset: 0.78px 1.07px;
-  }
-  .sheet-under:first-child {
-    inset: 1.26px 1.71px;
   }
   /* An open piece stands under the head, centred on the window, with both its sheets showing. A shorter window takes its
      height first, down to a short phone's; then the library scrolls. */

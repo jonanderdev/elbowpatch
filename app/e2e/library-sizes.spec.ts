@@ -60,8 +60,21 @@ const headClash = (page: Page): Promise<string | undefined> =>
 /** No chapter gets its pages counted, which would read the library again and lay its sheets out anew by itself. */
 const neverCounted = (page: Page): Promise<unknown> => page.addInitScript(() => Object.assign(window, { requestIdleCallback: () => 0 }))
 
-/** The next frame painted, sooner than anything stored could be read again. */
-const nextFrame = (page: Page): Promise<unknown> => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+/**
+ * The next frame laid out, sooner than anything stored could be read again. A fixed clock makes `requestAnimationFrame` a
+ * timer, which on a busy machine can come before the frame; a ResizeObserver is told in it, after the library's own.
+ */
+const nextFrame = (page: Page): Promise<unknown> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const laidOut = new ResizeObserver(() => {
+          laidOut.disconnect()
+          done()
+        })
+        laidOut.observe(document.body)
+      }),
+  )
 
 test.beforeEach(({ page }) => page.clock.setFixedTime(NOW))
 
@@ -301,6 +314,31 @@ test.describe('a desktop', () => {
     })
 })
 
+test('the loose sheets of an essay fan out as far at every size', async ({ page }) => {
+  await seed(page, 'book', 6)
+  const essay = page.locator('.closed-piece .essay-sheets').first()
+  /** How far the lowest sheet's corners stand out at the left and the top, and the middle one's at the right and the top. */
+  const fan = () =>
+    essay.evaluate((el) => {
+      const [low, middle, top] = [...el.children].map((sheet) => sheet.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect]
+      return { width: Math.round(top.width), out: [top.left - low.left, top.top - low.top, middle.right - top.right, top.top - middle.top] }
+    })
+  const same = async (width: number): Promise<void> => {
+    const { width: built, out } = await fan()
+    expect(built).toBe(width)
+    for (const [i, drawn] of [4.08, 2.93, 2.47, 1.78].entries()) expect(Math.abs(out[i]! - drawn), `${width}px, ${i}: ${out[i]}`).toBeLessThan(0.15)
+  }
+  await same(onPhone(page) ? 108 : 116)
+  if (onPhone(page)) {
+    await page.setViewportSize({ width: 390, height: 664 })
+    await nextFrame(page)
+    await same(88)
+  }
+  // The larger covers of a kind.
+  await words(page).getByRole('button', { name: 'Essays', exact: true }).click()
+  await same(onPhone(page) ? 156 : 168)
+})
+
 test.describe('at night', () => {
   test.use({ colorScheme: 'dark' })
 
@@ -422,6 +460,31 @@ test.describe('a keyboard that shortens the window', () => {
       expect(box.y).toBeGreaterThanOrEqual(0)
       expect(box.y + box.height).toBeLessThanOrEqual(short)
       // The name is given before the keyboard has gone.
+      await field.press('Enter')
+      await expect(field).toHaveCount(0)
+      expect(await standing(page)).toEqual(before)
+      await page.setViewportSize({ width, height: tall })
+      await nextFrame(page)
+      expect(await standing(page)).toEqual(before)
+    })
+
+  for (const word of ['Books', 'Journal', 'Essays'])
+    test(`moves nothing while a piece is renamed under ${word}`, async ({ page }) => {
+      const [width, tall, short] = onPhone(page) ? [390, 844, 500] : [834, 1112, 640]
+      await page.setViewportSize({ width, height: tall })
+      // A few pieces, which stand in the middle of a desktop window.
+      await seed(page, 'book', 6)
+      await words(page).getByRole('button', { name: word, exact: true }).click()
+      const field = await rename(page, page.locator('.closed-piece').first())
+      const before = await standing(page)
+      expect(before.length).toBeGreaterThan(2)
+      await page.setViewportSize({ width, height: short })
+      await nextFrame(page)
+      expect(await standing(page)).toEqual(before)
+      await field.scrollIntoViewIfNeeded()
+      const box = (await field.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(short)
       await field.press('Enter')
       await expect(field).toHaveCount(0)
       expect(await standing(page)).toEqual(before)
