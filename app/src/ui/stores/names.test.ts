@@ -301,6 +301,47 @@ describe('a kept name', () => {
     expect(page.names.get(piece.id)?.title).toBe(NEWER)
   })
 
+  for (const [what, damaged] of Object.entries({
+    'not JSON': '{"piece":',
+    'an empty object': '{}',
+    'a number': '1',
+    'a string': '"x"',
+    'no piece': '{"piece":null,"title":"Bad","at":3000}',
+    'a piece of the wrong kind': '{"piece":{"id":7},"title":"Bad","at":3000}',
+    'a title of the wrong kind': '{"piece":{"id":"PIECE"},"title":7,"at":3000}',
+    'a time of the wrong kind': '{"piece":{"id":"PIECE"},"title":"Bad","at":"3000"}',
+  }))
+    it(`shows and is stored beside a damaged entry, which stays where it is: ${what}`, async () => {
+      const { deps, piece } = await twoWindows()
+      const second = { ...newPiece(deps, 'essay', 'en'), title: 'Another' }
+      await write(deps, second, second.sections[0]!.sectionId, 'Words.')
+      const entry = (of: typeof piece, title: string) => ({
+        by: 1,
+        key: `elbowpatch.unsaved-name.${of.id}.2000.x`,
+        value: JSON.stringify({ piece: of, title, at: 2000 }),
+      })
+      const bad = { by: 1, key: 'elbowpatch.unsaved-name.damaged', value: damaged.replace('PIECE', piece.id) }
+      log = [entry(piece, 'First'), bad, entry(second, 'Second')]
+      const { names, storeName } = await openWindow(1)
+      expect(
+        names
+          .all()
+          .map((k) => k.title)
+          .sort(),
+      ).toEqual(['First', 'Second'])
+      for (const kept of names.all()) expect(await storeName(deps, kept)).toBe(true)
+      expect([(await storedPiece(deps, piece.id))?.title, (await storedPiece(deps, second.id))?.title]).toEqual(['First', 'Second'])
+      expect(names.all()).toEqual([])
+      expect(log.filter((w) => w.key === bad.key)).toEqual([bad])
+    })
+
+  it('damaged, from another window, is not heard', async () => {
+    const { page, heard } = await twoWindows()
+    for (const value of ['{"piece":', '{}']) log.push({ by: 0, key: 'elbowpatch.unsaved-name.damaged', value })
+    expect(() => page.arrive()).not.toThrow()
+    expect(heard).toEqual([])
+  })
+
   it('waiting in the old form, one entry for the piece, still reads, gives way and goes', async () => {
     const { piece, library, arrive } = await twoWindows()
     const old = { by: 1, key: `elbowpatch.unsaved-name.${piece.id}`, value: JSON.stringify({ piece, title: 'Old form', at: Date.now(), failed: true }) }

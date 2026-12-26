@@ -39,6 +39,14 @@ const listeners = new Set<() => void>()
 const pages = new Set<(kept: KeptName) => void>()
 let snapshot = read()
 
+/** What an entry says, or nothing when it is damaged: it is then left where it is, and the others are read. */
+function entryIn(value: string | null): Entry | undefined {
+  try {
+    const entry = JSON.parse(value ?? 'null') as Entry | null
+    if (typeof entry?.piece?.id === 'string' && typeof entry.title === 'string' && typeof entry.at === 'number') return entry
+  } catch {}
+}
+
 /** An entry as it was written, by this version or by one that kept a single entry per piece, with its marks in it. */
 function keptAs(key: string, { piece, title, at }: Entry): KeptName {
   return { key, replaced: [], piece, title, at, failed: refused.has(piece.id), copied: saved.has(key) }
@@ -52,7 +60,7 @@ function waiting(): KeptName[] {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i)
       if (!key?.startsWith(PREFIX)) continue
-      const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as Entry | null
+      const entry = entryIn(localStorage.getItem(key))
       if (entry) out.set(key, entry)
     }
   } catch {}
@@ -123,9 +131,10 @@ if (typeof window !== 'undefined')
   window.addEventListener('storage', (e) => {
     if (!e.key?.startsWith(PREFIX)) return
     changed()
-    if (!e.newValue) return
     // From the event itself: the name may be stored, and its entry gone, by now.
-    const given = keptAs(e.key, JSON.parse(e.newValue) as Entry)
+    const entry = entryIn(e.newValue)
+    if (!entry) return
+    const given = keptAs(e.key, entry)
     const newest = get(given.piece.id)
     if (!newest || !older(given, newest)) for (const p of pages) p(given)
   })
