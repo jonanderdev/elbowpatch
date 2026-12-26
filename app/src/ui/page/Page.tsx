@@ -221,7 +221,6 @@ export function Page({
     kind: piece.kind,
     settings,
     keyboard,
-    rail: book && !phone && !settings.railFolded,
     onRelayout: (p) => {
       rail.laidOut(p.g.side)
       const e = editorNow.current

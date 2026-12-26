@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved } from './helpers'
+import { bookPages, caretToEnd, saved } from './helpers'
 
 // Removing an empty chapter (#72): a quiet Remove where its page number would be, in Contents on a phone and in the rail on desktop.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -142,7 +142,8 @@ test('it reads as a text link in secondary grey, level with the page numbers, wi
   await bookWithEmptied(page)
   await expect(contents(page).locator('.contents-page').first()).toBeVisible()
   const remove = removes(page)
-  const number = contents(page).locator('.contents-page').first()
+  // Of a chapter that is not the open one, whose number takes the title colour.
+  const number = contents(page).locator('.contents-row:not([aria-current]) .contents-page').first()
   const style = (l: typeof remove) => l.evaluate((el) => getComputedStyle(el).color)
   expect(await style(remove)).toBe(await style(number))
   await expect(remove).toHaveClass(/text-link/)
@@ -168,9 +169,9 @@ test('removing a chapter that is not open leaves the page as it was; Contents an
   await saved(page, 'Third. Still here.')
   const third = rows(page).filter({ hasText: 'Three' })
   await openContents(page)
-  await expect(contents(page).locator('.contents-pages')).toHaveText(/\d+ pages?/)
+  await expect.poll(() => bookPages(page)).toBeGreaterThan(0)
   const startBefore = Number(await third.locator('.contents-page').innerText())
-  const pagesBefore = parseInt(await contents(page).locator('.contents-pages').innerText(), 10)
+  const pagesBefore = (await bookPages(page))!
   await removes(page).click()
 
   await expect(rows(page)).toHaveCount(2)
@@ -180,7 +181,7 @@ test('removing a chapter that is not open leaves the page as it was; Contents an
   await expect(page.locator('.body')).toHaveText('Third. Still here.')
   await storedTitles(page).toEqual(['One', 'Three'])
   await expect.poll(async () => Number(await third.locator('.contents-page').innerText())).toBeLessThan(startBefore)
-  await expect.poll(async () => parseInt(await contents(page).locator('.contents-pages').innerText(), 10)).toBeLessThan(pagesBefore)
+  await expect.poll(() => bookPages(page)).toBeLessThan(pagesBefore)
   const { ids, words, outlines } = await stored(page)
   expect(words.sort()).toEqual([...ids].sort())
   // The outline from before it stays in history.

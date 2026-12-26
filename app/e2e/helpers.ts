@@ -74,3 +74,12 @@ export async function write(page: Page, kind: 'Book' | 'Journal' | 'Essay'): Pro
 export async function openTools(page: Page): Promise<void> {
   if (await page.locator('.page-button').isVisible()) await page.locator('.page-button').click()
 }
+
+/** The pages the open book says it has, once they are all known: in Contents on a phone; on desktop, where the rail lists the chapters alone, in what the head says to a screen reader. */
+export async function bookPages(page: Page): Promise<number | undefined> {
+  const said =
+    page.viewportSize()!.width >= 700 ? page.locator('.page-screen:not(.time-machine) .head-tools .count .visually-hidden') : page.locator('.contents-pages')
+  const text = (await said.count()) ? await said.innerText() : ''
+  const pages = text.match(/(?:of )?([\d.]+) pages?|of ([\d.]+)/)
+  return pages ? Number((pages[1] ?? pages[2]!).replaceAll('.', '')) : undefined
+}

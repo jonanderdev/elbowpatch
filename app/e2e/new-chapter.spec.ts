@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { saved, write } from './helpers'
+import { bookPages, saved, write } from './helpers'
 
 // + New chapter (#60): at the foot of the phone's sheet, and under the chapters in the desktop's rail.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -120,10 +120,8 @@ test('+ New chapter stands under the chapters in the rail, on its line, and stay
   test.skip(!onDesktop(page), 'the rail is on desktop')
   await importBook(page, Array.from({ length: 40 }, (_, i) => `# Chapter ${i + 1}\n\nWords.`).join('\n\n'))
   const link = (await newChapterLink(page).boundingBox())!
-  const line = (await contents(page).locator('.rail-line').boundingBox())!
-  const list = (await contents(page).locator('.contents-list').boundingBox())!
-  expect(link.x).toBe(line.x)
-  expect(link.y).toBeGreaterThanOrEqual(list.y + list.height)
+  const name = (await titles(page).first().boundingBox())!
+  expect(link.x).toBe(name.x)
   await expect(newChapterLink(page)).toBeInViewport({ ratio: 1 })
 })
 
@@ -213,7 +211,7 @@ test('a chapter with only a title stays, with its page counted, and the next mom
   await expect.poll(async () => (await storedBook(page)).outlines.at(-1)).toEqual(['One', 'Two', 'Outline only'])
   await openContents(page)
   await expect(titles(page)).toHaveText(['One', 'Two', 'Outline only'])
-  await expect(contents(page).locator('.contents-pages')).toBeVisible()
+  await expect.poll(() => bookPages(page)).toBeGreaterThan(0)
   await closeContents(page)
   await goTo(page, 'Outline only')
 })

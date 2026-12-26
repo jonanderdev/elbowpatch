@@ -1,9 +1,10 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Day, daysLine, monthAfter, monthCells, monthLine, monthOf, monthsOf } from '../../domain/days'
 import { dayInMonth, dayTitle, monthName, monthTitle, number, words } from '../../domain/words'
 import { Icon } from '../components/Icon'
 import { RAIL_ID } from './Contents'
 import { showCurrent } from './showCurrent'
+import { useListFades } from './useListFades'
 
 /**
  * What Days shows, all of it given: neither of these reads the clock or the store, so the same sheet
@@ -116,12 +117,12 @@ function DayRow({ day, current, today, onOpen }: { day: Day } & Pick<DaysProps, 
     <li className="contents-line">
       <button
         type="button"
-        className="contents-row"
+        className="list-choice contents-row"
         aria-label={`${isToday ? 'Today, ' : ''}${dayTitle(day.iso)}, ${isToday && !day.words ? value : words(day.words)}`}
         aria-current={day.iso === current ? 'true' : undefined}
         onClick={() => onOpen(day)}
       >
-        <span className="contents-title">{isToday ? `Today, ${dayInMonth(day.iso)}` : dayInMonth(day.iso)}</span>
+        <span className="list-name contents-title">{isToday ? `Today, ${dayInMonth(day.iso)}` : dayInMonth(day.iso)}</span>
         <span className="contents-page">{value}</span>
       </button>
     </li>
@@ -131,16 +132,18 @@ function DayRow({ day, current, today, onOpen }: { day: Day } & Pick<DaysProps, 
 /** Days on desktop: *Today* first, then each day under its month, in the rail that folds as a book's does. */
 export function DaysRail({ days, current, today, open, onOpen, onLeave }: DaysRailProps): ReactElement {
   const ref = useRef<HTMLElement>(null)
-  // A new page opens for each day, so a long list starts at the current one; and again on opening.
-  useEffect(() => {
-    if (open) showCurrent(ref.current)
+  // A new page opens for each day, so a long list starts at the current one; and again on opening. Before paint, so it is
+  // never seen to jump there.
+  useLayoutEffect(() => {
+    if (open) showCurrent(ref.current, true)
   }, [open])
+  useListFades(ref)
   const year = days[0]?.iso.slice(0, 4)
   return (
     <nav
       ref={ref}
       id={RAIL_ID}
-      className="rail contents-rail days-rail"
+      className="rail contents-rail"
       aria-label="Days"
       data-folded={open ? undefined : ''}
       // A press in the rail leaves the focus where it is: a day chosen while writing keeps the caret going.

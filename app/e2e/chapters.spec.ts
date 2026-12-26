@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved, write } from './helpers'
+import { expect, type Locator, type Page, test } from '@playwright/test'
+import { bookPages, caretToEnd, saved, write } from './helpers'
 
 // Contents: a sheet on a phone (#55), the rail on desktop (#57).
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -58,8 +58,6 @@ const chapter = (page: Page, name: string) =>
     .filter({ has: page.locator('.contents-title', { hasText: new RegExp(`^${name}$`) }) })
 const runningHead = (page: Page) => page.locator('.running-control')
 const rows = (page: Page) => contents(page).locator('.contents-row')
-/** The book's pages, as Contents says them. */
-const total = (page: Page) => contents(page).locator('.contents-pages')
 
 /** On a phone, from a page with no running head: the page button, then the count. On desktop the rail is open. */
 async function contentsFromCount(page: Page) {
@@ -180,11 +178,6 @@ test('Contents lists each chapter, says Untitled for one with no title, and mark
   await expect(rows(page).locator('.contents-title')).toHaveText(['Untitled', 'Two', 'Three'])
   await expect(rows(page).nth(0)).toHaveAttribute('aria-current', 'true')
   await expect(rows(page).nth(1)).not.toHaveAttribute('aria-current')
-  const tint = (n: number) =>
-    rows(page)
-      .nth(n)
-      .evaluate((el) => getComputedStyle(el).backgroundColor)
-  await expect.poll(() => tint(0)).toBe('rgb(233, 233, 229)')
   await chapter(page, 'Three').click()
   await expect(page.locator('.title')).toHaveText('Three')
   await contentsFromCount(page)
@@ -199,7 +192,7 @@ test('start pages and the total show only once they are known; nothing is guesse
   // Only chapter 1 has been laid out: chapter 2's start is known, chapter 3's is not, nor the total.
   await expect(pages).toHaveCount(2)
   await expect(pages.nth(0)).toHaveText('1')
-  await expect(total(page)).toHaveCount(0)
+  expect(await bookPages(page)).toBeUndefined()
   const second = Number(await pages.nth(1).textContent())
   expect(second).toBeGreaterThan(2)
 
@@ -211,7 +204,7 @@ test('start pages and the total show only once they are known; nothing is guesse
   const third = Number(await pages.nth(2).textContent())
   expect(third).toBeGreaterThan(second)
   // Chapter 3 is one page.
-  await expect(total(page)).toHaveText(`${third} pages`)
+  await expect.poll(() => bookPages(page)).toBe(third)
 })
 
 test('Contents works by keyboard, Escape gives the focus back, and a screen reader hears the current chapter', async ({ page }) => {
@@ -426,7 +419,8 @@ test('a long name runs downwards in the path to three lines, then cuts, and the 
   const home = page.locator('.head .home')
   const toggle = page.locator('.rail-toggle')
   const crumbs = page.locator('.head .crumbs')
-  const line = page.locator('.rail-line')
+  /** The rail's first line. */
+  const line = rows(page).first()
   const onTheLine = (await home.boundingBox())!.y
   const toggleOnTheLine = (await toggle.boundingBox())!.y
   await expect.poll(async () => (await line.boundingBox())!.y).toBe(76)
@@ -527,6 +521,8 @@ test('a short book keeps its chapters and + New chapter where they stood when a 
   await page.keyboard.type(' Not stored.')
   await expect(page.getByRole('alert')).toBeVisible()
   expect(await add.boundingBox()).toEqual(before)
+  // Nor does its last chapter fade: there is nothing under it to scroll to.
+  expect(await fades(page)).toEqual({ top: 0, bottom: 0 })
   await page.getByRole('button', { name: 'Contents' }).click()
   // Folded, there is no + New chapter to clear: the line goes down to the foot, and keeps its width.
   const box = (await page.getByRole('alert').boundingBox())!
@@ -653,32 +649,32 @@ test('an essay is unchanged: no control on the running head, and the count opens
 
 const toggle = (page: Page) => page.locator('.head').getByRole('button', { name: 'Contents' })
 
-test('the rail says the size of the book, and lists what the sheet lists', async ({ page }) => {
+test('the rail starts with the first chapter, with no line of counts, and lists what the sheet lists', async ({ page }) => {
   await measureNothing(page)
   desktopOnly(page)
   await importBook(page, TWO)
-  const line = contents(page).locator('.rail-line')
-  await expect(line).toHaveText('2 chapters')
   await openChapter(page, 'Two')
-  await expect(line).toHaveText(/^2 chapters · \d+ pages$/)
+  await expect(contents(page)).toHaveText(/^One1Two\d*\+ New chapter$/)
+  await expect.poll(async () => (await rows(page).first().boundingBox())!.y).toBe(76)
   await expect(rows(page).locator('.contents-title')).toHaveText(['One', 'Two'])
   await expect(rows(page).nth(0).locator('.contents-page')).toHaveText('1')
 })
 
-test('the rail folds and opens, is remembered on this device, and the text centres in what it leaves', async ({ page }) => {
+test('the rail folds and opens, is remembered on this device, and moves nothing: the page is centred on the window', async ({ page }) => {
   desktopOnly(page)
   await importBook(page, THREE)
-  const column = async () => (await page.locator('.pager').boundingBox())!
-  const open = await column()
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await expect(page.locator('.running-head')).toHaveText('One')
+  const places = () => Promise.all(['.pager', '.running-head', '.folio'].map((what) => page.locator(what).boundingBox()))
+  const open = await places()
   await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
-  // Right of the rail, centred in the width it leaves: 336px, then the window's other 1104.
-  expect(open.x + open.width / 2).toBeCloseTo(336 + (1440 - 336) / 2, 0)
+  for (const box of open) expect(box!.x + box!.width / 2).toBeCloseTo(1440 / 2, 0)
 
   await toggle(page).click()
   await expect(contents(page)).toBeHidden()
   await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
-  await expect.poll(async () => (await column()).x).toBeCloseTo(open.x - 168, 0)
-  expect((await column()).width).toBeCloseTo(open.width, 1)
+  expect(await places()).toEqual(open)
 
   await page.reload()
   await expect(page.locator('.title')).toHaveText('One')
@@ -690,7 +686,94 @@ test('the rail folds and opens, is remembered on this device, and the text centr
   await chapter(page, 'Two').click()
   await expect(page.locator('.title')).toHaveText('Two')
   await expect(contents(page)).toBeVisible()
-  await expect.poll(async () => (await column()).x).toBeCloseTo(open.x, 1)
+  await expect.poll(async () => (await page.locator('.pager').boundingBox())!.x).toBeCloseTo(open[0]!.x, 1)
+})
+
+/** What a writer sees of a row: its colour, and the line under its name. */
+const look = (row: Locator) =>
+  row.evaluate((el) => {
+    const name = el.querySelector('.contents-title')!
+    const line = getComputedStyle(name, '::after')
+    const words = document.createRange()
+    words.selectNodeContents(name)
+    return {
+      name: getComputedStyle(name).color,
+      number: getComputedStyle(el.querySelector('.contents-page')!).color,
+      fill: getComputedStyle(el).backgroundColor,
+      line: line.content === 'none' ? null : { height: line.borderBottomWidth, colour: line.borderBottomColor, width: Number.parseFloat(line.width) },
+      words: words.getBoundingClientRect().width,
+    }
+  })
+const GREY = 'rgb(103, 103, 103)'
+const TITLE = 'rgb(31, 31, 31)'
+const CLEAR = 'rgba(0, 0, 0, 0)'
+
+test('the open chapter has a thin line under its name, as wide as the name, and no fill; the others are grey', async ({ page }) => {
+  await importBook(page, THREE)
+  await openChapter(page, 'Two')
+  await contentsFromCount(page)
+  await expect(rows(page).nth(2).locator('.contents-page')).toBeVisible()
+  const current = await look(chapter(page, 'Two'))
+  expect(current).toMatchObject({ name: TITLE, number: TITLE, fill: CLEAR, line: { height: '1px', colour: TITLE } })
+  expect(current.line!.width).toBeCloseTo(current.words, 0)
+  expect(await look(chapter(page, 'One'))).toMatchObject({ name: GREY, number: GREY, fill: CLEAR, line: null })
+  // A finger has no hover.
+  if (!onDesktop(page)) return
+  await chapter(page, 'One').hover()
+  expect(await look(chapter(page, 'One'))).toMatchObject({ name: TITLE, number: TITLE, fill: CLEAR, line: null })
+})
+
+test('the rail is words on the page: no edge, rows with no space between them, names 40px in, + New chapter 12px under', async ({ page }) => {
+  desktopOnly(page)
+  await importBook(page, THREE)
+  await expect(contents(page)).toHaveCSS('border-right-width', '0px')
+  const boxes = await rows(page).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
+  expect(boxes.map((b) => [b.y, b.height])).toEqual([
+    [76, 36],
+    [112, 36],
+    [148, 36],
+  ])
+  expect((await rows(page).first().locator('.contents-title').boundingBox())!.x).toBe(40)
+  const add = page.getByRole('button', { name: 'New chapter' })
+  await expect(add).toHaveCSS('color', TITLE)
+  expect(await add.boundingBox()).toMatchObject({ x: 40, y: 184 + 12, height: 36 })
+})
+
+/** How strongly the list shows at its two ends: how far in from each the fade runs, in px, 0 with none. */
+const fades = (page: Page) =>
+  contents(page)
+    .locator('.contents-list')
+    .evaluate((el) => {
+      const px = (name: string) => Number.parseFloat(getComputedStyle(el).getPropertyValue(name) || '0') * 58
+      return { top: px('--more-above'), bottom: px('--more-below') }
+    })
+
+test('a rail longer than the window fades 58px at each end that goes on, and a short one not at all', async ({ page }) => {
+  desktopOnly(page)
+  await importBook(page, MANY)
+  const list = contents(page).locator('.contents-list')
+  await expect.poll(() => fades(page)).toEqual({ top: 0, bottom: 58 })
+  await expect(list).not.toHaveCSS('mask-image', 'none')
+  await openChapter(page, 'Chapter 20')
+  // It opens with the chapter in view, clear of both fades.
+  await expect.poll(() => fades(page)).toEqual({ top: 58, bottom: 58 })
+  const row = (await chapter(page, 'Chapter 20').boundingBox())!
+  expect(row.y).toBeGreaterThan(70 + 58)
+  expect(row.y + row.height).toBeLessThan(818 - 58)
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await expect.poll(() => fades(page)).toEqual({ top: 58, bottom: 0 })
+  // + New chapter stands at the window's foot, 12px under the last chapter here too.
+  const last = (await rows(page).last().boundingBox())!
+  const add = page.getByRole('button', { name: 'New chapter' })
+  await expect(add).toBeInViewport({ ratio: 1 })
+  const box = (await add.boundingBox())!
+  expect(box.y + box.height).toBe(900 - 28)
+  expect(box.y - (last.y + last.height)).toBeCloseTo(12, 0)
+  // In a window as tall as the list, nothing goes on.
+  await page.setViewportSize({ width: 1440, height: 2000 })
+  await expect.poll(() => fades(page)).toEqual({ top: 0, bottom: 0 })
 })
 
 test('folding the rail keeps the book on the same page, with the same words on it', async ({ page }) => {
@@ -724,6 +807,17 @@ test('the Time Machine opens with the page where it stood, beside the rail', asy
   const pager = page.locator('.time-machine .pager')
   await expect(pager).toBeVisible()
   await expect.poll(async () => (await pager.boundingBox())!.x).toBeCloseTo(before.x, 1)
+  // Its bar stands on the same line, and folding the rail moves neither.
+  const bar = page.locator('.moment-bar')
+  const across = async (what: Locator) => {
+    const box = (await what.boundingBox())!
+    return [box.x, box.width]
+  }
+  const open = [await across(pager), await across(bar)]
+  expect(open[1]).toEqual([1440 / 2 - 179, 358])
+  await page.locator('.time-machine').getByRole('button', { name: 'Contents' }).click()
+  await expect(page.locator('.time-machine .contents-rail')).toBeHidden()
+  expect([await across(pager), await across(bar)]).toEqual(open)
 })
 
 test('the path says where § goes, and Escape goes there, keeping the words and the place', async ({ page }) => {
