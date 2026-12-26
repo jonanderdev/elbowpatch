@@ -1638,12 +1638,12 @@ button.count[aria-expanded='true'] {
 .pieces.in-row .piece-caption {
   white-space: nowrap;
 }
-/* The smaller covers (DESIGN.md, Type): the title at 15px, and a journal's corners in keeping. */
+/* The smaller covers (DESIGN.md, Type): the title at 15px, and a journal's outer corners at 14px, as drawn. */
 .pieces.in-row .object-title {
   font-size: 15px;
 }
 .pieces.in-row .closed-journal {
-  border-radius: 2px 13px 13px 2px;
+  border-radius: 2px 14px 14px 2px;
 }
 
 /* After the last piece. */
@@ -3035,9 +3035,6 @@ button.count[aria-expanded='true'] {
   .pieces.in-row .piece:nth-child(8n - 1) .piece-menu {
     left: auto;
     right: 0;
-  }
-  .pieces.in-row .closed-journal {
-    border-radius: 2px 14px 14px 2px;
   }
   .pieces {
     width: 942px;

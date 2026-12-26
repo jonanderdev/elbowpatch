@@ -75,6 +75,55 @@ test('the book lies open at the place: its column on the right sheet, the one be
   expect(right.words.length).toBeGreaterThan(few)
 })
 
+// A paragraph of many sheets: where in it the writer was is the offset's to say.
+const DEEP = [
+  { title: 'First boat', text: chapter(1, 3) },
+  { title: 'Salt on the windows', text: [paragraph(2, 0), paragraph(2, 1, 600), paragraph(2, 2)].join('\n\n') },
+]
+const deep = { chapter: 1, paragraph: 1, offset: paragraph(2, 1, 600).indexOf('c2p1w500'), page: 2 }
+
+test('in a paragraph of many sheets, the right sheet is the one with the letter the writer was at', async ({ page }) => {
+  await seed(page, { chapters: DEEP, place: deep, pages: [2, 4] })
+  const [left, right] = [await shown(page, 'left'), await shown(page, 'right')]
+  expect(right.words).toContain('c2p1w500')
+  // The paragraph began sheets before: neither sheet is its first.
+  expect([...left.words, ...right.words]).not.toContain('c2p1w0')
+  expect(right.whole).toBe(true)
+  expect(left.whole).toBe(true)
+  const all = wordsOf(DEEP[1]!.text)
+  const from = all.indexOf(left.words[0]!)
+  expect([...left.words, ...right.words]).toEqual(all.slice(from, from + left.words.length + right.words.length))
+})
+
+// Lines can break at other words on a screen with two pixels to the point: the sheets are still found from the
+// lines as they are drawn there.
+test.describe('on a screen of two pixels to the point', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  for (const place of [
+    { chapter: 1, paragraph: 20, page: 3 },
+    { chapter: 1, paragraph: 0, page: 1 },
+  ])
+    test(`the place is on the right sheet and every line is whole, at paragraph ${place.paragraph}`, async ({ page }) => {
+      await seed(page, { chapters: LONG, place, pages: [5, 9] })
+      const [left, right] = [await shown(page, 'left'), await shown(page, 'right')]
+      expect(right.words).toContain(`c2p${place.paragraph}w0`)
+      expect(right.whole).toBe(true)
+      expect(left.whole).toBe(true)
+    })
+
+  test('deep in a long paragraph, the right sheet has the letter, and the two sheets are one run of whole lines', async ({ page }) => {
+    await seed(page, { chapters: DEEP, place: deep, pages: [2, 4] })
+    const [left, right] = [await shown(page, 'left'), await shown(page, 'right')]
+    expect(right.words).toContain('c2p1w500')
+    expect(right.whole).toBe(true)
+    expect(left.whole).toBe(true)
+    const all = wordsOf(DEEP[1]!.text)
+    const from = all.indexOf(left.words[0]!)
+    expect([...left.words, ...right.words]).toEqual(all.slice(from, from + left.words.length + right.words.length))
+  })
+})
+
 test('later sheets carry the chapter in small italic, and the numbers of the page left and the one before', async ({ page }) => {
   await seed(page, { chapters: LONG, place: { chapter: 1, paragraph: 20, page: 3 }, pages: [5, 9] })
   for (const side of ['left', 'right'] as const) {
@@ -251,6 +300,8 @@ const MANY = Array.from({ length: 10 }, (_, i) => ({ title: `Piece ${i + 1}`, ki
 test('on a phone the left sheet runs off the screen, and the row scrolls sideways to the screen’s edge with its rings whole', async ({ page }) => {
   test.skip(!phone(page), 'phone only')
   await seed(page, { chapters: LONG, place: { chapter: 1, paragraph: 20, page: 3 }, pages: [5, 9], others: MANY })
+  // A journal in the row keeps the outer corners drawn for it, 14px.
+  await expect(page.locator('.pieces.in-row .closed-journal').first()).toHaveCSS('border-top-right-radius', '14px')
   const width = page.viewportSize()!.width
   const [left, right, book] = [
     await sheet(page, 'left').boundingBox(),
@@ -288,6 +339,8 @@ test('on desktop both sheets show, the book is centred, and the row is centred, 
   test.skip(phone(page), 'desktop only')
   await page.setViewportSize({ width: 1440, height: 900 })
   await seed(page, { chapters: LONG, place: { chapter: 1, paragraph: 20, page: 3 }, pages: [5, 9], others: MANY })
+  // A journal in the row keeps the outer corners drawn for it, 14px.
+  await expect(page.locator('.pieces.in-row .closed-journal').first()).toHaveCSS('border-top-right-radius', '14px')
   const book = (await page.locator('.open-book').boundingBox())!
   expect(book).toMatchObject({ x: 345, y: 89, width: 750, height: 466 })
   const [left, right] = [(await sheet(page, 'left').boundingBox())!, (await sheet(page, 'right').boundingBox())!]
