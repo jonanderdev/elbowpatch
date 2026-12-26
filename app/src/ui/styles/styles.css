@@ -214,6 +214,10 @@ button {
   border: 1px solid var(--surface-line);
   box-shadow: var(--lift);
 }
+/* A surface that stands on the page rather than over it: its thin edge is enough. */
+.surface.flat {
+  box-shadow: none;
+}
 
 .icon {
   display: block;
@@ -552,36 +556,39 @@ button {
   display: none;
 }
 
-.word-button {
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
+/* The one word that stands in a shape (DESIGN.md, Control): *Write*. The button is the tap area. */
+.write {
   flex: none;
-  border-radius: 15px;
-}
-.word-button .word {
   display: inline-flex;
   align-items: center;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--title);
-  border-radius: 15px;
-  font-size: 13px;
+  height: 44px;
+  border-radius: 22px;
+}
+.write-shape {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 17px;
+  border-radius: 22px;
+  font-size: 15px;
   line-height: 1;
-  /* The title colour: Write is the library's primary action (DESIGN.md, The word button). */
   color: var(--title);
   transition: background-color 160ms;
 }
-.word-button:hover .word,
-.word-button:active .word,
-.word-button[aria-expanded='true'] .word {
+.write:active .write-shape,
+.write[aria-expanded='true'] .write-shape {
   background: var(--pressed);
 }
-/* The focus ring goes round the pill, not the tap area. */
-.word-button:focus-visible {
+@media (hover: hover) {
+  .write:hover .write-shape {
+    background: var(--pressed);
+  }
+}
+/* The focus ring goes round the shape, not the tap area. */
+.write:focus-visible {
   outline: none;
 }
-.word-button:focus-visible .word {
+.write:focus-visible .write-shape {
   outline: 2px solid var(--title);
   outline-offset: 2px;
 }
@@ -1487,15 +1494,61 @@ button.count[aria-expanded='true'] {
 }
 .new-piece-bar .mark,
 .write-menu .mark {
-  min-width: 20px;
   text-align: center;
   font-size: 19px;
+}
+/* The date is one word here, as large as the other marks. */
+.new-piece-bar sup,
+.write-menu sup {
+  margin: 0;
+  font-size: inherit;
+  vertical-align: baseline;
 }
 /* In the Write menu the marks share one column, as wide as the widest (the journal's date), each centred
    in it, so the words line up. */
 .write-menu .mark {
   flex: none;
-  width: 32px;
+  width: 42px;
+}
+.new-piece-bar {
+  gap: 2px;
+  padding: 0 5px;
+}
+.new-piece-bar .bar-separator {
+  margin: 0 6px;
+}
+/* On a narrower phone it draws in, to stay 16px from the screen's edges. */
+@media (max-width: 379px) {
+  .new-piece-bar {
+    gap: 0;
+    padding: 0 3px;
+  }
+  .new-piece-bar .bar-separator {
+    margin: 0 3px;
+  }
+  .new-piece-bar .menu-item {
+    gap: 4px;
+    padding: 0 6px 0 5px;
+  }
+  .new-piece-bar .mark {
+    font-size: 17px;
+  }
+}
+/* What Write opens fades in, and on desktop drops a little, in the time a press takes. */
+@media (prefers-reduced-motion: no-preference) {
+  .new-piece-bar,
+  .write-menu {
+    animation: write-opens 160ms ease-out;
+  }
+  .write-menu {
+    --drop: -4px;
+  }
+}
+@keyframes write-opens {
+  from {
+    opacity: 0;
+    transform: translateY(var(--drop, 0));
+  }
 }
 
 /* ——— Launch ——— */
@@ -1775,20 +1828,74 @@ button.count[aria-expanded='true'] {
   margin-left: auto;
 }
 
-/* The library's foot is not reserved: the + floats over the last rows. */
+/* A phone's foot is not reserved: Write floats over a longer list, which runs on under it, and the library's line
+   stands at its left (DESIGN.md, The library). */
 .library-foot {
   position: fixed;
+  left: 24px;
+  right: 16px;
+  bottom: calc(16px + var(--rise));
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.library-foot > * {
+  pointer-events: auto;
+}
+.write-anchor {
+  flex: none;
 }
 
+/* The library's one line (LineBeside): plain words beside Write, or on a flat surface where they stand over pieces. */
+.line-beside {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.library-foot .line-beside {
+  margin-right: auto;
+}
+.line-beside[data-over],
+.line-beside[data-under],
+.library-foot[data-open] .line-beside {
+  padding: 0 17px;
+  border: 1px solid var(--surface-line);
+  border-radius: 22px;
+  background: var(--surface);
+}
+/* The bar Write opens into takes the whole foot: the line waits above it. */
+.library-foot[data-open] .line-beside {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 12px);
+}
+.library-line {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.library-line :is(button, a) {
+  position: relative;
+  color: var(--title);
+  text-decoration: none;
+}
+/* 44px tall to tap. */
+.library-line :is(button, a)::after {
+  content: '';
+  position: absolute;
+  inset: -13px -6px;
+}
+
+/* Settings' lines, after an action there. */
 .library-lines {
   position: fixed;
   left: calc(var(--frame) + var(--edge));
   bottom: calc(var(--rise) + (var(--foot) - 44px) / 2);
   max-width: calc(100% - 2 * var(--edge) - 56px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
   z-index: 3;
 }
 .library-lines .line {
@@ -2120,14 +2227,6 @@ button.count[aria-expanded='true'] {
   gap: 24px;
 }
 
-/* The line after putting away: the words in secondary grey, Undo in the title colour. */
-.line .quiet-text {
-  color: var(--secondary);
-}
-.library-lines .line button {
-  text-decoration: none;
-}
-
 /* Tooltips are rare and desktop only (DESIGN.md, Control): after a short pause on hover or keyboard focus. */
 .tooltip-anchor {
   position: relative;
@@ -2162,21 +2261,6 @@ button.count[aria-expanded='true'] {
   }
 }
 
-/* The export reminder: one quiet line at the library's foot, left of the +'s height. */
-.export-reminder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  padding: 48px 12px 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--secondary);
-}
-.export-reminder .text-link {
-  padding: 0;
-}
-
 /* Help · About · Source (DESIGN.md, The library). */
 .colophon-links {
   display: flex;
@@ -2185,10 +2269,10 @@ button.count[aria-expanded='true'] {
   font-size: 13px;
   line-height: 1.4;
   color: var(--secondary);
-  /* Each link is 44px tall to tap. */
-  margin: -13px 0;
 }
+/* Each link is 44px tall to tap. */
 .colophon-links .text-link {
+  margin: -13px 0;
   padding: 13px 0;
 }
 /* In the empty library on a phone: on Write's row, left-aligned on the text's left edge, so the foot
@@ -2196,9 +2280,15 @@ button.count[aria-expanded='true'] {
 .colophon-links.at-foot {
   position: fixed;
   left: calc(var(--frame) + 24px);
-  bottom: var(--rise);
-  height: var(--foot);
-  margin: 0;
+  bottom: calc(16px + var(--rise));
+  height: 44px;
+}
+
+/* They stand aside while the library has a line to say there. */
+@media (max-width: 699px) {
+  .library:has(.library-line) .colophon-links.at-foot {
+    visibility: hidden;
+  }
 }
 
 /* The journal: a hairline down the left margin, top to bottom; on a phone 24px
@@ -2374,16 +2464,6 @@ button.count[aria-expanded='true'] {
   }
 }
 
-/* Write, on a phone: a raised word in the page button's place (DESIGN.md, The library). */
-.write {
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 22px;
-  font-size: 15px;
-  line-height: 1;
-  color: var(--title);
-}
-
 /* One head on every screen (DESIGN.md, Layout): the library's head line, fixed, its actions at the right. On a phone
    it is the line from 10 to 54px, with the words on the line under it. */
 .library-top {
@@ -2488,9 +2568,6 @@ button.count[aria-expanded='true'] {
   .library-inner {
     padding: 61px 12px 33px;
   }
-  .library-foot {
-    display: none;
-  }
   .library-top {
     height: 70px;
     padding: 0 26px 0 20px;
@@ -2517,8 +2594,22 @@ button.count[aria-expanded='true'] {
   .library-actions {
     gap: 2px;
   }
-  .library-actions .write-menu-anchor {
+  .library-actions .write-anchor {
     margin-right: 16px;
+  }
+  .library-actions .line-beside {
+    flex: none;
+    margin-right: 10px;
+    white-space: nowrap;
+  }
+  /* No room for it beside the words: under Write, its end level with Write's, as far below it as the menu. */
+  .library-actions .line-beside[data-under] {
+    position: absolute;
+    top: 60px;
+    right: 118px;
+    max-width: calc(100% - 138px);
+    margin: 0;
+    white-space: normal;
   }
   /* Four across, their size and the room between them kept: a narrower window takes fewer. A few pieces stand in the
      middle of the window, a little above its true centre as they are drawn; more start under the head and scroll. */
@@ -2556,16 +2647,20 @@ button.count[aria-expanded='true'] {
     left: auto;
     right: 0;
   }
-  /* It grows as the room above the pieces does, from the same 24px, so a single row stands in the middle. */
+  /* It grows as the room above the pieces does, from a little more, so a single row stands a little above the middle. */
   .library-notes {
-    flex: 1 0 24px;
+    flex: 1 0 62.6px;
     width: 100%;
     max-width: 568px;
-    padding-bottom: 24px;
+    padding-bottom: 62.6px;
   }
   .library-view .colophon-links {
-    height: 38.6px;
-    margin: -16px 0 16px;
+    /* Raised into the room left after the last row, 25px from the end. */
+    position: relative;
+    top: -17px;
+    flex: none;
+    height: 27px;
+    align-items: flex-start;
     justify-content: center;
   }
   .empty-library {
@@ -2575,15 +2670,12 @@ button.count[aria-expanded='true'] {
   .colophon-links.at-foot {
     left: 0;
     right: 0;
-    bottom: calc(42px - var(--foot) / 2);
+    bottom: 20px;
     justify-content: center;
   }
   /* Settings' line, right of where its areas will stand. */
   .library-lines {
     left: calc(var(--frame) + 336px + var(--edge));
-  }
-  .library .library-lines {
-    left: calc(var(--frame) + var(--edge));
   }
 
   .rail {
@@ -2724,19 +2816,26 @@ button.count[aria-expanded='true'] {
     width: 1px;
     height: 72px;
   }
-  /* Write's menu drops under it, right-aligned to it, never over it. */
-  .write-menu-anchor {
+  .write-shape {
+    height: 30px;
+    padding: 0 15px;
+    border-radius: 15px;
+    font-size: 14px;
+  }
+  /* Write's menu drops under it, on its middle, never over it. */
+  .write-anchor {
     position: relative;
   }
   .write-menu {
     position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
+    top: calc(100% + 3px);
+    left: calc(50% - 100px);
+    width: 200px;
     z-index: 5;
     display: flex;
     flex-direction: column;
-    padding: 6px;
-    border-radius: 18px;
+    padding: 7px;
+    border-radius: 20px;
   }
 }
 @media (min-width: 700px) and (max-width: 1039px) {

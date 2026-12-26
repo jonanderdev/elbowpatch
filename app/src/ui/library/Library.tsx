@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Kind, Piece } from '../../domain/model'
 import { ExportSheet } from '../components/ExportSheet'
 import { IconButton } from '../components/Icon'
@@ -8,10 +8,14 @@ import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { pdfNote, savedAs } from '../files/exportCopy'
 import { useSettings } from '../stores/settings'
+import { useUnsaved } from '../stores/unsaved'
+import { useUpdateWaiting } from '../stores/updates'
 import { ClosedPiece } from './ClosedPiece'
 import { FootLinks } from './Colophon'
-import { Empty, EmptyKind, NewPiece, WriteMenu } from './NewPiece'
-import { ExportReminder, SafariNote, UnsavedLine, UpdateLine } from './Notes'
+import { LineBeside } from './LineBeside'
+import { Empty, EmptyKind, WriteFoot, WriteMenu } from './NewPiece'
+import { ExportReminder, exportDue, PutAwayLine, SafariNote, UnsavedLine, UpdateLine } from './Notes'
+import { useLong } from './useLong'
 import { type View, Words } from './Words'
 
 interface Props {
@@ -47,6 +51,7 @@ export function Library({
   const settings = useSettings()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const scroller = useRef<HTMLElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const scrolled = useScrolled(scroller)
   const phone = usePhone()
   useEffect(() => headingRef.current?.focus(), [])
@@ -59,16 +64,12 @@ export function Library({
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [exporting, setExporting] = useState<Piece | null>(null)
   const [line, setLine] = useState<string | null>(null)
-  useEffect(() => {
-    if (!line) return
-    const t = setTimeout(() => setLine(null), 4000)
-    return () => clearTimeout(t)
-  }, [line])
   // "Put away for 30 days. Undo", for about 6 seconds; ⌘/Ctrl + Z undoes it too while it shows.
   const [awayNow, setAwayNow] = useState<Piece | null>(null)
   // The undo as it is now, for the key listener below (made once per put-away, not per render).
   const undoNow = useRef<() => Promise<void>>(async () => {})
-  useEffect(() => {
+  // As the line shows, not a moment after: its key works as soon as it can be read.
+  useLayoutEffect(() => {
     if (!awayNow) return
     const t = setTimeout(() => setAwayNow(null), 6000)
     const undo = (e: KeyboardEvent) => {
@@ -93,6 +94,35 @@ export function Library({
     await onRestore(piece)
   }
   undoNow.current = undoPutAway
+  // Its 4 seconds start once the line before it has gone, so it is never missed.
+  useEffect(() => {
+    if (!line || awayNow) return
+    const t = setTimeout(() => setLine(null), 4000)
+    return () => clearTimeout(t)
+  }, [line, awayNow])
+
+  const waiting = useUnsaved()
+  const restart = useUpdateWaiting()
+  const emptyKind = view !== 'all' && shown.length === 0
+  // One line at a time beside Write, the most important first (spec #127, decision 14).
+  let said: ReactNode = null
+  if (waiting.length > 0) said = <UnsavedLine waiting={waiting} />
+  else if (awayNow) said = <PutAwayLine onUndo={() => void undoPutAway()} />
+  else if (line)
+    said = (
+      <div className="library-line" role="status">
+        {line}
+      </div>
+    )
+  else if (restart) said = <UpdateLine onRestart={restart} />
+  else if (!emptyKind && exportDue(pieces)) said = <ExportReminder onExport={onExportEverything} onDone={setLine} />
+
+  const long = useLong(scroller, content, empty || emptyKind ? 'none' : 'pieces')
+  const lineBeside = said && (
+    <LineBeside phone={phone} over={long}>
+      {said}
+    </LineBeside>
+  )
 
   const settingsButton = <IconButton icon="settings" label="Settings" quiet onClick={onSettings} />
 
@@ -121,6 +151,7 @@ export function Library({
           />
         )}
         <div className="library-actions">
+          {!phone && lineBeside}
           {!phone && <WriteMenu today={today} onNew={onNew} />}
           {/* Paper / night is in the corner on desktop; on a phone, settings is. */}
           {!phone && settingsButton}
@@ -129,15 +160,15 @@ export function Library({
         </div>
       </div>
       {empty ? (
-        <div className="library-inner">
+        <div ref={content} className="library-inner">
           <Empty today={today} onNew={onNew} firstRun={!settings.firstRunDone} />
         </div>
-      ) : view !== 'all' && shown.length === 0 ? (
-        <div className="library-inner">
+      ) : emptyKind ? (
+        <div ref={content} className="library-inner">
           <EmptyKind kind={view} today={today} onNew={onNew} />
         </div>
       ) : (
-        <div className="library-view">
+        <div ref={content} className="library-view">
           <ul className="pieces">
             {shown.map((piece) => (
               <ClosedPiece
@@ -161,32 +192,12 @@ export function Library({
               />
             ))}
           </ul>
-          <div className="library-notes">
-            {!settings.firstRunDone && <SafariNote atFoot />}
-            <ExportReminder pieces={pieces} onExport={onExportEverything} onDone={setLine} />
-          </div>
-          {/* On a phone they are in Settings, one tap away. */}
-          {!phone && <FootLinks />}
+          <div className="library-notes">{!settings.firstRunDone && <SafariNote atFoot />}</div>
+          {/* Only at the end of a list that scrolls. Everywhere else they are in Settings, one tap away. */}
+          {!phone && long && <FootLinks />}
         </div>
       )}
-      <NewPiece today={today} onNew={onNew} />
-      <div className="library-lines">
-        <UnsavedLine />
-        <UpdateLine />
-        {awayNow && (
-          <div className="line surface" role="status">
-            <span className="quiet-text">Put away for 30 days.</span>
-            <button type="button" onClick={() => void undoPutAway()}>
-              Undo
-            </button>
-          </div>
-        )}
-        {line && (
-          <div className="line surface" role="status">
-            {line}
-          </div>
-        )}
-      </div>
+      {phone && <WriteFoot today={today} onNew={onNew} line={lineBeside} />}
       {exporting && (
         <ExportSheet
           title={exporting.title.trim() || 'Untitled'}

@@ -1,8 +1,7 @@
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactElement, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import type { Kind } from '../../domain/model'
 import { ordinal } from '../../domain/words'
 import { IconButton } from '../components/Icon'
-import { WordButton } from '../components/WordButton'
 import { FootLinks } from './Colophon'
 import { SafariNote } from './Notes'
 
@@ -37,78 +36,91 @@ export function KindMark({ kind, today }: { kind: Kind; today: string }): ReactE
 }
 
 /**
- * Write, on a phone (DESIGN.md, The library): a raised word at the bottom right, in the page button's
- * place. Tapped, it opens into a bar: Book, Journal, Essay, then close.
+ * Opens and closes what Write offers: the first kind takes the focus, and Escape or a press elsewhere closes it.
+ * The focus then goes back to Write, unless the press gave it to something else.
  */
-export function NewPiece({ today, onNew }: { today: string; onNew(kind: Kind): void }): ReactElement {
+function useWrite(box: RefObject<HTMLElement | null>): { open: boolean; toggle(): void } {
   const [open, setOpen] = useState(false)
-  const bar = useRef<HTMLDivElement>(null)
-  const write = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (open) bar.current?.querySelector('button')?.focus()
-  }, [open])
-  const close = () => {
-    setOpen(false)
-    requestAnimationFrame(() => write.current?.focus())
-  }
-  return (
-    <div className="foot library-foot">
-      {open ? (
-        <div ref={bar} className="bar surface new-piece-bar" role="toolbar" aria-label="Write" onKeyDown={(e) => e.key === 'Escape' && close()}>
-          {KINDS.map(({ kind, word }) => (
-            <button key={kind} type="button" className="menu-item" onClick={() => onNew(kind)}>
-              <KindMark kind={kind} today={today} />
-              {word}
-            </button>
-          ))}
-          <span className="bar-separator" />
-          <IconButton icon="close" label="Close" onClick={close} />
-        </div>
-      ) : (
-        <button ref={write} type="button" className="write surface" onClick={() => setOpen(true)}>
-          Write
-        </button>
-      )}
-    </div>
-  )
-}
-
-/**
- * Write, on desktop: a word button in the head. Pressed, it keeps the pressed tint
- * and drops a small menu under itself: Book, Journal, Essay. Escape or a click elsewhere closes it.
- */
-export function WriteMenu({ today, onNew }: { today: string; onNew(kind: Kind): void }): ReactElement {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    box.current?.querySelector<HTMLElement>('.menu-item')?.focus()
     const away = (e: Event): void => {
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
     const esc = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      box.current?.querySelector<HTMLElement>('.word-button')?.focus()
+      if (e.key === 'Escape') setOpen(false)
     }
     document.addEventListener('pointerdown', away)
     window.addEventListener('keydown', esc)
     return () => {
       document.removeEventListener('pointerdown', away)
       window.removeEventListener('keydown', esc)
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) box.current?.querySelector<HTMLElement>('.write')?.focus({ preventScroll: true })
+      })
     }
-  }, [open])
+  }, [open, box])
+  return { open, toggle: () => setOpen((o) => !o) }
+}
+
+/** The one word that stands in a shape (DESIGN.md, Control): flat, 44px tall on a phone, 30px in a 44px tap area on desktop. */
+function Write({ open, onClick }: { open: boolean; onClick(): void }): ReactElement {
   return (
-    <div ref={box} className="write-menu-anchor">
-      <WordButton word="Write" expanded={open} onClick={() => setOpen((o) => !o)} />
+    <button type="button" className="write" aria-expanded={open} onClick={onClick}>
+      <span className="write-shape surface flat">Write</span>
+    </button>
+  )
+}
+
+/** The three kinds, each its mark and its word. */
+function Kinds({ today, onNew, role }: { today: string; onNew(kind: Kind): void; role?: 'menuitem' }): ReactElement {
+  return (
+    <>
+      {KINDS.map(({ kind, word }) => (
+        <button key={kind} type="button" role={role} className="menu-item" onClick={() => onNew(kind)}>
+          <KindMark kind={kind} today={today} />
+          {word}
+        </button>
+      ))}
+    </>
+  )
+}
+
+/**
+ * Write at a phone's foot (DESIGN.md, The library), over the pieces, with the library's line at its left. Tapped, it
+ * opens where it stands into a bar as flat as itself: Book, Journal, Essay, then close.
+ */
+export function WriteFoot({ today, onNew, line }: { today: string; onNew(kind: Kind): void; line: ReactNode }): ReactElement {
+  const box = useRef<HTMLDivElement>(null)
+  const { open, toggle } = useWrite(box)
+  return (
+    <div className="library-foot" data-open={open || undefined}>
+      {line}
+      <div ref={box} className="write-anchor">
+        {open ? (
+          <div className="bar surface flat new-piece-bar" role="toolbar" aria-label="Write">
+            <Kinds today={today} onNew={onNew} />
+            <span className="bar-separator" />
+            <IconButton icon="close" label="Close" onClick={toggle} />
+          </div>
+        ) : (
+          <Write open={false} onClick={toggle} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Write in the desktop's head: pressed, it keeps the pressed tint and drops a small menu under itself. */
+export function WriteMenu({ today, onNew }: { today: string; onNew(kind: Kind): void }): ReactElement {
+  const box = useRef<HTMLDivElement>(null)
+  const { open, toggle } = useWrite(box)
+  return (
+    <div ref={box} className="write-anchor">
+      <Write open={open} onClick={toggle} />
       {open && (
         <div className="write-menu surface" role="menu" aria-label="Write">
-          {KINDS.map(({ kind, word }) => (
-            <button key={kind} type="button" role="menuitem" className="menu-item" onClick={() => onNew(kind)}>
-              <KindMark kind={kind} today={today} />
-              {word}
-            </button>
-          ))}
+          <Kinds today={today} onNew={onNew} role="menuitem" />
         </div>
       )}
     </div>
