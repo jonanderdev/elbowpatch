@@ -139,24 +139,37 @@ export function createSaving(o: SavingOptions): Saving {
     const pages = o.pages()
     const doubtsThen = doubts
     const typedThen = typed
+    // What changed is settled here too: a name given while this runs is no change of the title read above.
+    const newTitle = titleChanged(held)
+    const newBookTitle = bookTitleChanged(held)
+    const waiting = entry(held)
     if (o.readOnly()) {
       // Another window writes this piece now, and nothing is saved here, whatever asked for it. Only words typed
       // before it took over wait, with Save a copy: dated as typed, they never go over what it wrote since.
-      if (typed && changed(held)) unsaved.keep(entry(held), typed.at, typed.at)
+      if (typed && changed(held)) unsaved.keep(waiting, typed.at, typed.at)
       typed = null
       return
     }
+    // What a failure leaves unsaved is dated from when this save began, not from the failure: another window may have
+    // taken the piece and written since. Only this save's own steps move the date on, to just after each.
+    let at = since
+    const stepped = (): void => {
+      at = Date.now() + 1
+    }
     try {
       await write(deps, piece, sectionId, held.markdown)
+      stepped()
       stored.markdown = held.markdown
       // A journal day's title is its date, never written here (its title is null).
-      if (held.title !== null && titleChanged(held)) {
+      if (held.title !== null && newTitle) {
         if (piece.kind === 'essay') await rename(deps, piece, held.title)
         else await renameSection(deps, piece, sectionId, held.title)
+        stepped()
         stored.title = held.title
       }
-      if (held.bookTitle !== null && bookTitleChanged(held)) {
+      if (held.bookTitle !== null && newBookTitle) {
         await rename(deps, piece, held.bookTitle)
+        stepped()
         stored.bookTitle = held.bookTitle
       }
       settledDoubts = doubtsThen
@@ -182,7 +195,7 @@ export function createSaving(o: SavingOptions): Saving {
     } catch (error) {
       // The words stay; say so, and keep trying while this page is open (0010).
       // A closed page hands them on and never writes again.
-      unsaved.keep(entry(held), since)
+      unsaved.keep(waiting, since, at)
       if (!closed) {
         failed = true
         o.onFailed(true)
@@ -214,6 +227,8 @@ export function createSaving(o: SavingOptions): Saving {
   /** Stores a name given elsewhere once more, after every save here that may carry an older one. */
   async function storeName(title: string, closing: Promise<void>): Promise<void> {
     await Promise.all([save.flush().catch(() => {}), settledWithin(closing, SPLIT_WAIT)])
+    // Another window took the piece meanwhile: a name typed there may be the newer one.
+    if (o.readOnly()) return
     // Another came since, given or typed here: that one is stored in its turn.
     const held = o.read()
     const shown = essay ? held.title : held.bookTitle

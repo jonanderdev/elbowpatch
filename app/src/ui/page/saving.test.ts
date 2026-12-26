@@ -741,3 +741,87 @@ describe('words typed just before another window took the piece', () => {
     expect(unsaved.all()).toEqual([])
   })
 })
+
+describe('a save that hangs while another window takes the piece', () => {
+  const lock = { hold: async () => ({ release() {} }) } as never
+
+  /** A page whose next transaction, the save's own, hangs until `settle`. The clock is the real one, as fake timers have it. */
+  async function hanging() {
+    vi.useFakeTimers()
+    const b = await openBook()
+    b.deps.clock.now = () => Date.now()
+    const { transaction } = b.store
+    let settle!: (error?: Error) => void
+    const hang = new Promise<void>((done, fail) => {
+      settle = (error) => (error ? fail(error) : done())
+    })
+    b.store.transaction = async (fn) => {
+      b.store.transaction = transaction
+      await hang
+      return transaction(fn)
+    }
+    const others = async (): Promise<void> => {
+      vi.advanceTimersByTime(500)
+      b.page.readOnly = true
+      await write(b.deps, b.piece, b.sectionId, 'Written since.')
+      vi.advanceTimersByTime(500)
+    }
+    return { ...b, settle, others }
+  }
+
+  for (const closed of [false, true])
+    it(`and then fails, keeps its words without putting them over that window’s${closed ? ', the page closed' : ''}`, async () => {
+      const { deps, page, saving, settle, others, sectionId, texts } = await hanging()
+      page.held = { ...page.held, markdown: `${WHOLE} Last words.` }
+      saving.touch()
+      const under = closed ? saving.close() : saving.flush()
+      await others()
+      // A closed page never hears that another window has the piece.
+      if (closed) page.readOnly = false
+      settle(new Error('full'))
+      await under
+      expect(unsaved.get(sectionId)?.markdown).toBe(`${WHOLE} Last words.`)
+      // A crash here, and the next launch.
+      await replayJournal(deps, lock)
+      expect(await texts()).toEqual(['Written since.'])
+      expect(unsaved.get(sectionId)?.markdown).toBe(`${WHOLE} Last words.`)
+    })
+
+  it('does not then store a name given meanwhile over a newer one from that window', async () => {
+    const { deps, piece, page, saving, settle, others } = await hanging()
+    page.held = { ...page.held, markdown: `${WHOLE} Last words.` }
+    saving.touch()
+    const under = saving.flush()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await others()
+    await rename(deps, piece, 'Newer')
+    settle()
+    await under
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Newer')
+    expect(names.all()).toEqual([])
+  })
+})
+
+it('a title refused right after the words with it were stored returns at the next launch', async () => {
+  vi.useFakeTimers()
+  const { deps, store, piece, page, saving, sectionId } = await openBook()
+  deps.clock.now = () => Date.now()
+  page.held = { ...page.held, markdown: `${WHOLE} More.`, title: 'Two' }
+  const { transaction } = store
+  store.transaction = async (fn) => {
+    vi.advanceTimersByTime(5)
+    const done = await transaction(fn)
+    store.failNext(new Error('full'))
+    store.transaction = transaction
+    return done
+  }
+  saving.touch()
+  await saving.flush()
+  expect(unsaved.get(sectionId)).toMatchObject({ title: 'Two' })
+  await replayJournal(deps, { hold: async () => ({ release() {} }) } as never)
+  const open = (await openPiece(deps, piece.id))!
+  expect(open.sections[0]!.title).toBe('Two')
+  expect(unsaved.all()).toEqual([])
+})

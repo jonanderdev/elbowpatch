@@ -40,7 +40,7 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 ### One window writes a piece
 - One window at a time holds a lock per piece (the Web Locks API).
 - Another window opening that piece shows it read-only, with one quiet line: "Open in another window · Write here". *Write here* takes the lock; the first window saves and becomes read-only.
-- *Added 2026-12-26:* a window that does not hold the piece never saves it and never puts its words aside, whatever asks for it. The one exception is words typed while it did hold the piece and not stored when another took over: they wait for *Save a copy*, dated when they were typed, so they never go over what the other window wrote since.
+- *Added 2026-12-26:* a window that does not hold the piece never saves it and never puts its words aside, whatever asks for it. The one exception is words typed while it did hold the piece and not stored when another took over: they wait for *Save a copy*, with a date from before it took over, even when their save fails only later, so they never go over what the other window wrote since. Each section has room for one such entry, and the newer one stays: if the other window puts unsaved words of its own aside for the same section, the ones from before it took over are dropped.
 
 ### Updates never reload while you write
 - A new version downloads silently and takes over on the next launch.
