@@ -1394,6 +1394,9 @@ button.count[aria-expanded='true'] {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  /* Over the row under it, which reaches up behind the caption. */
+  position: relative;
+  z-index: 1;
 }
 .open-piece:focus-visible {
   outline: none;
@@ -1607,18 +1610,18 @@ button.count[aria-expanded='true'] {
   padding: 0 24px;
 }
 /* The row scrolls sideways, to the screen's edge: the piece cut off there is the only sign that it does, so it has
-   no bar. A box that scrolls cuts what leaves it, so it is taller than its pieces: their focus rings and a piece
-   menu have room above, and it lets presses through to the caption it lies over. */
+   no bar. A box that scrolls cuts what leaves it, so it reaches up over the caption: the focus rings and a piece
+   menu have room above the pieces, and the open piece stays on top of it, so its caption can be pressed. With one
+   row, all of it fits a phone 844px tall, clear of Write. */
 .pieces.in-row {
   display: flex;
   gap: 30px;
   justify-content: flex-start;
   max-width: none;
   margin: -26px 0 0;
-  padding: 60px 24px 8px;
+  padding: 60px 24px 0;
   overflow: auto hidden;
   scrollbar-width: none;
-  pointer-events: none;
 }
 .pieces.in-row::-webkit-scrollbar {
   display: none;
@@ -1626,7 +1629,6 @@ button.count[aria-expanded='true'] {
 .pieces.in-row .piece {
   flex: none;
   width: 108px;
-  pointer-events: auto;
 }
 .pieces.in-row .piece:nth-child(n) .piece-menu {
   left: 0;
@@ -3025,7 +3027,6 @@ button.count[aria-expanded='true'] {
     margin: 42px auto 0;
     padding: 0;
     overflow: visible;
-    pointer-events: auto;
   }
   .pieces.in-row .piece {
     width: auto;

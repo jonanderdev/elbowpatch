@@ -211,6 +211,13 @@ test('the row under it leaves the open book out, and Books still shows it, close
   // Under the book and its caption.
   const [caption, first] = [await openPiece(page).boundingBox(), await page.locator('.closed-piece').first().boundingBox()]
   expect(first!.y).toBeGreaterThan(caption!.y + caption!.height)
+  // As the frames draw it at 390 × 844 and 1440 × 900: one row under the book fits the window, and nothing scrolls.
+  expect(await library(page).evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+  // The caption is pressed like the book, though the row's box reaches up behind it.
+  await openPiece(page).locator('.open-place').click()
+  await expect(library(page)).toHaveCount(0)
+  await page.locator('.head .home').click()
+  await expect(openPiece(page)).toBeVisible()
 
   await page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Books', exact: true }).click()
   await expect(openPiece(page)).toHaveCount(0)
@@ -218,6 +225,25 @@ test('the row under it leaves the open book out, and Books still shows it, close
   await expect(pieceNamed(page, BOOK)).toHaveAccessibleName(new RegExp(`^${BOOK}, Book, 2 chapters, `))
   await page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'All', exact: true }).click()
   await expect(openPiece(page)).toBeVisible()
+})
+
+test("the open book's name keeps to one line, and is heard whole", async ({ page }) => {
+  const long = 'The winter boats, and other things nobody thought to ask him about'
+  await seed(page, { chapters: LONG, place: { chapter: 1, paragraph: 20, page: 3 }, pages: [5, 9], title: long, others: [{ title: 'Notes', kind: 'essay' }] })
+  const name = openPiece(page).locator('.open-name')
+  await expect(name).toHaveText(long)
+  // One line of its size, cut with an ellipsis inside the window.
+  const cut = await name.evaluate((el) => ({
+    lines: el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight),
+    cut: el.scrollWidth > el.clientWidth,
+    ellipsis: getComputedStyle(el).textOverflow,
+  }))
+  expect(cut.lines).toBeCloseTo(1, 1)
+  expect(cut).toMatchObject({ cut: true, ellipsis: 'ellipsis' })
+  const box = (await name.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(phone(page) ? 24 : 0)
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width - (phone(page) ? 33 : 0))
+  await expect(openPiece(page)).toHaveAccessibleName(new RegExp(`^${long}, Page 8 of \\d+, today$`))
 })
 
 const MANY = Array.from({ length: 10 }, (_, i) => ({ title: `Piece ${i + 1}`, kind: (['book', 'journal', 'essay'] as const)[i % 3]! }))
