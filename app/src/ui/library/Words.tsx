@@ -12,8 +12,14 @@ export function Words({ view, onView }: { view: View; onView(view: View): void }
   return (
     <nav className="library-words" aria-label="Library">
       {WORDS.map((w) => (
-        <button key={w.view} type="button" className="library-word" aria-current={view === w.view ? 'true' : undefined} onClick={() => onView(w.view)}>
-          <span>{w.word}</span>
+        <button
+          key={w.view}
+          type="button"
+          className="list-choice library-word"
+          aria-current={view === w.view ? 'true' : undefined}
+          onClick={() => onView(w.view)}
+        >
+          <span className="list-name">{w.word}</span>
         </button>
       ))}
     </nav>
