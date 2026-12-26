@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { newPiece, rename, storedPiece, write } from '../../domain/pieces'
+import type { Store } from '../../domain/ports'
 import { named, names } from '../stores/names'
+import { unsaved } from '../stores/unsaved'
 import { replayNames } from './storeNames'
 
 /** A stored essay called "Nights", and a clock an hour behind the real one, which stamps the kept names. */
@@ -58,6 +60,7 @@ describe('a new name not stored yet', () => {
     names.keep(piece, 'Typed name')
     later()
     await rename(deps, piece, 'Newer name')
+    names.typed(piece.id, 'Newer name')
     await replayNames(deps)
     expect(await title()).toBe('Newer name')
     expect(names.all()).toEqual([])
@@ -78,5 +81,67 @@ describe('a new name not stored yet', () => {
     await replayNames(deps)
     expect(await title()).toBeUndefined()
     expect(names.all()).toEqual([])
+  })
+
+  it('is stored though another window named the piece before it, and wrote in it after', async () => {
+    const { deps, piece, title, later } = await nights()
+    await rename(deps, piece, 'Gamma')
+    // This library has not read that yet: it still shows "Nights".
+    names.keep(piece, 'Typed name')
+    later()
+    await write(deps, piece, piece.sections[0]!.sectionId, 'More words.')
+    await replayNames(deps)
+    expect(await title()).toBe('Typed name')
+  })
+
+  /** Runs `then` once, right after the next transaction, where another window's would land. */
+  const thenRun = (deps: { store: Store }, then: () => Promise<unknown>) => {
+    let done = false
+    const store: Store = {
+      async transaction(fn) {
+        const result = await deps.store.transaction(fn)
+        if (!done) {
+          done = true
+          await then()
+        }
+        return result
+      },
+    }
+    return { ...deps, store }
+  }
+
+  it('is not written over a name from another window that lands while it is stored', async () => {
+    const { deps, piece, title } = await nights()
+    names.keep(piece, 'Typed name')
+    await replayNames(thenRun(deps, () => rename(deps, piece, 'Gamma')) as typeof deps)
+    expect(await title()).toBe('Gamma')
+  })
+
+  it('does not bring back a piece that goes for good while it is stored', async () => {
+    const { deps, store, piece, title } = await nights()
+    names.keep(piece, 'Typed name')
+    await replayNames(thenRun(deps, () => store.transaction((tx) => tx.deletePiece(piece.id))) as typeof deps)
+    expect(await title()).toBeUndefined()
+  })
+
+  it('gives way to the old title typed back on the page', async () => {
+    const { deps, store, piece, title } = await nights()
+    names.keep(piece, 'Typed name')
+    store.failNext(new Error('full'))
+    await replayNames(deps)
+    names.typed(piece.id, 'Nights')
+    expect(names.all()).toMatchObject([{ title: 'Nights', failed: true }])
+    await replayNames(deps)
+    expect(await title()).toBe('Nights')
+    expect(names.all()).toEqual([])
+  })
+
+  it('takes the place of an older one waiting with the words of its page', async () => {
+    const { piece } = await nights()
+    const sectionId = piece.sections[0]!.sectionId
+    unsaved.keep({ piece, pieceId: piece.id, sectionId, name: 'x.md', markdown: 'More words.', title: 'Older' })
+    unsaved.renamed(piece)
+    expect(unsaved.get(sectionId)).toMatchObject({ markdown: 'More words.', title: null })
+    unsaved.saved(sectionId)
   })
 })

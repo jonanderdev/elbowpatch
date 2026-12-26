@@ -83,6 +83,19 @@ export const unsaved = {
     } catch {}
     changed()
   },
+  /** The piece has a newer name than any typed on its page and waiting here: only the words, and its chapters' titles, still wait. */
+  renamed(piece: Pick<Piece, 'id' | 'kind'>): void {
+    for (const u of read()) {
+      if (u.pieceId !== piece.id || (piece.kind === 'essay' ? u.title === null : !u.bookTitle)) continue
+      const entry: Unsaved = piece.kind === 'essay' ? { ...u, title: null } : { ...u, bookTitle: null }
+      if (memory.has(u.sectionId)) memory.set(u.sectionId, entry)
+      else
+        try {
+          localStorage.setItem(PREFIX + u.sectionId, JSON.stringify(entry))
+        } catch {}
+    }
+    changed()
+  },
   get(sectionId: string): Unsaved | undefined {
     if (memory.has(sectionId)) return memory.get(sectionId)
     try {

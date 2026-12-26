@@ -1,9 +1,8 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import { type Deps, openPiece } from '../../domain/pieces'
 import { download } from '../files/download'
-import type { Opened } from '../page/Page'
 import { named, names, useKeptNames } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 import { settledWithin } from './settled'
@@ -15,22 +14,18 @@ const AGAIN = 3000
 
 /**
  * Renaming from the library (0010). The name is kept at once, before anything that takes time, so the page may close
- * right after; then stored, and asked again until it is. Meanwhile the library shows the pieces under it.
+ * right after; then stored, and asked again until it is. Meanwhile the library shows the pieces under it. An open page
+ * of the piece takes the name by itself (Page).
  */
 export function useNames(o: {
   deps: Deps
   /** Not while the app starts, which stores the last session's names itself, after its words. */
   ready: boolean
   pieces: Piece[]
-  /** The page behind the library, if one is open. */
-  opened: Opened | null
-  /** The library covers it: it can be opened again without the writer seeing it. */
-  covered: boolean
-  flushPage: RefObject<(() => Promise<void>) | null>
+  /** The open page saved, and closing ones done. */
+  saveFirst(): Promise<unknown>
   /** Reads the library again. */
   refresh(): Promise<void>
-  open(pieceId: string, sectionId: string): Promise<Opened | null>
-  setOpened(next: (now: Opened | null) => Opened | null): void
 }): {
   pieces: Piece[]
   rename(piece: Piece, title: string): void
@@ -46,28 +41,12 @@ export function useNames(o: {
   const store = useCallback((): Promise<void> => {
     last.current = last.current.then(async () => {
       for (const name of names.all()) {
-        const { deps, flushPage, refresh, open, setOpened } = now.current
-        const behind = (): Opened | null => (now.current.opened?.piece.id === name.piece.id ? now.current.opened : null)
-        // The page behind goes first: a title typed there and not stored yet is the older one.
-        const page = behind()
-        if (page) {
-          await flushPage.current?.().catch(() => {})
-          const waiting = unsaved.get(page.sectionId)
-          if (waiting && (waiting.title !== null || waiting.bookTitle)) {
-            names.failed(name)
-            continue
-          }
-        }
+        const { deps, saveFirst, refresh } = now.current
+        // A save under way may carry an older title: it lands first.
+        await saveFirst().catch(() => {})
         const storing = storeName(deps, name)
         void settledWithin(storing, SAID_AFTER).then((done) => done || names.failed(name))
-        const stored = await storing
-        if (stored) await refresh().catch(() => {})
-        // The page behind holds the old title: open it again, or it would still show it.
-        const there = behind()
-        if (!there || !now.current.covered || there.piece.title === name.title || unsaved.get(there.sectionId)) continue
-        const fresh = await open(there.piece.id, there.sectionId).catch(() => null)
-        // Not over what was opened meanwhile.
-        if (fresh) setOpened((is) => (is === there ? fresh : is))
+        if (await storing) await refresh().catch(() => {})
       }
     })
     return last.current
@@ -91,13 +70,17 @@ export function useNames(o: {
     // Only a refused name shows from here: one on its way shows once stored, in its new place, as every change does.
     pieces: useMemo(() => {
       const failed = kept.filter((k) => k.failed)
-      return failed.length ? o.pieces.map((p) => named(p, failed)) : o.pieces
+      return failed.length
+        ? o.pieces.map((p) => {
+            const name = failed.find((k) => k.piece.id === p.id)
+            return name ? named(p, name) : p
+          })
+        : o.pieces
     }, [o.pieces, kept]),
     rename(piece, title) {
-      const behind = o.opened?.piece.id === piece.id ? o.opened : null
-      const words = unsaved.all().filter((u) => u.pieceId === piece.id)
-      const typed = words.flatMap((u) => [u.bookTitle, piece.kind === 'essay' ? u.title : null]).filter((t) => typeof t === 'string')
-      names.keep(piece, title, [...typed, ...(behind ? [behind.piece.title] : [])])
+      names.keep(piece, title)
+      // A title typed on its page and not stored yet is an older one.
+      unsaved.renamed(piece)
       void store()
     },
     async saveCopies() {

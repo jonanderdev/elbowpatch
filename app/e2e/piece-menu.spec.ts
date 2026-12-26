@@ -65,6 +65,55 @@ const refusing = (page: Page): Promise<unknown> =>
     }
   })
 
+/**
+ * Stops the database for a while, as a slow disk does: nothing asked after `when` is answered until `release`.
+ * `named`: right after a new name is stored and the library is read again.
+ */
+async function stalled(page: Page, when: 'now' | 'named'): Promise<() => Promise<void>> {
+  await page.evaluate(
+    (when) =>
+      new Promise<void>((done) => {
+        const w = window as unknown as { go?: boolean; holding?: boolean }
+        const all = IDBObjectStore.prototype.getAll
+        const put = IDBObjectStore.prototype.put
+        const hold = (db: IDBDatabase): void => {
+          w.holding = true
+          const pieces = db.transaction([...db.objectStoreNames], 'readwrite').objectStore('pieces')
+          const again = (): void => {
+            if (!w.go) pieces.count().onsuccess = again
+          }
+          again()
+        }
+        if (when === 'now') {
+          const open = indexedDB.open('elbowpatch')
+          open.onsuccess = () => {
+            hold(open.result)
+            done()
+          }
+          return
+        }
+        let stored = false
+        let reads = 0
+        IDBObjectStore.prototype.put = function (...args) {
+          if ((args[0] as { title?: string }).title === 'Typed name') stored = true
+          return put.apply(this, args)
+        }
+        IDBObjectStore.prototype.getAll = function (...args) {
+          const request = all.apply(this, args as [])
+          // The library is read twice: its pieces with their words, then every piece.
+          if (stored && this.name === 'pieces' && ++reads === 2) hold(this.transaction.db)
+          return request
+        }
+        done()
+      }),
+    when,
+  )
+  return () =>
+    page.evaluate(() => {
+      ;(window as unknown as { go?: boolean }).go = true
+    })
+}
+
 test.describe('held on a phone', () => {
   test.beforeEach(({ page }) => test.skip(!phone(page), 'a phone holds a piece'))
 
@@ -624,5 +673,79 @@ test.describe('a new name', () => {
     await page.evaluate(() => sessionStorage.removeItem('refuse'))
     await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 10_000 })
     expect(await titles(page)).toContain('Typed name')
+  })
+
+  for (const [kind, title, field] of [
+    ['an essay', 'The second draft', 'h1.title'],
+    ['a book', 'The harbour in winter', '.book-title'],
+  ] as const)
+    test(`that storage refused gives way to the old title typed back on the page of ${kind}`, async ({ page }) => {
+      await refusing(page)
+      await seedBook(page, { ...BOOK, place: { chapter: 0, paragraph: 0, page: 1 } })
+      await page.evaluate(() => sessionStorage.setItem('refuse', 'yes'))
+      await typing(page, title)
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('alert')).toBeVisible()
+      await pieceNamed(page, 'Typed name').click()
+      const named = page.locator(field)
+      await expect(named).toHaveText('Typed name')
+      await named.fill(title)
+      await page.evaluate(() => sessionStorage.removeItem('refuse'))
+      await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved'))), { timeout: 10_000 }).toEqual([])
+      expect(await titles(page)).toContain(title)
+      await page.reload()
+      await expect(named).toHaveText(title)
+      expect(await titles(page)).not.toContain('Typed name')
+    })
+
+  test('is on the page of a piece opened before storage has it', async ({ page }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const release = await stalled(page, 'now')
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await openPiece(page).click()
+    await expect(library(page)).toHaveCount(0)
+    await release()
+    await expect.poll(() => titles(page)).toContain('Typed name')
+    await expect(page.locator('h1.title')).toHaveText('Typed name')
+    // Nor does the page put the old one back.
+    await caretToEnd(page)
+    await page.keyboard.type(' Then the window.')
+    await saved(page, 'Then the window.')
+    expect(await titles(page)).toEqual(['Typed name'])
+  })
+
+  test('takes no words with it that are typed while it is stored', async ({ page }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const release = await stalled(page, 'named')
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { holding?: boolean }).holding)).toBe(true)
+    await openPiece(page).click()
+    await expect(library(page)).toHaveCount(0)
+    await caretToEnd(page)
+    await page.keyboard.type(' Then the window.')
+    await release()
+    await page.waitForTimeout(500)
+    await expect(page.locator('.body')).toHaveText('The kettle first. Then the window.')
+    await saved(page, 'Then the window.')
+    await page.reload()
+    await expect(page.locator('.body')).toHaveText('The kettle first. Then the window.')
+    await expect(page.locator('h1.title')).toHaveText('Typed name')
+  })
+
+  test('reaches the page of the piece in another window, which does not put the old one back', async ({ page, context }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const other = await context.newPage()
+    await other.goto(page.url())
+    await openPiece(other).click()
+    const title = other.locator('h1.title')
+    await expect(title).toHaveText('Sunday')
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Typed name')
+    await expect.poll(() => titles(page)).toEqual(['Typed name'])
+    await other.reload()
+    await expect(title).toHaveText('Typed name')
   })
 })

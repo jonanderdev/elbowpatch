@@ -68,6 +68,11 @@ export interface Saving {
   sealed(): boolean
   /** Another window writes the piece now. */
   readOnly(): boolean
+  /**
+   * The piece got a name elsewhere, and the page shows it: it is kept and stored there, so it is no change made here.
+   * One more save follows, for one under way may still write the title the page held before.
+   */
+  named(title: string): void
 }
 
 /** How long a split waits for the words to be stored, and earlier pages to finish, before leaving the text as it is. */
@@ -207,6 +212,12 @@ export function createSaving(o: SavingOptions): Saving {
     },
     sealed: () => sealed,
     readOnly: () => o.readOnly(),
+    named(title): void {
+      if (piece.kind === 'essay') stored.title = title
+      else stored.bookTitle = title
+      piece = { ...piece, title }
+      if (!closed && !sealed) save.touch()
+    },
     async reshape(change): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
       // Text read differently from how it is stored counts as a change too: it is stored first.

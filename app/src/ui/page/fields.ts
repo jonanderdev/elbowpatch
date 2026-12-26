@@ -97,6 +97,13 @@ export function fillTitleFields(opened: Opened, fields: TitleFields): string {
   return title
 }
 
+/** Puts a name given elsewhere in its field, with nothing typed there to undo. */
+export function fillName(el: HTMLElement, name: string): void {
+  el.textContent = name
+  emptied(el)
+  histories.set(el, fieldHistory(name))
+}
+
 /**
  * An empty field holds one <br> and says so in data-empty, which shows its placeholder.
  * Without the <br>, Firefox puts the caret at the line's left edge, not where centred words start.

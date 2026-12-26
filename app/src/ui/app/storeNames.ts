@@ -1,16 +1,22 @@
-import { type Deps, rename, storedPiece } from '../../domain/pieces'
-import { type KeptName, names, renamedSince } from '../stores/names'
+import { type Deps, renameStored } from '../../domain/pieces'
+import { type KeptName, names } from '../stores/names'
+import { unsaved } from '../stores/unsaved'
 
 /**
- * Puts a name kept in the library into the database, and lets go of it once it is there. Refused, it stays kept and
- * the library says so; it never throws. Renamed since, in another window or on its page, the piece keeps that name;
- * gone for good, it stays gone. Safe to run twice.
+ * Puts the name kept for a piece into the database, and lets go of it once it is there. Refused, it stays kept and the
+ * library says so; it never throws. It is read again inside the transaction, so a newer one is never written over; a
+ * piece gone for good stays gone. No lock is taken: it changes the title alone, and the text is the lock's. Safe to
+ * run twice.
  */
 export async function storeName(deps: Deps, kept: KeptName): Promise<boolean> {
+  let now: KeptName | undefined = kept
   try {
-    const stored = await storedPiece(deps, kept.piece.id)
-    if (stored && !renamedSince(stored, kept)) await rename(deps, stored, kept.title)
-    names.stored(kept)
+    await renameStored(deps, kept.piece.id, () => {
+      now = names.get(kept.piece.id)
+      return now?.title
+    })
+    // An older name a closing page left with its words would come back with them.
+    if (now && names.stored(now)) unsaved.renamed(kept.piece)
     return true
   } catch {
     names.failed(kept)

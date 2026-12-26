@@ -632,3 +632,30 @@ describe('removing the chapter on the page', () => {
     await b.saving.close()
   })
 })
+
+describe('a name given elsewhere while the page is open', () => {
+  it('is no change of the page, and is stored after a save under way with an older one', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, page, saving } = await openBook()
+    page.held = { ...page.held, bookTitle: 'Typed first' }
+    saving.touch()
+    const under = saving.flush()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    await under
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('leaves nothing waiting on a page another window writes', async () => {
+    vi.useFakeTimers()
+    const { page, saving } = await openBook()
+    page.readOnly = true
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect(unsaved.all()).toEqual([])
+  })
+})

@@ -17,7 +17,7 @@ import { type OpenAt, type Opened, Page } from '../page/Page'
 import { raiseKeyboard } from '../page/useFocusOnOpen'
 import { type Area, Settings } from '../settings/Settings'
 import { readLast, writeLast } from '../stores/last'
-import { named } from '../stores/names'
+import { named, names } from '../stores/names'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
 import { askToPersist } from './persist'
@@ -78,11 +78,13 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const open = useCallback(
     /** Opens a piece: at the section asked for, else the writer's place, else the first chapter. A journal opens on the day asked for, else today. */
     async (pieceId: string, wanted?: string): Promise<Opened | null> => {
+      // Asked for before the read too: stored meanwhile, a new name is gone from there, and may not be in what was read.
+      const given = names.get(pieceId)
       const found = await openPiece(deps, pieceId)
       // A put-away piece waits in Settings; a URL or the Back button does not open it.
       if (!found || found.piece.putAwayAt !== undefined) return null
       // Under a new name the database has not taken yet.
-      let piece = named(found.piece)
+      let piece = named(found.piece, names.get(pieceId) ?? given)
       let sectionId: string
       if (piece.kind === 'journal') {
         const day = piece.sections.find((s) => s.sectionId === wanted)?.title ?? (wanted && DATE.test(wanted) ? wanted : isoDay(new Date()))
@@ -344,7 +346,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     go(`/p/${piece.id}`)
   }
 
-  const renaming = useNames({ deps, ready, pieces, opened, covered: !route.startsWith('/p/'), flushPage, refresh, open, setOpened })
+  const renaming = useNames({ deps, ready, pieces, saveFirst, refresh })
 
   useNewDay(today, () => void refresh().catch(() => {}))
 
@@ -359,7 +361,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     <>
       {opened && (
         <Page
-          // A new page for each section opened, and again when it is read anew (Write here, a rename).
+          // A new page for each section opened, and again when it is read anew (Write here).
           key={`${opened.piece.id}:${opened.sectionId}:${opened.readAt}`}
           deps={deps}
           opened={opened}

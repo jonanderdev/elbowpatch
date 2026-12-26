@@ -19,12 +19,13 @@ import { download } from '../files/download'
 import { pdfNote, savedAs } from '../files/exportCopy'
 import { markdownFile, pieceAsPageHolds } from '../files/markdownFile'
 import { savePdf } from '../files/pdfFile'
+import { names } from '../stores/names'
 import { useSettings } from '../stores/settings'
 import { useUnsaved } from '../stores/unsaved'
 import type { Today } from '../timeMachine/TimeMachine'
 import { ContentsRail, ContentsSheet, NewChapter, RailToggle, RunningHeadControl } from './Contents'
 import { DaysRail, DaysSheet } from './Days'
-import { fieldOf, fillTitleFields, keptFor, type OpenAt, type Opened, type TitleRefs } from './fields'
+import { fieldOf, fillName, fillTitleFields, keptFor, type OpenAt, type Opened, type TitleRefs } from './fields'
 import { PageFoot, StatusLine } from './PageFoot'
 import { SectionTitle, TitlePage } from './Titles'
 import { HeadTools, TextSettings } from './Tools'
@@ -256,6 +257,27 @@ export function Page({
     reshapeRef,
     closingRef,
   })
+
+  // A name given to the piece in the library, here or in another window, is put in place: read again, the page could
+  // lose words typed meanwhile.
+  const takeName = (given: string): void => {
+    const essay = piece.kind === 'essay'
+    const el = essay ? titles.title.current : titles.bookTitle.current
+    if (given === (el ? el.textContent : name)) return
+    if (el) fillName(el, given)
+    if (essay) setHeading(given)
+    else setName(given)
+    saving?.named(given)
+    requestAnimationFrame(() => pager?.measure())
+  }
+  const takeNameNow = useRef(takeName)
+  takeNameNow.current = takeName
+  useLayoutEffect(() => {
+    // One given while the page was being read.
+    const kept = names.get(piece.id)
+    if (kept) takeNameNow.current(kept.title)
+    return names.onGiven((k) => k.piece.id === piece.id && takeNameNow.current(k.title))
+  }, [piece.id])
 
   // The count is kept with the piece whenever it changes (a turn of the text settings, a first reading
   // on this kind of screen), so the library shows a book's pages without laying it out (DESIGN.md).
@@ -774,7 +796,10 @@ export function Page({
                 readOnly={readOnly}
                 onFocus={() => pager?.turnTo(0)}
                 onInput={() => {
-                  setName(titles.bookTitle.current?.textContent ?? '')
+                  const typed = titles.bookTitle.current?.textContent ?? ''
+                  // The subtitle comes through here too.
+                  if (typed !== name) names.typed(piece.id, typed)
+                  setName(typed)
                   saving?.touch()
                 }}
                 onDone={() => (titleEditable ? titles.title.current?.focus() : editor?.focus())}
@@ -789,6 +814,7 @@ export function Page({
               onInput={(text) => {
                 // A new chapter can be stored by its title alone: the place follows the writer there.
                 moved.current = true
+                if (piece.kind === 'essay') names.typed(piece.id, text)
                 setHeading(text)
                 saving?.touch()
                 requestAnimationFrame(() => pager?.measure())
@@ -857,7 +883,7 @@ export function Page({
       {sheet === 'text' ? <TextSettings onDone={closeSheet} style={anchor} /> : null}
       {sheet === 'export' ? (
         <ExportSheet
-          title={heading || (journal ? piece.title : 'Untitled')}
+          title={heading || (journal ? name : 'Untitled')}
           style={anchor}
           pdf={{
             note: pdfNote(piece.kind),
