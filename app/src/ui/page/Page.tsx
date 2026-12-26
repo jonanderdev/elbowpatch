@@ -596,13 +596,13 @@ export function Page({
     onLibrary()
   }
 
-  // Escape closes what is open, innermost first: a sheet, then the tools. With nothing open, on desktop, it
+  // Escape closes what is open, innermost first: a sheet, then the tools, then a rail opened over the text. With nothing open, on desktop, it
   // goes back to the library; a selection is something the writer is doing, and a held key is not a press.
   // One listener reads what is open now from a ref: re-attached on each change, an Escape pressed right
   // after one (Done, then Escape) would reach the listener from before it.
   const selected = !!selection?.rect
-  const open = useRef({ tools, sheet, anchor, selected, phone, home })
-  open.current = { tools, sheet, anchor, selected, phone, home }
+  const open = useRef({ tools, sheet, anchor, selected, phone, home, letGo: rail.letGo })
+  open.current = { tools, sheet, anchor, selected, phone, home, letGo: rail.letGo }
   useEffect(() => {
     if (covered) return
     const onKey = (e: KeyboardEvent): void => {
@@ -611,7 +611,7 @@ export function Page({
       else if (open.current.tools) closeTools()
       // Not by whether it was answered: the editor answers every Escape. The rail keeps its own.
       else if (open.current.phone || open.current.selected || e.repeat || e.isComposing || (e.target as Element).closest('.rail')) return
-      else open.current.home()
+      else if (!open.current.letGo()) open.current.home()
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)

@@ -1951,6 +1951,7 @@ button.count[aria-expanded='true'] {
   margin: 0;
   padding: 0 12px 29px;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -1979,6 +1980,7 @@ button.count[aria-expanded='true'] {
 .answer p {
   margin: 0;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -1999,6 +2001,7 @@ button.count[aria-expanded='true'] {
   list-style: none;
   counter-reset: step;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -2380,7 +2383,8 @@ button.count[aria-expanded='true'] {
   .settings-head {
     max-width: none;
     height: 70px;
-    padding-left: calc(var(--frame) + var(--edge));
+    /* 20px in, as on a page: 12px of it are the view's own padding. */
+    padding-left: calc(var(--frame) + var(--edge) - 12px);
   }
   .settings-head .path .home {
     height: 36px;
@@ -2389,6 +2393,10 @@ button.count[aria-expanded='true'] {
   .settings-head .path .crumbs {
     padding-top: 8px;
     font-size: 15px;
+  }
+  /* The title starts 76px from the top, level with the rail's first row. */
+  .settings-inner {
+    padding-top: 6px;
   }
 }
 

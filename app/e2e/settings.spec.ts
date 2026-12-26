@@ -28,7 +28,7 @@ test('export everything, and bring it all back in another browser', async ({ pag
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: /Export & import/ }).click()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export' }).click()
+  await page.getByRole('button', { name: 'Export Everything' }).click()
   const file = await download
   expect(savedName(file)).toMatch(/^Elbowpatch \d{1,2} \w+ \d{4}\.zip$/)
   await expect(page.getByText(/^Everything is in Elbowpatch .*\.zip\.$/)).toBeVisible()
@@ -314,4 +314,210 @@ test('a narrow window that is not a touch screen keeps its own scrollbar', async
   await expect(window.getByRole('heading', { name: 'About & privacy', level: 1 })).toBeVisible()
   await expect(window.locator('.scroll-mark-list')).toBeHidden()
   await narrow.close()
+})
+
+test('what an area says is set in the text’s own weight, as on the page', async ({ page }) => {
+  for (const [area, text] of [
+    ['about', 'A quiet place to write journals'],
+    ['about', 'It stays on this device.'],
+    ['put-away', 'Nothing is put away.'],
+    ['help/home-screen', 'In Safari, tap Share'],
+  ] as const) {
+    await page.goto(`./#/settings/${area}`)
+    await expect(page.getByText(text)).toHaveCSS('font-weight', '360')
+  }
+})
+
+test.describe('on desktop, an open area has the others beside it in the rail', () => {
+  const desktopOnly = (page: Page) => test.skip(page.viewportSize()!.width < 700, 'the rail is on desktop')
+  const rail = (page: Page) => page.getByRole('navigation', { name: 'Areas' })
+  const toggle = (page: Page) => page.getByRole('button', { name: 'Areas' })
+  const area = (page: Page, name: string) => rail(page).getByRole('button', { name, exact: true })
+  const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 })
+  const view = (page: Page) => page.locator('.settings')
+
+  test('it lists the areas there are, with the open one marked, at the measures of a book’s rail', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings/put-away')
+    await expect(rail(page).getByRole('button')).toHaveText(['Export & import', 'Put away', 'About & privacy', 'Help'])
+    await expect(rail(page).locator('[aria-current]')).toHaveText(['Put away'])
+    const rows = await rail(page)
+      .getByRole('button')
+      .evaluateAll((all) => all.map((row) => row.getBoundingClientRect().toJSON()))
+    expect(rows.map((r) => [r.x, r.y, r.width, r.height])).toEqual([0, 1, 2, 3].map((n) => [20, 76 + 36 * n, 296, 36]))
+    // The name stands under the word Library, and the open one's is in the title colour.
+    const name = area(page, 'Put away').getByText('Put away')
+    expect((await name.boundingBox())!.x).toBe(40)
+    expect((await page.locator('.home-word').filter({ visible: true }).boundingBox())!.x).toBeCloseTo(40, 0)
+    expect((await page.locator('.settings-head .home').boundingBox())!.x).toBe(20)
+    await expect(area(page, 'Put away')).toHaveCSS('color', 'rgb(31, 31, 31)')
+    await expect(area(page, 'Help')).toHaveCSS('color', 'rgb(103, 103, 103)')
+    await expect(page.getByRole('navigation', { name: 'Path' })).toHaveText(/§\s*Library\s*\/\s*Settings/)
+  })
+
+  test('folding it moves nothing: the area stays centred on the window, its title 76px from the top', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings/about')
+    const place = () => title(page, 'About & privacy').boundingBox()
+    const open = (await place())!
+    expect(open.x + open.width / 2).toBe(1440 / 2)
+    expect(open.y).toBe(76)
+    await toggle(page).click()
+    await expect(rail(page)).toBeHidden()
+    expect(await place()).toEqual(open)
+    await toggle(page).click()
+    await expect(rail(page)).toBeVisible()
+    expect(await place()).toEqual(open)
+  })
+
+  test('folded here is folded on a journal’s page, and the other way round', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings/help')
+    await toggle(page).click()
+    await expect(rail(page)).toBeHidden()
+    await page.reload()
+    await expect(title(page, 'Help')).toBeVisible()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await page.goto('./#/')
+    await page.locator('.start.journal').click()
+    const days = page.getByRole('button', { name: 'Days' })
+    await expect(days).toHaveAttribute('aria-expanded', 'false')
+    await days.click()
+    await expect(days).toHaveAttribute('aria-expanded', 'true')
+    await page.goto('./#/settings/help')
+    await expect(rail(page)).toBeVisible()
+  })
+
+  test('Settings itself keeps its list, centred, with no rail and no toggle', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings')
+    const box = (await title(page, 'Settings').boundingBox())!
+    expect(box.x + box.width / 2).toBe(1440 / 2)
+    expect(box.y).toBe(76)
+    await expect(page.locator('.row-title')).toHaveCount(4)
+    await expect(rail(page)).toHaveCount(0)
+    await expect(toggle(page)).toHaveCount(0)
+  })
+
+  test('choosing an area opens it at its top, with the focus on its title, the open one included', async ({ page }) => {
+    desktopOnly(page)
+    await page.setViewportSize({ width: 1440, height: 400 })
+    await page.goto('./#/settings/about')
+    await expect(title(page, 'About & privacy')).toBeFocused()
+    for (const name of ['Help', 'Help', 'About & privacy']) {
+      await view(page).evaluate((el) => el.scrollTo(0, 150))
+      await area(page, name).focus()
+      await page.keyboard.press('Enter')
+      await expect(title(page, name)).toBeFocused()
+      await expect(view(page)).toHaveJSProperty('scrollTop', 0)
+      await expect(rail(page).locator('[aria-current]')).toHaveText([name])
+    }
+  })
+
+  test('Escape in it gives the focus back to the toggle, then goes to Settings, then to the library', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings/help')
+    await area(page, 'Put away').focus()
+    await page.keyboard.press('Escape')
+    await expect(toggle(page)).toBeFocused()
+    await expect(rail(page)).toBeVisible()
+    await expect(title(page, 'Help')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(title(page, 'Settings')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.library')).toBeVisible()
+  })
+
+  test('with no room beside the column it starts folded, and opens over it until an area is chosen or Escape', async ({ page }) => {
+    desktopOnly(page)
+    await page.setViewportSize({ width: 1215, height: 800 })
+    await page.goto('./#/settings/help')
+    await expect(title(page, 'Help')).toBeVisible()
+    await expect(rail(page)).toBeHidden()
+    const before = await title(page, 'Help').boundingBox()
+    await toggle(page).click()
+    await expect(rail(page)).toBeVisible()
+    expect(await title(page, 'Help').boundingBox()).toEqual(before)
+    await area(page, 'Put away').click()
+    await expect(title(page, 'Put away')).toBeFocused()
+    await expect(rail(page)).toBeHidden()
+    await toggle(page).click()
+    await area(page, 'Help').focus()
+    await page.keyboard.press('Escape')
+    await expect(toggle(page)).toBeFocused()
+    await expect(rail(page)).toBeHidden()
+    // One pixel wider there is room, and it is as the writer left it.
+    await page.setViewportSize({ width: 1216, height: 800 })
+    await expect(rail(page)).toBeVisible()
+  })
+
+  test('opened over the column with the pointer, Escape closes it first, and only the next one goes to Settings', async ({ page }) => {
+    desktopOnly(page)
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await page.goto('./#/settings/help')
+    await expect(title(page, 'Help')).toBeFocused()
+    await toggle(page).click()
+    await expect(rail(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(rail(page)).toBeHidden()
+    await expect(title(page, 'Help')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(title(page, 'Settings')).toBeFocused()
+  })
+
+  test('On your Home Screen is inside Help: Help is marked, and the path goes back to it', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings/help/home-screen')
+    await expect(rail(page).locator('[aria-current]')).toHaveText(['Help'])
+    await page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: 'Help' }).click()
+    await expect(title(page, 'Help')).toBeFocused()
+  })
+
+  for (const width of [1440, 800])
+    test(`a line said at the foot stands clear of the rail, in a window ${width} wide`, async ({ page }) => {
+      desktopOnly(page)
+      await essay(page, 'Going away', 'Still here.')
+      await lastPiece(page).click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Put away' }).click()
+      await expect(page.locator('.empty-library')).toBeVisible()
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('./#/settings/put-away')
+      await page.getByRole('button', { name: 'Bring back' }).click()
+      const line = page.getByRole('status').filter({ hasText: 'Brought back to the library.' })
+      const box = (await line.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(336)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    })
+
+  test('Export & import says what it is doing while it works', async ({ page }) => {
+    desktopOnly(page)
+    await page.goto('./#/settings/export')
+    await expect(page.getByText('To export one piece, use the export button on its page, or right-click it in the library.')).toBeVisible()
+    // Exporting is over in an instant here, so what the row says is written down as it changes.
+    const everything = page.locator('.area-row').first().locator('.area-status')
+    await everything.evaluate((line) => {
+      new MutationObserver(() => {
+        if (line.textContent === 'Putting everything in one file…') document.body.dataset.saidSo = 'yes'
+      }).observe(line, { childList: true, characterData: true, subtree: true })
+    })
+    await page.getByRole('button', { name: 'Export Everything' }).click()
+    await expect(everything).toHaveText(/^Everything is in Elbowpatch .*\.zip\.$/)
+    await expect(page.locator('body')).toHaveAttribute('data-said-so', 'yes')
+
+    // Reading a file waits until it is let go.
+    await page.evaluate(() => {
+      const held = new Promise<void>((go) => Object.assign(window, { letGo: go }))
+      const read = Blob.prototype.arrayBuffer
+      Blob.prototype.arrayBuffer = async function () {
+        await held
+        return read.call(this)
+      }
+    })
+    await page.locator('input[type=file]').setInputFiles('e2e/fixtures/walk.md')
+    await expect(page.getByText('Reading your files…')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Import Files' })).toBeDisabled()
+    await page.evaluate(() => (window as unknown as { letGo(): void }).letGo())
+    await expect(page.getByRole('dialog', { name: 'Import' })).toBeVisible()
+    await expect(page.getByText('Reading your files…')).toHaveCount(0)
+  })
 })
