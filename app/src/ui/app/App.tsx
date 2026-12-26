@@ -328,11 +328,10 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     })
   }
 
-  // Save first, so the library already lists what was just written; never wait long for it.
+  // Save first, so the library already lists what was just written; never wait long for it, nor for the read after.
   // The first save also opens the database; a stuck one never holds the writer on the page for long.
   const toLibrary = async (): Promise<void> => {
-    await saveFirst()
-    await refresh().catch(() => {})
+    await settledWithin(saveFirst().then(refresh), MAX_WAIT)
     setCurrent(true)
     go('/')
   }

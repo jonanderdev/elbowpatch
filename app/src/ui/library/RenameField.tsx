@@ -43,8 +43,9 @@ export function RenameField({ title, className, onDone }: { title: string; class
       defaultValue={title}
       aria-label="Title"
       onKeyDown={(e) => {
-        // In the middle of a composition either key ends that, not the name.
-        if (e.isComposing || (e.key !== 'Escape' && e.key !== 'Enter')) return
+        // In the middle of a composition either key ends that, not the name. Safari says the composition is over before
+        // the key that ended it: only its code, 229, still tells.
+        if (e.isComposing || e.keyCode === 229 || (e.key !== 'Escape' && e.key !== 'Enter')) return
         // The focus goes to the piece at once, and the same press must not open it.
         e.preventDefault()
         finish(e.currentTarget, e.key === 'Enter')
