@@ -12,7 +12,7 @@ Modern and super clean. The pieces feel like things you could pick up, not rows 
 ## Direction
 - **Pieces are objects.** A book, a notebook for a journal, loose pages for an essay. The writer's own title is the cover.
 - **The piece you are in comes first,** larger than the rest.
-- **No sidebar in the library.** Books, Journal and Essays are a few words. Inside a book or a journal the sidebar stays for chapters and days, but lighter. That part is not drawn yet.
+- **No sidebar in the library.** Books, Journal and Essays are a few words. Inside a book, a journal and settings the sidebar stays, but lighter.
 - **Depth from soft shade,** not outlines.
 
 ## Constraints
@@ -20,7 +20,7 @@ Modern and super clean. The pieces feel like things you could pick up, not rows 
 - The app's own typefaces.
 - Phone and desktop. Keyboard, screen reader, contrast and reduced motion all work.
 - No invented covers or pictures: only the title, the text and what the app already knows.
-- The objects need greys and shadows the identity does not have yet. They are decided at the design-file step, with the rules in DESIGN.md that this changes: the desktop rail in the library, and the outlined shelf.
+- The objects need greys and shadows the identity does not have yet. They are decided at the design-file step, with the rules in DESIGN.md that this changes: the desktop rail in the library, the outlined shelf, the rail's edge and its filled row, the page moving when the rail opens (decision 0018), and the counts in the head.
 
 ## References
 - A dark journal app with a grey notebook, stacked pages and serif titles: the objects and the lack of colour.
@@ -33,3 +33,11 @@ Modern and super clean. The pieces feel like things you could pick up, not rows 
 - **Brief:** approved with the concepts. The pieces are objects, in black, white and grey.
 - **Material:** none given. The app's own typefaces are already in the repo.
 - **Wireframes:** `Wireframes/Library.bl`, Concept 1, the open book: `Concept 1 · 1440`, `Concept 1 · 390`, its states `One piece`, `Essay last` and `Nothing open`, and the shared `Empty`. They already carry the app's type and greys.
+- **Refine:** `Wireframes/Library.bl`. The library and its menus are `Refine 1` (`Library`, `Library · Night`, `Write open`, `Piece menu`). The rest is `Refine 2` (`Book`, `Book · Sidebar closed`, `Book · Night`, `Long book`, `Journal`, `Settings`, `Contents · 390`); `Refine 1 · Book`, `Journal` and `Settings` are replaced by it. What a later step needs:
+  - The sidebar has no edge and no filled row. The current row is in the title colour with a thin line under it, the rest in secondary grey. The phone's Contents does the same.
+  - The page stays centred on the window with the sidebar open or closed, in a book as in a journal. Settings and the library share that centre. The Time Machine follows.
+  - Nothing is said twice: a book's sidebar starts with its chapters, the head keeps only the words, the page number is at the foot. A journal day's words are at its foot only.
+  - *+ New chapter* stands apart from the chapters, in the title colour.
+  - A long list opens with the current chapter in view, fades at both ends, and keeps *+ New chapter* at the foot of the window.
+  - No animation of the book opening into the page: the app stays calm, and the book's page and the writing page are different colours. The library keeps the fade it has.
+- **Content:** skipped. The frames already carry the app's own words and sample pieces.
