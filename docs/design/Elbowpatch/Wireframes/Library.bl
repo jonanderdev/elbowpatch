@@ -2205,7 +2205,7 @@ be509715c95b14b3 fr p(33280,0) s(390,844) f[(08f6b50f8cedc0bd,#F3F3F0)] clip "Re
     aeec7dacd69361d6 al(h,x(c),y(c)) p(130,6) s(20,20) f[] "Icon"
       2b99811aa44193b5 v(nodes[(0,0,3.5,st),(1,3.5,0,st),(2,7,3.5,st)],edges[(0,0,1,0,0,0,0),(1,1,2,0,0,0,0)]) p(6.5,8.25) s(7,3.5) st[(1aae1598f1faa217,#676767,w(1.5),dashcap(r))] "Path"
   657e0936b5dd61fd t("In the evening the town went quiet in the way it only did in winter. The cafés stacked their chairs, the bus turned round in the square without stopping, and the only sound was the wind finding every gap in every shutter on the front.",Elbowpatch Text,18,r,align(l),lh(1.55)) p(24,464) s(344,hug:195.3) f[(fcd7cd980e8c32c3,#1F1F1F)] "Text 966"
-  41fa8caa4bac7ab6 t("Ana made tea and sat at the counter with the ledger open, not reading it.",Elbowpatch Text,18,r,align(l),lh(1.55)) p(24,648) s(344,hug:55.8) f[(4b617a35d49ff377,#1F1F1F)] "Text 967"
+  41fa8caa4bac7ab6 t("Ana made tea and sat at the counter with the ledger open, not reading it.",Elbowpatch Text,18,r,align(l),lh(1.55)) p(24,677) s(344,hug:55.8) f[(4b617a35d49ff377,#1F1F1F)] "Text 967"
   cb31d66adec1596a fr p(12,56) s(366,393) f[(4195f68dee12a660,#FAFAF8)] st[(e143193e75871204,#E2E2DE,w(1))] rd(20) shadow(o(0.04),y(1),blur(2),id(a2973641e430f0b7)) shadow(o(0.1),y(8),blur(28),id(2ef31665699356ee)) "Contents"
     b7d990d411e56fc4 t("The harbour in winter",Elbowpatch Text,17,r,align(l),lh(1.47)) p(20,18) s(220,hug:24.99) f[(36acb9ad8586b27d,#1F1F1F)] "Text 968"
     7e8f2d359ee675cc t("48 pages",Elbowpatch Text,13,r,align(trailing),lh(1.46)) p(246,24) s(100,hug:18.98) f[(ecc15f4939ecef6a,#676767)] "Text 969"
