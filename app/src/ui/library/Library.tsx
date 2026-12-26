@@ -223,7 +223,7 @@ export function Library({
       ) : emptyKind ? (
         <EmptyKind kind={view} onNew={onNew} />
       ) : (
-        <div className="library-view" data-open={open ? '' : undefined}>
+        <div className="library-view" data-open={open ? '' : undefined} data-alone={open && !choosing ? '' : undefined}>
           {open && <OpenPiece {...pieceProps(open)} words={words} />}
           {closed.length > 0 && (
             <ul className={open ? 'pieces in-row' : 'pieces'}>

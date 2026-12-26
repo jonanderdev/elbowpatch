@@ -118,3 +118,35 @@ export async function bookPages(page: Page): Promise<number | undefined> {
   const pages = text.match(/(?:of )?([\d.]+) pages?|of ([\d.]+)/)
   return pages ? Number((pages[1] ?? pages[2]!).replaceAll('.', '')) : undefined
 }
+
+/** A sheet of the open book or journal in the library. */
+export const sheet = (page: Page, side: 'left' | 'right'): Locator => page.locator(`.open-book .open-sheet.${side}`)
+
+/** The words of the text a sheet shows, in order, and whether every line of them stands whole on it. */
+export async function shown(page: Page, side: 'left' | 'right'): Promise<{ words: string[]; whole: boolean }> {
+  return sheet(page, side).evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const words: string[] = []
+    let whole = true
+    const walker = document.createTreeWalker(el.closest('.open-book')!, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement!.closest('.open-text')) continue
+      const range = document.createRange()
+      for (const match of node.textContent!.matchAll(/\S+/g)) {
+        range.setStart(node, match.index)
+        range.setEnd(node, match.index + match[0].length)
+        const r = range.getBoundingClientRect()
+        const across = r.left + r.width / 2
+        const down = r.top + r.height / 2
+        // What the sheet shows is what its text's window does not clip.
+        const clip = node.parentElement!.closest('.open-spread, .open-words')!.getBoundingClientRect()
+        if (across < box.left || across > box.right || across < clip.left || across > clip.right) continue
+        if (r.bottom <= clip.top || r.top >= clip.bottom) continue
+        if (down < box.top || down > box.bottom) continue
+        words.push(match[0])
+        if (r.top < clip.top - 0.5 || r.bottom > clip.bottom + 0.5) whole = false
+      }
+    }
+    return { words, whole }
+  })
+}

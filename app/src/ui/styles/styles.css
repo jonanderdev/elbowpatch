@@ -1164,7 +1164,9 @@ button.count[aria-expanded='true'] {
   outline: 2px solid var(--title);
   outline-offset: 2px;
 }
+/* Over the shade of its object, which would dim it; the open piece's too. */
 .piece-caption {
+  position: relative;
   display: flex;
   flex-direction: column;
   margin-top: 15px;
@@ -1415,18 +1417,20 @@ button.count[aria-expanded='true'] {
 /* Two sheets on a board. A sheet's text column and the room between two columns are quarters of a pixel, which
    every browser lays out exactly: sheet 300 of a long chapter lands where sheet 1 does. */
 .open-book {
-  --sheet-width: 309.5px;
-  --sheet-height: 330px;
-  --sheet-measure: 225.75px;
-  --open-text-height: 228px;
+  /* On a phone narrower than 360px the right sheet narrows, so that it stays whole on the screen, fold and all. */
+  --sheet-width: min(309.5px, 100vw - 50.5px);
+  --sheet-height: calc(var(--open-height) - 14px);
+  --sheet-inset: 41.875px;
+  --sheet-measure: calc(var(--sheet-width) - 2 * var(--sheet-inset));
+  --open-text-height: calc(var(--sheet-height) - 102px);
   --board-side: 7.5px;
-  --sheet-inset: calc((var(--sheet-width) - var(--sheet-measure)) / 2);
   position: relative;
   flex: none;
   display: block;
   width: calc(2 * (var(--sheet-width) + var(--board-side)));
-  height: calc(var(--sheet-height) + 14px);
-  margin-right: 33px;
+  height: var(--open-height);
+  /* On a wider phone the fold stays as near the left edge, or the left sheet's words would show cut. */
+  margin-right: max(33px, 100vw - 357px);
   border-radius: 8px;
   background: var(--board);
   box-shadow: var(--shadow-open);
@@ -1554,20 +1558,33 @@ button.count[aria-expanded='true'] {
 .open-text > :last-child {
   margin-bottom: 0;
 }
-/* The title page, on the left sheet at a book's or a journal's very start: the title centred, as the page's is. */
+/* The title page, on the left sheet at a book's or a journal's very start: the title centred, as the page's is. On a
+   shorter sheet the room over it goes first, then its size: five lines always fit. A subtitle with no room under it
+   wraps into a second column, off the sheet, so none of its lines is cut. */
 .open-title-page {
+  --over-title: min(75px, (var(--open-text-height) - 110px) * 0.42);
   position: absolute;
   top: 58.8px;
   left: var(--sheet-inset);
   width: var(--sheet-measure);
   height: var(--open-text-height);
   overflow: hidden;
-  padding-top: 75px;
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  padding-top: var(--over-title);
   text-align: center;
 }
+.open-title-page > * {
+  width: 100%;
+}
 .open-book-title {
-  display: block;
-  font-size: 32.8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: min(32.8px, (var(--open-text-height) - var(--over-title)) * 0.178);
   font-weight: 300;
   font-variation-settings: 'opsz' 60;
   line-height: 1.12;
@@ -1601,10 +1618,10 @@ button.count[aria-expanded='true'] {
    phone, as drawn. */
 .open-essay {
   --sheet-width: 260px;
-  --sheet-height: 346px;
+  --sheet-height: calc(var(--open-height) + 2px);
   --sheet-measure: 189.8px;
   /* The box is drawn 246px tall, and its last drawn line ends 2px past it: a line shows only whole. */
-  --open-text-height: 248.25px;
+  --open-text-height: calc(var(--sheet-height) - 97.75px);
   --sheet-inset: calc((var(--sheet-width) - var(--sheet-measure)) / 2);
   position: relative;
   flex: none;
@@ -1628,6 +1645,7 @@ button.count[aria-expanded='true'] {
 }
 /* Its name, on one line, and where the writer was. */
 .open-caption {
+  position: relative;
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -1664,9 +1682,20 @@ button.count[aria-expanded='true'] {
 }
 
 /* Under an open piece the library has no side margins of its own: the book runs off the left edge, and the row
-   of the other pieces to the right one. */
+   of the other pieces to the right one. --open-height is how tall an open book is, and an essay's sheets follow it: what
+   the rest leaves of the screen, never more than drawn (344px) nor less than on a short phone (226px). */
 .library-view[data-open] {
+  --open-height: clamp(226px, 100dvh - var(--rise) - 500px, 344px);
   padding: 117px 0 calc(84px + var(--rise));
+}
+/* The only piece stands lower, with no words over it, and larger. It keeps clear of Write. */
+.library-view[data-alone] {
+  --open-height: clamp(226px, 100dvh - var(--rise) - 293px, 424px);
+  padding-top: 143px;
+}
+[data-alone] .open-essay {
+  --sheet-width: min(320px, 100vw - 48px);
+  --sheet-measure: calc(var(--sheet-width) - 86.5px);
 }
 .library-view[data-open] .library-notes {
   padding: 0 24px;
@@ -1702,6 +1731,51 @@ button.count[aria-expanded='true'] {
 }
 .pieces.in-row .closed-journal {
   border-radius: 2px 14px 14px 2px;
+}
+
+/* Wide enough for both sheets, as a small window is, it shows them. */
+@media (min-width: 600px) and (max-width: 699.98px) {
+  .open-book {
+    --sheet-width: min(309.5px, 50vw - 31.5px);
+    margin: 0 auto;
+  }
+}
+/* A short phone (DESIGN.md, The library), such as 390 × 664 in Safari: the row is smaller and everything closer, so all of
+   it fits. Taller than this, the open piece alone gives up the height, and is by here as short as it is drawn. */
+@media (max-width: 699.98px) and (max-height: 725.98px) {
+  .library-view[data-open]:not([data-alone]) {
+    --open-height: clamp(226px, 100dvh - var(--rise) - 438px, 344px);
+    padding-bottom: calc(70px + var(--rise));
+  }
+  .library-view:not([data-alone]) .open-caption {
+    margin-top: 13px;
+  }
+  .library-view:not([data-alone]) [data-kind='essay'] .open-caption {
+    margin-top: 24px;
+  }
+  .pieces.in-row {
+    gap: 26px;
+    margin-top: -42px;
+  }
+  .pieces.in-row .piece {
+    width: 88px;
+  }
+  .pieces.in-row .object {
+    aspect-ratio: 88 / 120;
+  }
+  .pieces.in-row .essay-sheets .object-title {
+    font-size: 13px;
+  }
+  /* "nothing yet today" is wider than its journal: it says "nothing yet". */
+  .library-view[data-open] .today-too {
+    display: none;
+  }
+}
+/* Shorter still, it scrolls, and its end stands as far above Write as any list's. */
+@media (max-width: 699.98px) and (max-height: 663.98px) {
+  .library-view[data-open]:not([data-alone]) {
+    padding-bottom: calc(84px + var(--rise));
+  }
 }
 
 /* After the last piece. */
@@ -3106,14 +3180,28 @@ button.count[aria-expanded='true'] {
   .sheet-under:first-child {
     inset: 1.26px 1.71px;
   }
-  /* An open piece stands under the head, centred on the window, with both its sheets showing. */
+  /* An open piece stands under the head, centred on the window, with both its sheets showing. A shorter window takes its
+     height first, down to a short phone's; then the library scrolls. */
   .library-view[data-open] {
+    --open-height: clamp(226px, 100dvh - 434px, 466px);
     padding: 0;
+  }
+  /* More pieces than one row holds: the open piece is shorter, so that 44px of the next row show at the window's foot. A row
+     holds four from 700px, and one more every 166px. */
+  .library-view:has(.in-row > :nth-child(9)) {
+    --open-height: clamp(226px, 100dvh - 494px, 466px);
+  }
+  .library-view[data-alone] {
+    --open-height: clamp(226px, 100dvh - 182px, 508px);
   }
   .library-view[data-open]::before {
     flex: none;
     min-height: 0;
     height: 89px;
+  }
+  /* The only piece stands in the middle of the window, a little above its true centre as it is drawn. */
+  .library-view[data-alone]::before {
+    height: max(89px, 50dvh - 287px);
   }
   /* One row under the book ends 26px from the foot of a window 900px high: the room after it does not make that scroll. */
   .library-view[data-open] .library-notes {
@@ -3125,23 +3213,31 @@ button.count[aria-expanded='true'] {
     width: fit-content;
     margin: 0 auto;
   }
+  /* It narrows to stay 40px from each side of the window. */
   .open-book {
-    --sheet-width: 366px;
-    --sheet-height: 452px;
-    --sheet-measure: 267.25px;
-    --open-text-height: 350px;
+    --sheet-width: min(366px, 50vw - 40px - var(--board-side));
+    --sheet-inset: 49.375px;
     --board-side: 9px;
     margin-right: 0;
+  }
+  [data-alone] .open-book {
+    --sheet-width: min(399.25px, 50vw - 40px - var(--board-side));
+    --sheet-inset: 53.875px;
+    --board-side: 9.75px;
   }
   .open-journal {
     --margin-rule: 36px;
   }
   .open-essay {
     --sheet-width: 380px;
-    --sheet-height: 470px;
+    --sheet-height: calc(var(--open-height) + 4px);
     --sheet-measure: 277.4px;
-    --open-text-height: 370px;
+    --open-text-height: calc(var(--sheet-height) - 100px);
     margin-top: 7px;
+  }
+  [data-alone] .open-essay {
+    --sheet-width: 414px;
+    --sheet-measure: 302px;
   }
   .open-essay .sheet-under {
     inset: 0;
@@ -3176,6 +3272,9 @@ button.count[aria-expanded='true'] {
   .pieces.in-row .piece {
     width: auto;
   }
+  .pieces.in-row .object {
+    aspect-ratio: 116 / 159;
+  }
   .pieces {
     width: 942px;
     max-width: none;
@@ -3198,6 +3297,12 @@ button.count[aria-expanded='true'] {
     height: 27px;
     align-items: flex-start;
     justify-content: center;
+  }
+  /* Under rows less room is left after the last one: the links bring what they need. */
+  .library-view[data-open] .colophon-links {
+    top: 0;
+    height: 65.6px;
+    padding-top: 21.6px;
   }
   /* The line and its objects stand in the middle of the window, a little above its true centre. */
   .empty-library {
@@ -3403,6 +3508,27 @@ button.count[aria-expanded='true'] {
 @media (min-width: 700px) and (max-width: 779px) {
   .pieces {
     width: 426px;
+  }
+}
+/* Where a row holds fewer than eight, the next one starts sooner (see --open-height). */
+@media (min-width: 700px) and (max-width: 1357.98px) {
+  .library-view:has(.in-row > :nth-child(8)) {
+    --open-height: clamp(226px, 100dvh - 494px, 466px);
+  }
+}
+@media (min-width: 700px) and (max-width: 1191.98px) {
+  .library-view:has(.in-row > :nth-child(7)) {
+    --open-height: clamp(226px, 100dvh - 494px, 466px);
+  }
+}
+@media (min-width: 700px) and (max-width: 1025.98px) {
+  .library-view:has(.in-row > :nth-child(6)) {
+    --open-height: clamp(226px, 100dvh - 494px, 466px);
+  }
+}
+@media (min-width: 700px) and (max-width: 859.98px) {
+  .library-view:has(.in-row > :nth-child(5)) {
+    --open-height: clamp(226px, 100dvh - 494px, 466px);
   }
 }
 @media (min-width: 700px) {

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { library, pieceNamed, saved, write } from './helpers'
+import { library, pieceNamed, saved, sheet, shown, write } from './helpers'
 import { seedBook as seed } from './seeded'
 
 // The book the writer was in lies open in the library, at their place (DESIGN.md, The library).
@@ -14,36 +14,6 @@ const chapter = (number: number, paragraphs: number, words = 40): string =>
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Boolean)
 
 const openPiece = (page: Page): Locator => page.locator('.open-piece')
-const sheet = (page: Page, side: 'left' | 'right'): Locator => page.locator(`.open-book .open-sheet.${side}`)
-
-/** The words of the text a sheet shows, in order, and whether every line of them stands whole on it. */
-async function shown(page: Page, side: 'left' | 'right'): Promise<{ words: string[]; whole: boolean }> {
-  return sheet(page, side).evaluate((el) => {
-    const box = el.getBoundingClientRect()
-    const words: string[] = []
-    let whole = true
-    const walker = document.createTreeWalker(el.closest('.open-book')!, NodeFilter.SHOW_TEXT)
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.parentElement!.closest('.open-text')) continue
-      const range = document.createRange()
-      for (const match of node.textContent!.matchAll(/\S+/g)) {
-        range.setStart(node, match.index)
-        range.setEnd(node, match.index + match[0].length)
-        const r = range.getBoundingClientRect()
-        const across = r.left + r.width / 2
-        const down = r.top + r.height / 2
-        // What the sheet shows is what its text's window does not clip.
-        const clip = node.parentElement!.closest('.open-spread, .open-words')!.getBoundingClientRect()
-        if (across < box.left || across > box.right || across < clip.left || across > clip.right) continue
-        if (r.bottom <= clip.top || r.top >= clip.bottom) continue
-        if (down < box.top || down > box.bottom) continue
-        words.push(match[0])
-        if (r.top < clip.top - 0.5 || r.bottom > clip.bottom + 0.5) whole = false
-      }
-    }
-    return { words, whole }
-  })
-}
 
 /** The chapter's title where it opens, in the text. */
 const chapterTitle = (page: Page): Locator => page.locator('.open-book .open-spread .open-title')
@@ -342,17 +312,17 @@ test('on desktop both sheets show, the book is centred, and the row is centred, 
   // A journal in the row keeps the outer corners drawn for it, 14px.
   await expect(page.locator('.pieces.in-row .closed-journal').first()).toHaveCSS('border-top-right-radius', '14px')
   const book = (await page.locator('.open-book').boundingBox())!
-  expect(book).toMatchObject({ x: 345, y: 89, width: 750, height: 466 })
+  expect(book).toMatchObject({ x: 345, y: 89, width: 750, height: 406 })
   const [left, right] = [(await sheet(page, 'left').boundingBox())!, (await sheet(page, 'right').boundingBox())!]
-  expect(left).toMatchObject({ x: 354, y: 96, width: 366, height: 452 })
-  expect(right).toMatchObject({ x: 720, y: 96, width: 366, height: 452 })
+  expect(left).toMatchObject({ x: 354, y: 96, width: 366, height: 392 })
+  expect(right).toMatchObject({ x: 720, y: 96, width: 366, height: 392 })
   const name = (await openPiece(page).locator('.open-name').boundingBox())!
   expect(name.x + name.width / 2).toBeCloseTo(720, 0)
 
   const boxes = await page.locator('.closed-piece .object').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
   const first = boxes.filter((b) => b.top === boxes[0]!.top)
   expect(first).toHaveLength(8)
-  expect(boxes[0]!.top).toBeCloseTo(664, 0)
+  expect(boxes[0]!.top).toBeCloseTo(604, 0)
   expect(boxes[0]!.width).toBe(116)
   expect(boxes[1]!.left - boxes[0]!.right).toBe(50)
   expect((first[0]!.left + first[7]!.right) / 2).toBeCloseTo(720, 0)
