@@ -74,9 +74,14 @@ export const lastPiece = (page: Page): Locator => page.locator('.closed-piece').
 export async function write(page: Page, kind: 'Book' | 'Journal' | 'Essay'): Promise<void> {
   const start = page.locator(`.start.${kind.toLowerCase()}`)
   const word = page.getByRole('button', { name: 'Write', exact: true })
-  await expect(start.or(word).first()).toBeVisible()
-  if (await start.isVisible()) return start.click()
-  await word.click()
+  let started = false
+  // Opened by its address, the library shows as it was until it has read its pieces again, so a start object can go before it is pressed.
+  await expect(async () => {
+    await expect(start.or(word).first()).toBeVisible()
+    started = await start.isVisible()
+    await (started ? start : word).click({ timeout: 1000 })
+  }).toPass()
+  if (started) return
   await page
     .getByRole('button', { name: kind, exact: true })
     .or(page.getByRole('menuitem', { name: kind, exact: true }))
