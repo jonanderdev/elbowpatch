@@ -741,3 +741,132 @@ describe('words typed just before another window took the piece', () => {
     expect(unsaved.all()).toEqual([])
   })
 })
+
+describe('a save that hangs while another window takes the piece', () => {
+  /** A page whose next transaction, the save's own, hangs until `settle`. The clock is the real one, as fake timers have it. */
+  async function hanging() {
+    vi.useFakeTimers()
+    const b = await openBook()
+    b.deps.clock.now = () => Date.now()
+    const { transaction } = b.store
+    let settle!: (error?: Error) => void
+    const hang = new Promise<void>((done, fail) => {
+      settle = (error) => (error ? fail(error) : done())
+    })
+    b.store.transaction = async (fn) => {
+      b.store.transaction = transaction
+      await hang
+      return transaction(fn)
+    }
+    const others = async (): Promise<void> => {
+      vi.advanceTimersByTime(500)
+      b.page.readOnly = true
+      await write(b.deps, b.piece, b.sectionId, 'Written since.')
+      vi.advanceTimersByTime(500)
+    }
+    return { ...b, settle, others }
+  }
+
+  it('does not then store a name given meanwhile over a newer one from that window', async () => {
+    const { deps, piece, page, saving, settle, others } = await hanging()
+    page.held = { ...page.held, markdown: `${WHOLE} Last words.` }
+    saving.touch()
+    const under = saving.flush()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await others()
+    await rename(deps, piece, 'Newer')
+    settle()
+    await under
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Newer')
+    expect(names.all()).toEqual([])
+  })
+})
+
+describe('a save that fails at a later step', () => {
+  const lock = { hold: async () => ({ release() {} }) } as never
+
+  /** The save's transaction number `step` is done, then `meanwhile` runs before this window goes on; the next one fails. */
+  async function failingAfter(step: number, meanwhile: (b: Awaited<ReturnType<typeof openBook>>) => Promise<unknown>) {
+    vi.useFakeTimers()
+    const b = await openBook()
+    b.deps.clock.now = () => Date.now()
+    const { transaction } = b.store
+    let n = 0
+    b.store.transaction = async (fn) => {
+      vi.advanceTimersByTime(5)
+      const done = await transaction(fn)
+      if (++n === step) {
+        b.store.transaction = transaction
+        vi.advanceTimersByTime(500)
+        await meanwhile(b)
+        vi.advanceTimersByTime(500)
+        b.store.failNext(new Error('full'))
+      }
+      return done
+    }
+    return b
+  }
+
+  it('puts no title aside that it had stored, so one typed next is not replaced by it', async () => {
+    const { page, saving, sectionId } = await failingAfter(2, async () => {})
+    page.held = { ...page.held, title: 'Tw', subtitle: 'A novel' }
+    saving.touch()
+    await saving.flush()
+    expect(unsaved.get(sectionId)).toMatchObject({ title: null, subtitle: 'A novel' })
+    page.held = { ...page.held, title: 'Two' }
+    saving.touch()
+    await saving.flush()
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('does not put a title it had stored over a newer one from another window', async () => {
+    const { deps, piece, sectionId, page, saving } = await failingAfter(2, async (b) => {
+      b.page.readOnly = true
+      await renameSection(b.deps, b.piece, b.sectionId, 'Newer')
+    })
+    page.held = { ...page.held, title: 'Two', subtitle: 'A novel' }
+    saving.touch()
+    await saving.flush()
+    expect(unsaved.get(sectionId)).toMatchObject({ title: null, subtitle: 'A novel' })
+    await replayJournal(deps, lock)
+    expect((await openPiece(deps, piece.id))!.sections[0]!.title).toBe('Newer')
+  })
+
+  for (const [when, step] of [
+    ['right after its words', 1],
+    ['after its chapter title', 2],
+  ] as const)
+    it(`keeps a title and a subtitle, the book renamed ${when}`, async () => {
+      const { deps, piece, page, saving } = await failingAfter(step, (b) => rename(b.deps, b.piece, 'Renamed'))
+      page.held = { ...page.held, markdown: `${WHOLE} More.`, title: 'Two', subtitle: 'A novel' }
+      saving.touch()
+      await saving.flush()
+      await replayJournal(deps, lock)
+      const open = (await openPiece(deps, piece.id))!
+      expect([open.piece.title, open.piece.subtitle, open.sections[0]!.title]).toEqual(['Renamed', 'A novel', 'Two'])
+      expect(unsaved.all()).toEqual([])
+    })
+
+  it('keeps a title and a subtitle, the book renamed before its first step failed', async () => {
+    vi.useFakeTimers()
+    const { deps, store, piece, page, saving } = await openBook()
+    deps.clock.now = () => Date.now()
+    const { transaction } = store
+    store.transaction = async () => {
+      store.transaction = transaction
+      vi.advanceTimersByTime(500)
+      await rename(deps, piece, 'Renamed')
+      vi.advanceTimersByTime(500)
+      throw new Error('full')
+    }
+    page.held = { ...page.held, markdown: `${WHOLE} More.`, title: 'Two', subtitle: 'A novel' }
+    saving.touch()
+    await saving.flush()
+    await replayJournal(deps, lock)
+    const open = (await openPiece(deps, piece.id))!
+    expect([open.piece.title, open.piece.subtitle, open.sections[0]!.title]).toEqual(['Renamed', 'A novel', 'Two'])
+    expect(open.sections[0]!.content).toBe(`${WHOLE} More.`)
+  })
+})

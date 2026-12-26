@@ -139,6 +139,8 @@ export function createSaving(o: SavingOptions): Saving {
     const pages = o.pages()
     const doubtsThen = doubts
     const typedThen = typed
+    const newTitle = titleChanged(held)
+    const newBookTitle = bookTitleChanged(held)
     if (o.readOnly()) {
       // Another window writes this piece now, and nothing is saved here, whatever asked for it. Only words typed
       // before it took over wait, with Save a copy: dated as typed, they never go over what it wrote since.
@@ -151,12 +153,15 @@ export function createSaving(o: SavingOptions): Saving {
       stored.markdown = held.markdown
       // A journal day's title is its date, never written here (its title is null).
       if (held.title !== null && titleChanged(held)) {
-        if (piece.kind === 'essay') await rename(deps, piece, held.title)
-        else await renameSection(deps, piece, sectionId, held.title)
+        // Changed only since it was read, a name was given meanwhile and this is the older one: it is not written back.
+        if (newTitle) {
+          if (piece.kind === 'essay') await rename(deps, piece, held.title)
+          else await renameSection(deps, piece, sectionId, held.title)
+        }
         stored.title = held.title
       }
       if (held.bookTitle !== null && bookTitleChanged(held)) {
-        await rename(deps, piece, held.bookTitle)
+        if (newBookTitle) await rename(deps, piece, held.bookTitle)
         stored.bookTitle = held.bookTitle
       }
       settledDoubts = doubtsThen
@@ -219,6 +224,8 @@ export function createSaving(o: SavingOptions): Saving {
     const shown = essay ? held.title : held.bookTitle
     if (givenLast !== title || (shown !== null && shown !== title)) return
     believe(title)
+    // Another window took the piece meanwhile: a name typed there may be the newer one.
+    if (o.readOnly()) return
     // Refused, it waits with the other names, unless a newer one does.
     await renameStored(o.deps, o.piece.id, () => title).catch(() => {
       if (!names.get(o.piece.id)) names.keep(piece, title)

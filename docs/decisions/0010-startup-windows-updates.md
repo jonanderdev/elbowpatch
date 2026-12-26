@@ -40,7 +40,9 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 ### One window writes a piece
 - One window at a time holds a lock per piece (the Web Locks API).
 - Another window opening that piece shows it read-only, with one quiet line: "Open in another window · Write here". *Write here* takes the lock; the first window saves and becomes read-only.
-- *Added 2026-12-26:* a window that does not hold the piece never saves it and never puts its words aside, whatever asks for it. The one exception is words typed while it did hold the piece and not stored when another took over: they wait for *Save a copy*, dated when they were typed, so they never go over what the other window wrote since.
+- *Added 2026-12-26:* a window that knows it does not hold the piece starts no save of it and puts none of its words aside, whatever asks for it. The one exception is words typed while it did hold the piece and not stored when another took over: they wait for *Save a copy*, dated when they were typed, so the next launch does not put them over anything the other window wrote after that.
+- *Known, not settled:* that holds for words no save had started on. A save under way while another window takes the piece can still go over that window's words: at once, if it succeeds late; at the next launch, if it fails late, since its words are dated from the failure, and a page that has closed, or crashes first, never corrects that.
+- *Known, not settled:* each section has room for one entry of words put aside. Any page that holds the section later replaces it when it puts unsaved words of its own aside, as it does when it is hidden in the middle of typing. That can be the other window, or the only window after a relaunch. Words not saved as a copy by then are dropped.
 
 ### Updates never reload while you write
 - A new version downloads silently and takes over on the next launch.
@@ -52,4 +54,4 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 
 ## Consequences
 - Startup costs one database open and one recovery pass before the first page; both are small.
-- A second window is never a second writer of a piece's text, so two saves of it cannot race. A name can come from any window; the newest is kept (above).
+- One window at a time writes a piece's text, so two saves of it do not race, except one that hangs while another window takes the piece (above). A name can come from any window; the newest is kept (above), though a save hanging in the same way can still bring an older one back.
