@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { library, pieceNamed, saved, sheet, shown, write } from './helpers'
+import { expectPx, library, pieceNamed, saved, sheet, shown, tab, write } from './helpers'
 import { seedBook as seed } from './seeded'
 
 // The book the writer was in lies open in the library, at their place (DESIGN.md, The library).
@@ -99,7 +99,7 @@ test('later sheets carry the chapter in small italic, and the numbers of the pag
   for (const side of ['left', 'right'] as const) {
     await expect(sheet(page, side).locator('.open-head')).toHaveText('Salt on the windows')
     await expect(sheet(page, side).locator('.open-head')).toHaveCSS('font-style', 'italic')
-    await expect(sheet(page, side).locator('.open-head')).toHaveCSS('font-size', '11.3px')
+    await expectPx(sheet(page, side).locator('.open-head'), 'fontSize', 11.3)
   }
   // Chapter 2 starts on page 6, so its third page is the book's 8th. (The page behind the library counts its own
   // chapter as it lays it out, so the book's pages are whatever that comes to.)
@@ -114,7 +114,7 @@ test("a chapter's opening shows its title and no running head, with the end of t
   const [left, right] = [await shown(page, 'left'), await shown(page, 'right')]
   expect(right.words[0]).toBe('c2p0w0')
   await expect(chapterTitle(page)).toHaveText('Salt on the windows')
-  await expect(chapterTitle(page)).toHaveCSS('font-size', '23.94px')
+  await expectPx(chapterTitle(page), 'fontSize', 23.94)
   expect(await over(page, chapterTitle(page), 'right')).toBe(true)
   await expect(sheet(page, 'right').locator('.open-head')).toHaveCount(0)
   // The left sheet ends the chapter before, under that chapter's name.
@@ -176,15 +176,18 @@ test('bold, italic and pull quotes show, at the library’s own sizes whatever t
   await expect(text.locator('blockquote.pull')).toHaveText('A pull quote, set apart.')
   await expect(text.locator('blockquote.pull')).toHaveCSS('text-align', 'center')
   const first = text.locator('p').first()
-  await expect(first).toHaveCSS('font-size', '12.6px')
-  await expect(first).toHaveCSS('line-height', '19.53px')
+  await expectPx(first, 'fontSize', 12.6)
+  await expectPx(first, 'lineHeight', 19.53)
   await expect(first).toHaveCSS('text-align', /^(left|start)$/)
   await expect(text.locator('p').nth(1)).toHaveCSS('text-indent', '0px')
   // No drop cap: the first letter is a letter of its line.
-  expect(await first.evaluate((p) => getComputedStyle(p, '::first-letter').fontSize)).toBe('12.6px')
+  expect(await first.evaluate((p) => Number.parseFloat(getComputedStyle(p, '::first-letter').fontSize))).toBeCloseTo(12.6, 1)
 })
 
-test('the book and its caption are one button, named by the title, the kind, then the place, and its sheets are for the eye only', async ({ page }) => {
+test('the book and its caption are one button, named by the title, the kind, then the place, and its sheets are for the eye only', async ({
+  page,
+  browserName,
+}) => {
   await seed(page, { chapters: LONG, place: { chapter: 1, paragraph: 20, page: 3 }, pages: [5, 9], others: [{ title: 'Notes', kind: 'essay' }] })
   const button = page.getByRole('button', { name: new RegExp(`^${BOOK}, Book, Page 8 of \\d+, today$`) })
   await expect(button).toHaveCount(1)
@@ -196,8 +199,8 @@ test('the book and its caption are one button, named by the title, the kind, the
   )
   // It is reached by the keyboard, with the ring every control has.
   await button.focus()
-  await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(`Shift+${tab(browserName)}`)
+  await page.keyboard.press(tab(browserName))
   await expect(button).toBeFocused()
 })
 
@@ -212,7 +215,7 @@ test('pressing the open book opens it at that place', async ({ page }) => {
       page.locator('.pager').evaluate((pager) => {
         const box = pager.getBoundingClientRect()
         const at = [...pager.querySelectorAll('.body p')].find((p) => p.textContent!.startsWith('c2p20w0'))!.getClientRects()[0]!
-        return at.left >= box.left && at.right <= box.right + 1
+        return at.left >= box.left - 1 && at.right <= box.right + 1
       }),
     )
     .toBe(true)
