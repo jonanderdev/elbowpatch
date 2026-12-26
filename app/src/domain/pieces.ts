@@ -650,9 +650,11 @@ export async function current(tx: Tx, sectionId: string): Promise<{ content: str
 
 /** Pieces in the library, most recent first. Put-away pieces wait elsewhere (0006). */
 export async function library(deps: Pick<Deps, 'store'>): Promise<Piece[]> {
-  const pieces = await deps.store.transaction((tx) => tx.pieces())
-  return pieces.filter((p) => p.putAwayAt === undefined).sort((a, b) => b.updatedAt - a.updatedAt)
+  return inLibrary(await deps.store.transaction((tx) => tx.pieces()))
 }
+
+/** Of all the pieces stored, those the library lists, in its order. */
+export const inLibrary = (pieces: Piece[]): Piece[] => pieces.filter((p) => p.putAwayAt === undefined).sort((a, b) => b.updatedAt - a.updatedAt)
 
 /** Puts a piece away: out of the library, kept whole, for 30 days (0006). Never asks first; `restore` undoes it. */
 export function putAway(deps: Pick<Deps, 'store' | 'clock'>, pieceId: string): Promise<void> {
