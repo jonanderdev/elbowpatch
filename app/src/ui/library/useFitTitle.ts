@@ -19,8 +19,10 @@ export function useFitTitle(ref: RefObject<HTMLElement | null>, title: string): 
       // On one line and uncut while it is measured: a word broken or cut off by the last line has no width of its own.
       el.style.whiteSpace = 'nowrap'
       el.style.setProperty('-webkit-line-clamp', 'none')
+      const { paddingLeft, paddingRight } = getComputedStyle(el)
+      const room = el.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
       for (const size of SMALLER) {
-        if (widest(text) <= el.clientWidth) break
+        if (widest(text) <= room) break
         el.style.fontSize = `${size}px`
       }
       el.style.whiteSpace = ''

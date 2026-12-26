@@ -1278,6 +1278,10 @@ button.count[aria-expanded='true'] {
   top: 16.98%;
   width: 68.1%;
   text-align: center;
+  /* Room each side for the ellipsis, which hangs past a centred line. */
+  box-sizing: content-box;
+  padding-inline: 6px;
+  margin-inline: -6px;
 }
 
 .essay-sheets {
