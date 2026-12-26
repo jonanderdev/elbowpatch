@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from '../adapters/memory-store'
-import { libraryReader, OPENING_LETTERS } from './libraryWords'
+import { libraryReader, lyingOpen, OPENING_LETTERS, openChapters, shown } from './libraryWords'
 import type { Block } from './markdown'
 import type { Kind, Piece } from './model'
-import { newPiece, putAway, rename, restore, savePages, takeMoment, write } from './pieces'
+import { newPiece, putAway, rename, restore, savePages, savePlace, takeMoment, withChapter, write } from './pieces'
 import type { Store } from './ports'
 
 /** A store that says which sections' texts were read, and can be made to fail them. */
@@ -161,5 +161,89 @@ describe("the library's words", () => {
     const book = await add('book', long)
     const { words } = await libraryReader(deps)((piece) => piece.sections)
     expect(words.get(section(book))).toEqual([plain(long)])
+  })
+})
+
+describe('the piece that lies open', () => {
+  const place = (sectionId: string) => ({ sectionId, paragraph: 0, offset: 0, snippet: '', caret: false, at: 1 })
+  /** A book of three chapters, left in the one at `index`. */
+  async function bookLeftIn(index: number) {
+    const s = setup()
+    let book = await s.add('book', 'First chapter.')
+    for (const text of ['Second chapter.', 'Third chapter.']) {
+      const next = withChapter(s.deps, book)
+      await write(s.deps, next.piece, next.sectionId, text)
+      book = next.piece
+    }
+    await savePlace(s.deps, book.id, place(book.sections[index]!.sectionId))
+    return { ...s, book }
+  }
+
+  it('is the book this device opened last, if it has a place', async () => {
+    const { deps, add, book } = await bookLeftIn(1)
+    const other = await add('book', 'Another.')
+    const { pieces } = await libraryReader(deps)()
+    expect(lyingOpen(pieces, book.id)?.id).toBe(book.id)
+    // Never opened here, it has no place to lie open at; nor has a piece that is not in the library.
+    expect(lyingOpen(pieces, other.id)).toBeUndefined()
+    expect(lyingOpen(pieces, 'gone')).toBeUndefined()
+    expect(lyingOpen(pieces, undefined)).toBeUndefined()
+  })
+
+  it('is not a journal or an essay yet: they stay closed', async () => {
+    const { deps, add } = setup()
+    const essay = await add('essay', 'One.')
+    await savePlace(deps, essay.id, place(section(essay)))
+    expect(lyingOpen((await libraryReader(deps)()).pieces, essay.id)).toBeUndefined()
+  })
+
+  it("comes with the whole chapter of the writer's place and the one before it, and no other", async () => {
+    const { deps, book, reading } = await bookLeftIn(2)
+    const [, second, third] = book.sections.map((s) => s.sectionId)
+    const { result, read } = await reading(() => libraryReader(deps)(shown(book.id)))
+    expect(read.sort()).toEqual([second, third].sort())
+    expect(result.words.get(third!)).toEqual([plain('Third chapter.')])
+    expect(result.words.get(second!)).toEqual([plain('Second chapter.')])
+    expect(openChapters(result.pieces[0]!)).toMatchObject({ at: { sectionId: third }, before: { sectionId: second }, first: false })
+  })
+
+  it('has no chapter before the first: the title page is', async () => {
+    const { deps, book, reading } = await bookLeftIn(0)
+    const { result, read } = await reading(() => libraryReader(deps)(shown(book.id)))
+    expect(read).toEqual([section(book)])
+    const chapters = openChapters(result.pieces[0]!)
+    expect(chapters).toMatchObject({ at: { sectionId: section(book) }, first: true })
+    expect(chapters.before).toBeUndefined()
+  })
+
+  it('lies open at its first chapter when the chapter of its place is gone', async () => {
+    const { deps, book } = await bookLeftIn(1)
+    const stored = (await libraryReader(deps)()).pieces[0]!
+    const without = { ...stored, sections: stored.sections.filter((s) => s.sectionId !== book.sections[1]!.sectionId) }
+    expect(openChapters(without)).toMatchObject({ at: { sectionId: section(book) }, first: true })
+  })
+
+  it('reads its chapters again only once the book changed, and not for a new place', async () => {
+    const { deps, book, reading } = await bookLeftIn(2)
+    const read = libraryReader(deps)
+    await read(shown(book.id))
+    await savePlace(deps, book.id, { ...place(book.sections[2]!.sectionId), paragraph: 4 })
+    expect((await reading(() => read(shown(book.id)))).read).toEqual([])
+  })
+
+  it('writes nothing', async () => {
+    const { deps, book } = await bookLeftIn(2)
+    const all = () => deps.store.transaction(async (tx) => JSON.stringify([await tx.pieces(), await tx.working(book.sections[2]!.sectionId)]))
+    const before = await all()
+    await libraryReader(deps)(shown(book.id))
+    expect(await all()).toBe(before)
+  })
+
+  it('gives the pieces alone when its text cannot be read', async () => {
+    const { deps, book, fail } = await bookLeftIn(1)
+    fail(true)
+    const { pieces, words } = await libraryReader(deps)(shown(book.id))
+    expect(lyingOpen(pieces, book.id)?.id).toBe(book.id)
+    expect(words.size).toBe(0)
   })
 })

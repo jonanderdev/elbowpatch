@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, firstLines, lastPiece, library, pieceNamed, saved, savedName, write } from './helpers'
+import { caretToEnd, firstLines, lastPiece, library, pieceNamed, pieces, saved, savedName, write } from './helpers'
 
 /** The place stored for the only piece. */
 const storedPlace = (page: Page): Promise<{ field?: string; offset: number } | undefined> =>
@@ -105,7 +105,8 @@ test('the words choose what shows, and the library opens on All again', async ({
   await page.keyboard.type('A year of small rooms')
   await page.locator('.head .home').click()
   await expect(openWord(page)).toHaveText('All')
-  await expect(page.locator('.closed-piece')).toHaveCount(2)
+  // The book lies open, and the essay stands under it.
+  await expect(pieces(page)).toHaveCount(2)
 
   await word(page, 'Books').click()
   await expect(openWord(page)).toHaveText('Books')

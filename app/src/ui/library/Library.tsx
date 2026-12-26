@@ -1,5 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { SectionWords } from '../../domain/libraryWords'
+import { lyingOpen, type SectionWords } from '../../domain/libraryWords'
 import type { Kind, Piece } from '../../domain/model'
 import { ExportSheet } from '../components/ExportSheet'
 import { IconButton } from '../components/Icon'
@@ -17,6 +17,7 @@ import { Empty, EmptyKind } from './Empty'
 import { LineBeside } from './LineBeside'
 import { WriteFoot, WriteMenu } from './NewPiece'
 import { ExportReminder, exportDue, PutAwayLine, SafariNote, UnsavedLine, UpdateLine } from './Notes'
+import { OpenPiece } from './OpenPiece'
 import { useLong } from './useLong'
 import { type View, Words } from './Words'
 
@@ -24,6 +25,8 @@ interface Props {
   pieces: Piece[]
   /** The words its objects show, by section. */
   words: SectionWords
+  /** The piece this device opened last: it lies open under All, if it is here and has a place. */
+  last: string | undefined
   today: string
   onOpen(piece: Piece): void
   onNew(kind: Kind): void
@@ -42,6 +45,7 @@ interface Props {
 export function Library({
   pieces,
   words,
+  last,
   today,
   onOpen,
   onNew,
@@ -65,6 +69,10 @@ export function Library({
   const choosing = pieces.length > 1
   const view = choosing ? chosen : 'all'
   const shown = view === 'all' ? pieces : pieces.filter((p) => p.kind === view)
+  // Under All the piece the writer was in lies open, and the rest stand in a row under it, without it. Under its
+  // kind it is closed with the others, so every piece is found there.
+  const open = view === 'all' ? lyingOpen(pieces, last) : undefined
+  const closed = open ? shown.filter((p) => p.id !== open.id) : shown
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [exporting, setExporting] = useState<Piece | null>(null)
   const [line, setLine] = useState<string | null>(null)
@@ -169,31 +177,34 @@ export function Library({
       ) : emptyKind ? (
         <EmptyKind kind={view} onNew={onNew} />
       ) : (
-        <div className="library-view">
-          <ul className="pieces">
-            {shown.map((piece) => (
-              <ClosedPiece
-                key={piece.id}
-                piece={piece}
-                opening={words.get(piece.sections[0]?.sectionId ?? '')}
-                today={today}
-                menuOpen={menuFor === piece.id}
-                onMenu={(open) => setMenuFor(open ? piece.id : null)}
-                onOpen={() => onOpen(piece)}
-                onRename={(title) => onRename(piece, title)}
-                onExport={() => {
-                  setMenuFor(null)
-                  setExporting(piece)
-                }}
-                onPutAway={async () => {
-                  setMenuFor(null)
-                  // Never asks first: nothing is lost, and Undo is right there (0006).
-                  await onPutAway(piece)
-                  setAwayNow(piece)
-                }}
-              />
-            ))}
-          </ul>
+        <div className="library-view" data-open={open ? '' : undefined}>
+          {open && <OpenPiece piece={open} words={words} today={today} onOpen={() => onOpen(open)} />}
+          {closed.length > 0 && (
+            <ul className={open ? 'pieces in-row' : 'pieces'}>
+              {closed.map((piece) => (
+                <ClosedPiece
+                  key={piece.id}
+                  piece={piece}
+                  opening={words.get(piece.sections[0]?.sectionId ?? '')}
+                  today={today}
+                  menuOpen={menuFor === piece.id}
+                  onMenu={(open) => setMenuFor(open ? piece.id : null)}
+                  onOpen={() => onOpen(piece)}
+                  onRename={(title) => onRename(piece, title)}
+                  onExport={() => {
+                    setMenuFor(null)
+                    setExporting(piece)
+                  }}
+                  onPutAway={async () => {
+                    setMenuFor(null)
+                    // Never asks first: nothing is lost, and Undo is right there (0006).
+                    await onPutAway(piece)
+                    setAwayNow(piece)
+                  }}
+                />
+              ))}
+            </ul>
+          )}
           <div className="library-notes">{!settings.firstRunDone && <SafariNote atFoot />}</div>
           {/* Only at the end of a list that scrolls. Everywhere else they are in Settings, one tap away. */}
           {!phone && long && <FootLinks />}

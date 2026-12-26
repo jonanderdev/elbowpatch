@@ -64,14 +64,18 @@ export async function saved(page: Page, words: string): Promise<void> {
 /** The library, over the page. */
 export const library = (page: Page): Locator => page.locator('.library')
 
-/** A piece in the library, by its title; pressed, it opens at the writer's place. */
-export const pieceNamed = (page: Page, title: string): Locator => page.locator('.closed-piece', { has: page.locator('.object-title', { hasText: title }) })
+/** A piece in the library, by its title, closed or lying open; pressed, it opens at the writer's place. */
+export const pieceNamed = (page: Page, title: string): Locator =>
+  page.locator('.closed-piece, .open-piece').filter({ has: page.locator('.object-title, .open-name, .open-book-title', { hasText: title }) })
 
 /** The first lines on an essay's sheets in the library. */
 export const firstLines = (page: Page, title: string): Locator => pieceNamed(page, title).locator('.first-lines')
 
-/** The piece written in last. */
-export const lastPiece = (page: Page): Locator => page.locator('.closed-piece').first()
+/** Every piece the library shows, the one lying open and the closed ones. */
+export const pieces = (page: Page): Locator => page.locator('.open-piece, .closed-piece')
+
+/** The piece written in last: the one that lies open, else the first of the closed ones. */
+export const lastPiece = (page: Page): Locator => pieces(page).first()
 
 /** Starts a new piece of this kind: from its start object in an empty library, else from Write, a bar on a phone and a menu from the head on desktop. */
 export async function write(page: Page, kind: 'Book' | 'Journal' | 'Essay'): Promise<void> {
