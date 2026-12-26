@@ -434,3 +434,20 @@ test('the chapter that was first returns first, with the title page', async ({ p
     await expect(page.locator('.body')).toHaveText('Second.')
   }
 })
+
+test('Contents as it was, opened over the text with the pointer, closes on Escape before the Time Machine does', async ({ page }) => {
+  test.skip(!onDesktop(page), 'the rail is on desktop')
+  await importBook(page, '# One\n\nFirst chapter.\n\n# Two\n\nSecond.\n')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await open(page)
+  // The page's own stands behind, folded too.
+  const rail = machine(page).getByRole('navigation', { name: 'Contents' })
+  await expect(rail).toBeHidden()
+  await machine(page).getByRole('button', { name: 'Contents' }).click()
+  await expect(rail).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(rail).toBeHidden()
+  await expect(machine(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(machine(page)).toHaveCount(0)
+})

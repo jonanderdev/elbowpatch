@@ -1,9 +1,9 @@
-import { type ReactElement, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
+import { type ReactElement, type ReactNode, type RefObject, useEffect, useRef } from 'react'
 import type { ContentsChapter } from '../../domain/pieces'
 import { number } from '../../domain/words'
 import { Icon } from '../components/Icon'
+import { RAIL_ID, Rail } from './Rail'
 import { showCurrent } from './showCurrent'
-import { useListFades } from './useListFades'
 
 interface ContentsListProps {
   chapters: ContentsChapter[]
@@ -127,38 +127,13 @@ interface ContentsRailProps extends ContentsListProps {
   children?: ReactNode
 }
 
-export const RAIL_ID = 'contents-rail'
-
-/**
- * Contents on desktop: the rail, words beside a page that stays where it is, open or folded (DESIGN.md, Layout). Folded,
- * it stays out of the way of the keyboard and of a screen reader.
- */
+/** Contents on desktop: the rail. */
 export function ContentsRail({ chapters, current, removable, still, open, onOpen, onRemove, onLeave, children }: ContentsRailProps): ReactElement {
-  const ref = useRef<HTMLElement>(null)
-  // A new page opens for each chapter, so a long list starts at the current one; and again on opening. Before paint, so
-  // it is never seen to jump there.
-  useLayoutEffect(() => {
-    if (open) showCurrent(ref.current, true)
-  }, [open])
-  useListFades(ref)
   return (
-    <nav
-      ref={ref}
-      id={RAIL_ID}
-      className="rail contents-rail"
-      aria-label="Contents"
-      data-folded={open ? undefined : ''}
-      // A press in the rail leaves the focus where it is: a chapter chosen while writing keeps the caret going.
-      onMouseDown={(e) => e.preventDefault()}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
-        e.preventDefault()
-        onLeave()
-      }}
-    >
+    <Rail label="Contents" open={open} onLeave={onLeave}>
       <ContentsList chapters={chapters} current={current} removable={removable} still={still} onOpen={onOpen} onRemove={onRemove} />
       {children}
-    </nav>
+    </Rail>
   )
 }
 
