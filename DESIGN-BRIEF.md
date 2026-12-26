@@ -39,7 +39,7 @@ Modern and super clean. The pieces feel like things you could pick up, not rows 
   - Nothing is said twice: a book's sidebar starts with its chapters, the head keeps only the words, the page number is at the foot. A journal day's words are at its foot only.
   - *+ New chapter* stands apart from the chapters, in the title colour.
   - A long list opens with the current chapter in view, fades at both ends, and keeps *+ New chapter* at the foot of the window.
-  - On a phone *Write* has its own space at the foot and covers nothing, so it is flat: a thin edge, no shadow. Open, its bar is the same. This replaces the rule that the foot is not reserved. The open book gives up the height, in every state, `Essay last` included.
+  - On a phone *Write* is flat: a thin edge, no shadow. Open, its bar is the same. It has space of its own when nothing more is below, and at the end of a list. A longer list runs to the bottom of the screen and passes under it, never cut above it. The open book gives up the height, in every state, `Essay last` included.
   - On a short screen the open book and the pieces get smaller, so all of it fits with no fade at the foot. Still to draw: a little of the next piece showing at the right, so the row reads as one that scrolls.
   - Holding a piece on a phone: the piece grows a little and stays full, everything else goes quiet, and the menu sits 8px above it, centred on it and kept 24px from the left edge and 16px from the right. It keeps its shadow, since it floats. Words it would cut across go while it is open. A piece partly off the screen comes into view first.
   - No animation of the book opening into the page: the app stays calm, and the book's page and the writing page are different colours. The library keeps the fade it has.

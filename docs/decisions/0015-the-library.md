@@ -19,7 +19,7 @@ DESIGN.md holds the library's rules, and the design file holds how it looks. The
 ### Actions
 - ***Write*** (2026-10-30): one word, in place of "new piece" and of a bare +.
 - **Marks in one column in the *Write* menu** (2026-10-30): each mark at its own width (&, the day's date, ¶) started the words at three places.
-- ***Write* has its own strip on a phone** (2026-12-26): floating, it covered pieces and needed a shadow to stand clear of them. With its own space it covers nothing, so it is flat.
+- ***Write* floats on a phone, with room only where a list ends** (2026-12-26): a strip of its own was drawn and left, because it cut a longer list off above the foot of the screen. The first screen and the end of a list stay clear of the button, and in between the pieces pass under it. It stays flat: its surface and thin edge are enough to tell it from a cover.
 - **Everything else goes quiet while a piece is held** (2026-12-26): the menu then clearly belongs to one piece, and nothing under it is pressed by mistake.
 - **An empty kind** (2026-12-26): one line and its one start object. Its mark went, as the object already says the kind.
 - **The piece menu** (2026-10-28): this also settled what pressing and holding a piece does. *Undo* was chosen over a confirmation, which would be tapped through.

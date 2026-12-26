@@ -2,6 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
+  gen: 1798243030752
 ---
 a4bfc3719b1f9b42 fr p(0,0) s(390,844) f[(32887c3e4df5d03d,tok(color.page,#F3F3F0))] clip "Library · 390"
   c5f12b24aa783291 al(v,pad(64:$spacing.page.top,12:$spacing.library,0:$spacing.none,12:$spacing.library)) p(0,0) s(390,hug:903.39) f[] "Library"
@@ -184,9 +185,20 @@ d8e1b8353e42e7ae al(h) p(430,0) s(1440,900) f[(21df909c15fc5068,tok(color.page,#
             cfaa7099de98dd7d v(nodes[(0,3.4000000000000004,1.6999999999999993,mi),(1,1.7000000000000002,3.4000000000000004,mi),(2,0,1.6999999999999993,mi),(3,1.7000000000000002,0,mi)],edges[(0,0,1,0,0.94,0.94,0),(1,1,2,-0.94,0,0,0.94),(2,2,3,0,-0.94,-0.94,0),(3,0,3,0,-0.94,0.94,0)],regions[(0+1+2+3-)]) mref(77fdf4123152ebc8) ov[strokes] carry[strokes] p(1.5,7) s(3.4,3.4) st[(fd6118df4b3005d0,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
   ac051a2a1461fc27 inst("Write pill",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,18:$spacing.write,0:$spacing.none,18:$spacing.write))) ov[isVisible] mid(88d4c5822baaa3ce) p(294,776) s(hug:77,44) f[(989b857a448d9ba1,tok(color.surface,#FAFAF8))] st[(d9b1df71625d160c,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(8fc5c75fe567690f)) shadow(o(0.08),y(8),blur(28),id(7de59fc0b6a8cba3)) hidden $shadow.lift "Write"
     2a562e61f5f9c148 t("Write",Elbowpatch Text:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(8ae09345b190e281) p(18,11) s(hug:41,hug:22) f[(468d3f8be26698d9,tok(color.title,#1F1F1F))] "Label"
-  8513742fe2c79160 inst("New-piece bar",canvas(Components)) mid(8241f3a9d96ac6ce) p(31,776) ext(338.42,44) "New piece"
-    override(cc013b46099186ed) slot ov[slotFollow_894ad4c0]
-      8541e1cc46652924 inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(0df54f01f4418781) "Icon/close"
+  8513742fe2c79160 inst("New-piece bar",canvas(Components),emb,al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools))) mid(8241f3a9d96ac6ce) p(31,776) s(hug:338.42,44) f[(b4236464d0858ef0,tok(color.surface,#FAFAF8))] st[(89b0159a44fb5392,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(ec90e809099850ee)) shadow(o(0.08),y(8),blur(28),id(728fbe61f70e6794)) $shadow.lift "New piece"
+    7dc4203276a37973 al(h,y(c),g(6:$spacing.tools),pad(0:$spacing.none,12:$spacing.menu,0:$spacing.none,9:$spacing.menu.mark)) mref(8b278502db1bf5c9) p(6,4) s(hug:76.34,36) f[] rd(9999:$radius.full) "Book"
+      b17f299f83a007e5 t("&",Elbowpatch Text:$font.family.text,19:$font.size.mark,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(82680215bb40bbdb) p(9,4) s(hug:15.4,hug:28) f[(acc8040a19805028,tok(color.title,#1F1F1F))] "Mark"
+      726f22cf20729156 t("Book",Elbowpatch Text:$font.family.text,14:$font.size.sheet,r:$font.weight.regular,align(l),lh(auto,1.5)) mref(fc1a22257caa36aa) p(30.4,7.5) s(hug:33.94,hug:21) f[(70b1804bcc18bb28,tok(color.title,#1F1F1F))] "Label"
+    aa1d627c0083305c al(h,y(c),g(6:$spacing.tools),pad(0:$spacing.none,12:$spacing.menu,0:$spacing.none,9:$spacing.menu.mark)) mref(1c1fd0ca3031e6bd) p(84.34,4) s(hug:118.7,36) f[] rd(9999:$radius.full) "Journal"
+      ccf69685d3900c14 t("27th",Elbowpatch Text:$font.family.text,19:$font.size.mark,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(3051a898680baf08) p(9,4) s(hug:39.32,hug:28) f[(8dcfdc95edaf16a3,tok(color.title,#1F1F1F))] "Mark"
+      8a0cfb234c1e7fe5 t("Journal",Elbowpatch Text:$font.family.text,14:$font.size.sheet,r:$font.weight.regular,align(l),lh(auto,1.5)) mref(61c2043dd9cc653f) p(54.32,7.5) s(hug:52.38,hug:21) f[(db8a94894ef177db,tok(color.title,#1F1F1F))] "Label"
+    1ffa5129d5d84748 al(h,y(c),g(6:$spacing.tools),pad(0:$spacing.none,12:$spacing.menu,0:$spacing.none,9:$spacing.menu.mark)) mref(6d525056e9e77ca1) p(205.04,4) s(hug:74.38,36) f[] rd(9999:$radius.full) "Essay"
+      84bb008412c48104 t("¶",Elbowpatch Text:$font.family.text,19:$font.size.mark,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(2bdcd08fded86f09) p(9,4) s(hug:10.99,hug:28) f[(48c0bcdf6138a841,tok(color.title,#1F1F1F))] "Mark"
+      0f055fe746d6d5a1 t("Essay",Elbowpatch Text:$font.family.text,14:$font.size.sheet,r:$font.weight.regular,align(l),lh(auto,1.5)) mref(a72bb97b36fdfb66) p(25.99,7.5) s(hug:36.39,hug:21) f[(981b7ab178210b78,tok(color.title,#1F1F1F))] "Label"
+    6cdca150f1ce7108 inst("Bar separator",canvas(Components)) p(281.42,13) ext(13,18) mref(1fd6acbda862d6fd) "Separator"
+    9497fbb1b7b9fe03 inst("Icon button",canvas(Components)) at(state(rest)) p(296.42,4) ext(36,36) mref(d86d567452d6dbbf) "Close"
+      override(cc013b46099186ed) slot ov[slotFollow_894ad4c0]
+        8541e1cc46652924 inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(0df54f01f4418781) "Icon/close"
 d8a3f6317f3ec489 fr p(0,0) s(390,844) f[(e931ffebbe332969,tok(color.page,#F3F3F0))] clip "Library · A piece put away · 390"
   3d1b40e69a7eb45b al(v,pad(64:$spacing.page.top,12:$spacing.library,0:$spacing.none,12:$spacing.library)) p(0,0) s(390,hug:828.98) f[] "Library"
     2ac07113a91a520d al(h,pad(0:$spacing.none,0:$spacing.none,14:$spacing.library.head,12:$spacing.library)) p(12,64) s(fill,hug:55.33) ext(366,) f[] "Head"
