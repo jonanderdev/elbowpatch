@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved } from './helpers'
+import { caretToEnd, openTools, pieceNamed, saved } from './helpers'
 
 // Friday 30 October 2026: fixed, so today and the days before it are the ones named.
 const NOW = new Date(2026, 9, 30, 10, 0)
@@ -56,7 +56,7 @@ async function openJournal(page: Page, now = NOW, title = 'Friday 30 October'): 
     { piece, working },
   )
   await page.reload()
-  await page.locator('.row', { hasText: 'Journal' }).click()
+  await pieceNamed(page, 'Journal').click()
   await expect(page.locator('.title')).toHaveText(title)
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }

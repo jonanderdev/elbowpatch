@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { bookPages, caretToEnd, openTools, saved } from './helpers'
+import { bookPages, caretToEnd, openTools, pieceNamed, saved } from './helpers'
 
 // Bring chapter back (#91): a chapter's words, or a chapter removed since, back into the book.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -25,7 +25,7 @@ async function importBook(page: Page, markdown: string): Promise<void> {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }

@@ -35,7 +35,7 @@ App. A tool people install and come back to every day, on any device, and it wor
 - Human language only: moments, drafts, bring this back.
 
 ## Identity nouns
-Page, shelf, chapter, margin, running head, folio, lamp, elbow patch.
+Page, chapter, margin, running head, folio, lamp, elbow patch.
 
 ## Out of scope
 - AI on the page.

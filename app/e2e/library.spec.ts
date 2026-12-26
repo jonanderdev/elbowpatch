@@ -1,21 +1,23 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, saved, savedName, write } from './helpers'
+import { caretToEnd, lastPiece, library, pieceNamed, saved, savedName, write } from './helpers'
 
-/** The title field the stored place names, if any. */
-const storedField = (page: Page): Promise<string | undefined> =>
+/** The place stored for the only piece. */
+const storedPlace = (page: Page): Promise<{ field?: string; offset: number } | undefined> =>
   page.evaluate(
     () =>
-      new Promise<string | undefined>((done) => {
+      new Promise<{ field?: string; offset: number } | undefined>((done) => {
         const open = indexedDB.open('elbowpatch')
         open.onsuccess = () => {
           const all = open.result.transaction('pieces').objectStore('pieces').getAll()
           all.onsuccess = () => {
             open.result.close()
-            done((all.result as { place?: { field?: string } }[])[0]?.place?.field)
+            done((all.result as { place?: { field?: string; offset: number } }[])[0]?.place)
           }
         }
       }),
   )
+/** The title field the stored place names, if any. */
+const storedField = async (page: Page): Promise<string | undefined> => (await storedPlace(page))?.field
 
 async function essay(page: Page, title: string, text: string) {
   await page.goto('./#/')
@@ -27,15 +29,15 @@ async function essay(page: Page, title: string, text: string) {
   await page.keyboard.type(title)
   await page.keyboard.press('Enter')
   await page.keyboard.type(text)
+  await saved(page, text)
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText(text)
+  await expect(pieceNamed(page, title)).toBeVisible()
 }
 
 test('rename and export from the piece menu', async ({ page }) => {
   await essay(page, 'First draft', 'One.')
   await essay(page, 'Second draft', 'Two.')
-  // The second is in Continue; the first is a row.
-  const row = page.locator('.row', { hasText: 'First draft' })
+  const row = pieceNamed(page, 'First draft')
   await row.click({ button: 'right' })
   const menu = page.getByRole('menu')
   await expect(menu).toBeVisible()
@@ -44,9 +46,8 @@ test('rename and export from the piece menu', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('A better name')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.row', { hasText: 'A better name' })).toBeVisible()
+  await expect(pieceNamed(page, 'A better name')).toBeFocused()
 
-  await page.locator('.row', { hasText: 'A better name' }).focus()
   await page.keyboard.press('Shift+F10')
   await expect(page.getByRole('menu')).toBeVisible()
   await page.getByRole('menuitem', { name: 'Export' }).click()
@@ -58,69 +59,287 @@ test('rename and export from the piece menu', async ({ page }) => {
 
   await page.reload()
   await page.goto('./#/')
-  await expect(page.locator('.row', { hasText: 'A better name' })).toBeVisible()
+  await expect(pieceNamed(page, 'A better name')).toBeVisible()
 })
 
-test('the shelf: switched to, remembered, and the piece menu works on it', async ({ page }) => {
-  await page.goto('./#/')
-  // An empty library has no view switch, only settings.
-  await expect(page.getByRole('button', { name: 'Show as a shelf' })).toHaveCount(0)
-  await essay(page, 'First draft', 'One.')
-  await essay(page, 'Second draft', 'Two.')
+/** The word shown as the one open, in the library's head. */
+const openWord = (page: Page) => page.getByRole('navigation', { name: 'Library' }).locator('[aria-current]')
+const word = (page: Page, name: string) => page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name, exact: true })
 
-  await page.getByRole('button', { name: 'Show as a shelf' }).click()
-  const object = page.locator('.shelf-object', { hasText: 'First draft' })
-  await expect(object).toContainText('1 word')
+/** A library as it would be stored, without writing each piece. */
+async function shelved(page: Page, titles: string[], kind: 'essay' | 'book' | 'journal' = 'essay') {
+  await page.goto('./#/')
+  await expect(page.locator('.start.essay')).toBeVisible()
+  await page.evaluate(
+    ({ titles, kind }) =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const tx = open.result.transaction('pieces', 'readwrite')
+          titles.forEach((title, i) => {
+            const at = Date.now() - i * 1000
+            const sections = [{ sectionId: `s${i}`, title: '' }]
+            tx.objectStore('pieces').put({ id: `p${i}`, kind, lang: 'en', createdAt: at, updatedAt: at, title, sections, outlineId: null, words: {} })
+          })
+          tx.oncomplete = () => {
+            open.result.close()
+            done()
+          }
+        }
+      }),
+    { titles, kind },
+  )
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Show as a list' })).toBeVisible()
-  await expect(page.locator('.shelf-object')).toHaveCount(2)
+  await expect(page.locator('.closed-piece')).toHaveCount(titles.length)
+}
 
-  await object.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Rename' }).click()
-  await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type('Shelved')
-  await page.keyboard.press('Enter')
-  const renamed = page.locator('.shelf-object', { hasText: 'Shelved' })
-  await expect(renamed).toBeFocused()
-  await page.keyboard.press('Shift+F10')
-  await expect(page.getByRole('menu')).toBeVisible()
-  await page.keyboard.press('Escape')
+const box = async (page: Page, title: string) => (await pieceNamed(page, title).locator('.object').boundingBox())!
 
-  await page.getByRole('button', { name: 'Show as a list' }).click()
-  await expect(page.locator('.row', { hasText: 'Shelved' })).toBeVisible()
+test('the words choose what shows, and the library opens on All again', async ({ page }) => {
+  // One piece: nothing to choose between, so no words.
+  await essay(page, 'First draft', 'One.')
+  await expect(page.getByRole('navigation', { name: 'Library' })).toHaveCount(0)
+
+  await write(page, 'Book')
+  await expect(page.locator('.book-title')).toBeFocused()
+  await page.keyboard.type('A year of small rooms')
+  await page.locator('.head .home').click()
+  await expect(openWord(page)).toHaveText('All')
+  await expect(page.locator('.closed-piece')).toHaveCount(2)
+
+  await word(page, 'Books').click()
+  await expect(openWord(page)).toHaveText('Books')
+  await expect(page.locator('.closed-piece')).toHaveCount(1)
+  await expect(pieceNamed(page, 'A year of small rooms')).toBeVisible()
+  // A kind with nothing in it says so, and offers to start one.
+  await word(page, 'Journal').click()
+  await expect(page.getByText('No journal yet.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start a journal' })).toBeVisible()
+
+  await word(page, 'Essays').click()
+  await pieceNamed(page, 'First draft').click()
+  await expect(page.locator('.title')).toHaveText('First draft')
+  await page.locator('.head .home').click()
+  await expect(openWord(page)).toHaveText('All')
 })
 
-test('on the shelf a long word shrinks the title to fit, not broken in two', async ({ page }) => {
+test('a piece is one button, named by its title, its kind, its size and its date, and the menu key opens its menu', async ({ page }) => {
+  await essay(page, 'First draft', 'One two three.')
+  const button = page.getByRole('listitem').getByRole('button', { name: /^First draft, Essay, 3 words, \d{1,2} \w{3}$/ })
+  await expect(button).toHaveCount(1)
+  await button.focus()
+  await page.keyboard.press('Shift+F10')
+  await expect(page.getByRole('menu', { name: 'First draft' }).getByRole('menuitem', { name: 'Rename' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+
+test('a journal says whether today is begun', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-07T10:00:00') })
   await page.goto('./#/')
-  await page.locator('.start.journal').click()
+  await write(page, 'Journal')
   await expect(page.locator('.book-title')).toBeFocused()
-  await page.keyboard.type('Thoughts')
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Enter')
-  await page.keyboard.type('A day.')
-  await saved(page, 'A day.')
+  await caretToEnd(page)
+  await page.keyboard.type('Today I wrote.')
+  await saved(page, 'Today I wrote.')
   await page.locator('.head .home').click()
-  await essay(page, 'Wanderings', 'One.')
-  await essay(page, 'Short', 'Two.')
-  await essay(page, 'Unquestionably', 'Three.')
-  await page.getByRole('button', { name: 'Show as a shelf' }).click()
-  const size = (title: string) =>
-    page.locator('.shelf-object .row-title', { hasText: title }).evaluate((el) => ({
-      size: Number.parseFloat(getComputedStyle(el).fontSize),
-      lines: Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)),
-    }))
-  // A title that fits keeps its size.
-  expect(await size('Short')).toEqual({ size: 15, lines: 1 })
-  // One that would break shrinks to stay on one line.
-  for (const title of ['Wanderings', 'Thoughts']) {
-    const fitted = await size(title)
-    expect(fitted.size).toBeLessThan(15)
-    expect(fitted.size).toBeGreaterThanOrEqual(12)
-    expect(fitted.lines).toBe(1)
+  await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, today')
+  await page.clock.setFixedTime(new Date('2026-11-08T10:00:00'))
+  await page.reload()
+  await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, nothing yet today')
+  await page.clock.setFixedTime(new Date('2026-11-09T10:00:00'))
+  await page.reload()
+  await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, 7 Nov')
+})
+
+test('the pieces stand two across on a phone and four on desktop, and a few in the middle of the window', async ({ page }) => {
+  const { width, height } = page.viewportSize()!
+  const across = width < 700 ? 2 : 4
+  await shelved(page, ['One', 'Two', 'Three', 'Four', 'Five'])
+  const boxes = await Promise.all(['One', 'Two', 'Three', 'Four', 'Five'].map((title) => box(page, title)))
+  expect(boxes.filter((b) => b.y === boxes[0]!.y)).toHaveLength(across)
+  // A row that is not full starts where the others do.
+  expect(boxes[4]!.x).toBe(boxes[0]!.x)
+  if (width < 700) return
+  await page.evaluate(() => indexedDB.deleteDatabase('elbowpatch'))
+  await page.goto('about:blank')
+  await shelved(page, ['One', 'Two'])
+  const [one, two] = [await box(page, 'One'), await box(page, 'Two')]
+  expect((one.x + two.x + two.width) / 2).toBeCloseTo(width / 2, 0)
+  expect(Math.abs(one.y + one.height / 2 - height / 2)).toBeLessThan(60)
+})
+
+test('on desktop a single row stands at the height the frames draw, whichever word is chosen', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'desktop only')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await shelved(page, ['One', 'Two', 'Three'])
+  expect(Math.abs((await box(page, 'One')).y - 290)).toBeLessThan(0.5)
+  await word(page, 'Essays').click()
+  expect(Math.abs((await box(page, 'One')).y - 290)).toBeLessThan(0.5)
+})
+
+test('an essay is as drawn: its title measured from the sheet itself, each sheet under it a little smaller', async ({ page }) => {
+  await shelved(page, ['One'])
+  const { width, title, under } = await pieceNamed(page, 'One')
+    .locator('.object')
+    .evaluate((el) => {
+      const sheet = el.getBoundingClientRect()
+      const t = el.querySelector('.object-title')!.getBoundingClientRect()
+      const size = (s: Element) => {
+        const { width, height } = getComputedStyle(s)
+        return [Number.parseFloat(width), Number.parseFloat(height)]
+      }
+      return {
+        width: sheet.width,
+        title: { left: (t.x - sheet.x) / sheet.width, top: (t.y - sheet.y) / sheet.height, width: t.width / sheet.width },
+        under: [...el.querySelectorAll('.sheet-under')].map(size),
+      }
+    })
+  expect(title.left * 168).toBeCloseTo(21.87, 1)
+  expect(title.top * 230).toBeCloseTo(23.43, 1)
+  expect(title.width * 168).toBeCloseTo(126, 1)
+  // Lowest first, as the frames draw them at each size; the browser keeps a size to 1/64px.
+  const drawn: Record<number, number[]> = { 156: [153.374, 212.035, 154.367, 212.794], 168: [164.589, 227.477, 165.873, 228.442] }
+  const sizes = under.flat()
+  for (const [i, size] of (drawn[width] ?? []).entries()) expect(Math.abs(sizes[i]! - size)).toBeLessThan(0.05)
+  expect(drawn).toHaveProperty(String(width))
+})
+
+/** The colours of the screen at these points, as "r,g,b". */
+async function colours(page: Page, points: { x: number; y: number }[]): Promise<string[]> {
+  const png = [...(await page.screenshot({ animations: 'disabled', caret: 'hide', scale: 'css' }))]
+  return page.evaluate(
+    async ({ png, points }) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(png)]))
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+      canvas.drawImage(image, 0, 0)
+      return points.map(({ x, y }) => [...canvas.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3)].join())
+    },
+    { png, points },
+  )
+}
+
+for (const kind of ['essay', 'book'] as const)
+  test(`the focus ring shows whole round the object: ${kind}`, async ({ page }) => {
+    await shelved(page, ['One', 'Two'], kind)
+    // Whole pixels, so a point is on the ring or off it.
+    await page.addStyleTag({ content: '.pieces { position: fixed; top: 200px; left: 24px; margin: 0 }' })
+    await pieceNamed(page, 'One').focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(pieceNamed(page, 'One')).toBeFocused()
+    const b = await box(page, 'One')
+    // Along the middle of the ring: 2px wide, 2px off the object.
+    const along = [0.03, 0.1, 0.3, 0.5, 0.7, 0.9, 0.97]
+    const ring = [
+      ...along.flatMap((f) => [
+        { x: b.x + b.width * f, y: b.y - 3 },
+        { x: b.x + b.width * f, y: b.y + b.height + 2.5 },
+        { x: b.x - 3, y: b.y + b.height * f },
+        { x: b.x + b.width + 2.5, y: b.y + b.height * f },
+      ]),
+    ]
+    const title = await library(page).evaluate((el) => {
+      const probe = document.createElement('i')
+      probe.style.color = 'var(--title)'
+      el.append(probe)
+      const rgb = getComputedStyle(probe).color.match(/\d+/g)!.join()
+      probe.remove()
+      return rgb
+    })
+    expect(new Set(await colours(page, ring))).toEqual(new Set([title]))
+  })
+
+test('a journal’s title cut off after five lines keeps its last line in the middle, ellipsis and all', async ({ page }) => {
+  const long = 'A journal for the year we lived above the chandler’s shop'
+  await shelved(page, [long, 'Short'], 'journal')
+  const title = pieceNamed(page, 'A journal for').locator('.object-title')
+  const { off, lines, end, clipped } = await title.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const rects = [...range.getClientRects()]
+    const middle = (r: DOMRect) => r.x + r.width / 2
+    const own = el.getBoundingClientRect()
+    return { off: rects.map((r) => middle(r) - middle(own)), lines: rects.length, end: el.textContent, clipped: el.scrollWidth > el.clientWidth }
+  })
+  expect(lines).toBe(5)
+  expect(end).toMatch(/…$/)
+  expect(clipped).toBe(false)
+  for (const o of off) expect(Math.abs(o)).toBeLessThan(3)
+  await expect(pieceNamed(page, 'A journal for')).toHaveAccessibleName(new RegExp(`^${long}, Journal`))
+  // A title that fits is left alone.
+  await expect(pieceNamed(page, 'Short').locator('.object-title')).toHaveText('Short')
+})
+
+test('a title stops at five lines, and a long word makes it smaller before it is broken', async ({ page }) => {
+  const long = 'The winter boats, and other things nobody thought to ask him about, in the order that he remembered them'
+  const nobody = 'Our winter boats, and other things nobody thought to ask him about'
+  await shelved(page, [long, nobody, 'Short', 'Unquestionably', 'Antidisestablishmentarianism'], 'book')
+  const set = (title: string) =>
+    pieceNamed(page, title)
+      .locator('.object-title')
+      .evaluate((el) => {
+        const { fontSize, lineHeight, paddingBottom } = getComputedStyle(el)
+        const height = el.getBoundingClientRect().height - Number.parseFloat(paddingBottom)
+        return { size: Number.parseFloat(fontSize), lines: Math.round(height / Number.parseFloat(lineHeight)) }
+      })
+  expect(await set('Short')).toEqual({ size: 19, lines: 1 })
+  expect(await set(long)).toEqual({ size: 19, lines: 5 })
+  // A title cut off after its fifth line is long, not wide: its words fit, so it keeps its size.
+  expect(await set(nobody)).toEqual({ size: 19, lines: 5 })
+  expect(await set('Unquestionably')).toEqual({ size: 13, lines: 1 })
+  // Never smaller than 12: past that, the word breaks.
+  expect(await set('Antidisestablishmentarianism')).toEqual({ size: 12, lines: 2 })
+  // Whatever shows, the whole title is the piece's name.
+  await expect(pieceNamed(page, long)).toHaveAccessibleName(new RegExp(`^${long}, Book`))
+})
+
+test('the head stays as the list scrolls, with its words, and the last piece stops clear of Write', async ({ page }) => {
+  await shelved(
+    page,
+    [...Array(16)].map((_, i) => `Piece ${i + 1}.`),
+  )
+  const head = page.locator('.library-top')
+  const home = (await page.locator('.library-mark .home').boundingBox())!
+  const words = (await word(page, 'Essays').boundingBox())!
+  await expect(head).not.toHaveAttribute('data-scrolled')
+  await library(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await expect(head).toHaveAttribute('data-scrolled')
+  expect(await page.locator('.library-mark .home').boundingBox()).toEqual(home)
+  expect(await word(page, 'Essays').boundingBox()).toEqual(words)
+  // Nothing scrolls sideways.
+  expect(await library(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const last = (await pieceNamed(page, 'Piece 16.').boundingBox())!
+  if (page.viewportSize()!.width < 700) {
+    const write = (await page.getByRole('button', { name: 'Write', exact: true }).boundingBox())!
+    expect(last.y + last.height).toBeLessThanOrEqual(write.y)
+  } else expect(last.y + last.height).toBeLessThan(page.viewportSize()!.height)
+  // On desktop paper / night stands where it does on a page, 44px in, so it does not move between the two.
+  if (page.viewportSize()!.width >= 700) {
+    const theme = (await head.locator('.library-actions .icon-button').last().boundingBox())!
+    expect(page.viewportSize()!.width - theme.x - theme.width / 2).toBe(44)
   }
-  // Never below the line under it: past that, the word breaks.
-  expect((await size('Unquestionably')).size).toBe(12)
+  // Chosen from there, another word shows its pieces from the top.
+  await word(page, 'Essays').click()
+  await expect(pieceNamed(page, 'Piece 1.')).toBeInViewport()
+})
+
+test('the piece menu stays inside the window from every piece of a row', async ({ page }) => {
+  const width = page.viewportSize()!.width
+  for (const w of width < 700 ? [320, 390] : [700, 834, 1040, 1440]) {
+    await page.setViewportSize({ width: w, height: 900 })
+    if (w === 320 || w === 700) await shelved(page, ['One', 'Two', 'Three', 'Four'])
+    for (const title of ['One', 'Two', 'Three', 'Four']) {
+      await pieceNamed(page, title).click({ button: 'right' })
+      const menu = (await page.getByRole('menu').boundingBox())!
+      expect(menu.x, `${title} at ${w}`).toBeGreaterThanOrEqual(0)
+      expect(menu.x + menu.width, `${title} at ${w}`).toBeLessThanOrEqual(w)
+      await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+    }
+  }
 })
 
 test('on desktop Escape goes back one place: an area to Settings, Settings to the library', async ({ page }) => {
@@ -130,7 +349,7 @@ test('on desktop Escape goes back one place: an area to Settings, Settings to th
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('navigation', { name: 'Library' })).toBeVisible()
+  await expect(library(page)).toBeVisible()
 })
 
 test.describe('the caret comes back to a piece left while writing', () => {
@@ -139,42 +358,44 @@ test.describe('the caret comes back to a piece left while writing', () => {
   test('opened from the library, once another piece has been open', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
     await essay(page, 'Second draft', 'Two.')
-    await page.locator('.row', { hasText: 'First draft' }).click()
+    await pieceNamed(page, 'First draft').click()
     await expect(page.locator('.body')).toBeFocused()
     await page.keyboard.type('X')
     await expect(page.locator('.body')).toContainText('One.X')
   })
 
-  test('left with the Back button, and Continued', async ({ page }) => {
+  test('left with the Back button, and opened again', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.body')).toBeFocused()
     await page.goBack()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.body')).toBeFocused()
   })
 
   test('left with the Back button, and opened again after a reload', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.body')).toBeFocused()
     await page.keyboard.type(' Two.')
     await page.goBack()
-    // Continue's words are the place's, stored after the text.
-    await expect(page.locator('.continue')).toContainText('One. Two.')
+    await expect(library(page)).toBeVisible()
+    await saved(page, 'One. Two.')
+    // The place is stored after the text.
+    await expect.poll(async () => (await storedPlace(page))?.offset).toBe('One. Two.'.length)
     await page.reload()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.body')).toBeFocused()
     await page.keyboard.type('X')
     await expect(page.locator('.body')).toContainText('One. Two.X')
   })
 
-  test('left in the title, and Continued', async ({ page }) => {
+  test('left in the title, and opened again', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await page.locator('.title').click()
     await page.locator('.head .home').click()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.title')).toBeFocused()
     await page.keyboard.type('X')
     await expect(page.locator('.title')).toHaveText('First draftX')
@@ -182,14 +403,14 @@ test.describe('the caret comes back to a piece left while writing', () => {
 
   test('left in the title, and opened again after a reload', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await page.locator('.title').click()
     await page.keyboard.type('!')
     await page.locator('.head .home').click()
-    await expect(page.locator('.continue')).toBeVisible()
+    await expect(lastPiece(page)).toBeVisible()
     await expect.poll(() => storedField(page)).toBe('title')
     await page.reload()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.title')).toBeFocused()
     await page.keyboard.type('X')
     await expect(page.locator('.title')).toContainText('X')
@@ -204,10 +425,10 @@ test.describe('the caret comes back to a piece left while writing', () => {
     await page.keyboard.press('Enter')
     await page.keyboard.type('Its subtitle')
     await page.locator('.head .home').click()
-    await expect(page.locator('.continue')).toBeVisible()
+    await expect(lastPiece(page)).toBeVisible()
     await expect.poll(() => storedField(page)).toBe('subtitle')
     await page.reload()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.subtitle')).toBeFocused()
     await expect(page.locator('.subtitle')).toBeInViewport()
     await page.keyboard.type('X')
@@ -216,14 +437,14 @@ test.describe('the caret comes back to a piece left while writing', () => {
 
   test('a title clicked out of is reading again: no caret', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await page.locator('.title').click()
     await page.locator('.title').evaluate((el: HTMLElement) => el.blur())
     await page.locator('.head .home').click()
-    await expect(page.locator('.continue')).toBeVisible()
+    await expect(lastPiece(page)).toBeVisible()
     await expect.poll(() => storedField(page)).toBeUndefined()
     await page.reload()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.page-screen:not([inert])')).toBeVisible()
     await expect(page.locator('.title')).not.toBeFocused()
     await expect(page.locator('.body')).not.toBeFocused()
@@ -236,11 +457,12 @@ test.describe('the caret comes back to a piece left while writing', () => {
     await expect(page.locator('.book-title')).toBeFocused()
     await caretToEnd(page)
     await page.keyboard.type('Today I wrote.')
+    await saved(page, 'Today I wrote.')
     await page.locator('.head .home').click()
-    await expect(page.locator('.continue')).toContainText('Today I wrote.')
+    await expect(library(page)).toBeVisible()
     await page.clock.setFixedTime(new Date('2026-11-08T10:00:00'))
     await page.reload()
-    await page.locator('.continue').click()
+    await lastPiece(page).click()
     await expect(page.locator('.body')).toBeFocused()
     await page.keyboard.type('Tomorrow.')
     await expect(page.locator('.body')).toHaveText('Tomorrow.')

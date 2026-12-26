@@ -1,20 +1,18 @@
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { pieceDate, pieceSize } from '../../domain/captions'
 import type { Piece } from '../../domain/model'
 import { IconButton } from '../components/Icon'
-import { ShelfOutline } from './ShelfOutline'
+import { KINDS } from './NewPiece'
+import { ClosedObject } from './objects'
 import { useFitTitle } from './useFitTitle'
 
 /**
- * One piece: a list row, an object on the shelf, or the Continue card. Press and hold, right-click, or
- * the menu key / Shift + F10 opens the piece menu over it (DESIGN.md, The library).
+ * One closed piece: its object, and under it its size and its date, all one button. Press and hold,
+ * right-click, or the menu key / Shift + F10 opens the piece menu over it (DESIGN.md, The library).
  */
-export function PieceRow(props: {
-  /** The Continue card's body; a list row when absent. */
-  card?: ReactNode
-  /** On the shelf: the piece as its kind's outlined object (Figma, Shelf object). */
-  onShelf?: boolean
+export function ClosedPiece(props: {
   piece: Piece
-  meta: string
+  today: string
   menuOpen: boolean
   onMenu(open: boolean): void
   onOpen(): void
@@ -22,19 +20,17 @@ export function PieceRow(props: {
   onExport(): void
   onPutAway(): void
 }): ReactElement {
-  const { piece, menuOpen, onMenu, card, onShelf } = props
+  const { piece, menuOpen, onMenu } = props
   const [renaming, setRenaming] = useState(false)
-  const Wrap = card ? 'div' : 'li'
-  const look = card ? 'continue surface' : onShelf ? `shelf-object ${piece.kind}` : 'row'
-  const outline = onShelf && <ShelfOutline kind={piece.kind} />
-  const row = useRef<HTMLButtonElement>(null)
+  const name = piece.title.trim() || 'Untitled'
+  const size = pieceSize(piece)
+  const date = pieceDate(piece, props.today, Date.now())
+  const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const held = useRef(false)
   const renamed = useRef<string | null>(null)
-  const title = useRef<HTMLSpanElement>(null)
-  useFitTitle(title, piece.title, !!onShelf && !renaming)
 
   useEffect(() => {
     if (menuOpen) menu.current?.querySelector('button')?.focus()
@@ -44,11 +40,11 @@ export function PieceRow(props: {
     input.current?.focus()
     input.current?.select()
   }, [renaming])
-  // A new title can move the row, and a moved row loses focus: it takes it back once the list has settled.
+  // A new title can move the piece, and a moved piece loses focus: it takes it back once the library has settled.
   useEffect(() => {
     if (piece.title !== renamed.current) return
     renamed.current = null
-    if (document.activeElement === document.body) row.current?.focus()
+    if (document.activeElement === document.body) button.current?.focus()
   }, [piece.title])
   // The parent's onMenu as it is now, for the listeners below (attached while the menu is open).
   const onMenuNow = useRef(onMenu)
@@ -61,7 +57,7 @@ export function PieceRow(props: {
     const esc = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
       onMenuNow.current(false)
-      row.current?.focus()
+      button.current?.focus()
     }
     document.addEventListener('pointerdown', away)
     window.addEventListener('keydown', esc)
@@ -80,32 +76,41 @@ export function PieceRow(props: {
       renamed.current = title
       props.onRename(title)
     }
-    requestAnimationFrame(() => row.current?.focus())
+    requestAnimationFrame(() => button.current?.focus())
   }
 
+  const caption = (
+    <span className="piece-caption">
+      <span className="piece-size">{size}</span>
+      <span>{date}</span>
+    </span>
+  )
+
   return (
-    <Wrap className={card ? 'piece continue-piece' : 'piece'}>
+    <li className="piece">
       {renaming ? (
-        <div className={`${look} pressed renaming`}>
-          {outline}
-          <input
-            ref={input}
-            className="row-title rename"
-            defaultValue={piece.title}
-            aria-label="Title"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') finishRename(true)
-              if (e.key === 'Escape') finishRename(false)
-            }}
-            onBlur={() => finishRename(true)}
-          />
-          <span className="row-meta">{props.meta}</span>
+        <div className="closed-piece">
+          <ClosedObject kind={piece.kind} id={piece.id}>
+            <input
+              ref={input}
+              className="object-title rename"
+              defaultValue={piece.title}
+              aria-label="Title"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') finishRename(true)
+                if (e.key === 'Escape') finishRename(false)
+              }}
+              onBlur={() => finishRename(true)}
+            />
+          </ClosedObject>
+          {caption}
         </div>
       ) : (
         <button
-          ref={row}
+          ref={button}
           type="button"
-          className={menuOpen ? `${look} pressed` : look}
+          className="closed-piece"
+          aria-label={[name, KINDS.find((k) => k.kind === piece.kind)?.word, size, date].join(', ')}
           aria-haspopup="menu"
           onClick={() => {
             if (held.current) held.current = false
@@ -133,15 +138,10 @@ export function PieceRow(props: {
           onPointerCancel={() => clearTimeout(hold.current)}
           onPointerMove={() => clearTimeout(hold.current)}
         >
-          {outline}
-          {card ?? (
-            <>
-              <span ref={title} className="row-title">
-                {piece.title.trim() || 'Untitled'}
-              </span>
-              <span className="row-meta">{props.meta}</span>
-            </>
-          )}
+          <ClosedObject kind={piece.kind} id={piece.id}>
+            <Title>{name}</Title>
+          </ClosedObject>
+          {caption}
         </button>
       )}
       {menuOpen && (
@@ -149,7 +149,7 @@ export function PieceRow(props: {
           ref={menu}
           className="bar surface piece-menu"
           role="menu"
-          aria-label={piece.title.trim() || 'Untitled'}
+          aria-label={name}
           onKeyDown={(e) => {
             const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
             if (!step) return
@@ -195,11 +195,22 @@ export function PieceRow(props: {
             label="Close"
             onClick={() => {
               onMenu(false)
-              row.current?.focus()
+              button.current?.focus()
             }}
           />
         </div>
       )}
-    </Wrap>
+    </li>
+  )
+}
+
+/** The writer's title on its object: up to five lines, and smaller where a word is too long. */
+function Title({ children }: { children: string }): ReactElement {
+  const title = useRef<HTMLSpanElement>(null)
+  useFitTitle(title, children)
+  return (
+    <span ref={title} className="object-title">
+      {children}
+    </span>
   )
 }

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved, savedName, write } from './helpers'
+import { caretToEnd, lastPiece, openTools, pieceNamed, saved, savedName, write } from './helpers'
 import { type Run, readPdf } from './pdf'
 
 // Browsers hyphenate differently, so these tests never expect the same line breaks from two of them.
@@ -118,8 +118,7 @@ test('the same piece from the library makes the same file as from the page', asy
   await essay(page, 'Two ways', LONG)
   const fromPage = await makePdf(page)
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText('We kept the lamp')
-  await page.locator('.continue').click({ button: 'right' })
+  await lastPiece(page).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Export' }).click()
   const download = page.waitForEvent('download', { timeout: 60_000 })
   await page.getByRole('button', { name: /PDF/ }).click()
@@ -204,7 +203,7 @@ async function importRough(page: Page): Promise<void> {
   await sheet.getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: name }).or(page.locator('.continue')).first().click()
+  await pieceNamed(page, name).click()
   await expect(page.locator('.title')).toHaveText(name)
 }
 
@@ -344,7 +343,7 @@ async function journal(page: Page, title: string, days: Record<string, string>, 
     { piece, working },
   )
   await page.reload()
-  await page.locator('.row', { hasText: title }).or(page.locator('.continue')).first().click()
+  await pieceNamed(page, title).click()
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }
 
@@ -510,7 +509,7 @@ async function book(page: Page, title: string, chapters: [string, string][], sub
     { piece, working },
   )
   await page.reload()
-  await page.locator('.row', { hasText: title }).or(page.locator('.continue')).first().click()
+  await pieceNamed(page, title).click()
   await expect(page.locator('.book-title')).toBeVisible()
 }
 

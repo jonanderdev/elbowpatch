@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { openTools, saved, TO_END, TO_START, write } from './helpers'
+import { lastPiece, library, openTools, pieceNamed, saved, TO_END, TO_START, write } from './helpers'
 
 const PARAGRAPH =
   'Nobody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say.'
@@ -60,10 +60,10 @@ test('leaving the page saves at once', async ({ page }) => {
   await newEssay(page)
   await page.keyboard.type('Written just before leaving.')
   await page.locator('.head .home').click()
-  await expect(page.locator('.continue')).toContainText('Written just before leaving.')
+  await expect(library(page)).toBeVisible()
   await page.reload()
-  await page.goto('./#/')
-  await expect(page.locator('.continue')).toContainText('Written just before leaving.')
+  await lastPiece(page).click()
+  await expect(page.locator('.body')).toContainText('Written just before leaving.')
 })
 
 test('a long text pages instead of scrolling, and the caret stays in view', async ({ page }) => {
@@ -572,7 +572,7 @@ test('a piece left while writing opens with the caret where it was, ready to typ
   await page.keyboard.type('HERE')
   await saved(page, 'HERE')
   await page.locator('.head .home').click()
-  await page.locator('.continue').click()
+  await lastPiece(page).click()
   await expect(page.locator('.body')).toBeFocused()
   await page.keyboard.type('NOW')
   await expect(page.locator('.body p').nth(1)).toContainText('HERENOW')
@@ -646,11 +646,10 @@ test('a book opens on its title page; chapter 1 begins on the next', async ({ pa
   await expect(page.locator('.running-head')).toHaveCount(0)
   await saved(page, 'The boats came in.')
   await page.locator('.head .home').click()
-  // The title page and chapter 1's: the pages as laid out on this kind of screen.
-  await expect(page.locator('.row', { hasText: 'The Long Winter' })).toContainText('1 chapter · 2 pages')
+  await expect(pieceNamed(page, 'The Long Winter')).toContainText('1 chapter')
   await page.reload()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'The Long Winter' }).click()
+  await pieceNamed(page, 'The Long Winter').click()
   await expect(page.locator('.book-title')).toHaveText('The Long Winter')
   await expect(page.locator('.subtitle')).toHaveText('a novel in four seasons')
   await expect(page.locator('.chapter-opening')).toHaveText('Salt on the windows')
@@ -682,7 +681,7 @@ test('a journal opens on its title page, named there; the first day begins on th
   await page.keyboard.type('I dreamt of the sea.')
   await saved(page, 'I dreamt of the sea.')
   await page.locator('.head .home').click()
-  await expect(page.locator('.row', { hasText: 'Dream journal' })).toBeVisible()
+  await expect(pieceNamed(page, 'Dream journal')).toBeVisible()
 })
 
 test('the folio says the page, and stands aside while the tools bar says it', async ({ page }) => {
@@ -817,7 +816,7 @@ test('a piece opens straight at the place it was left, with no frame of page 1 f
     }
     requestAnimationFrame(tick)
   })
-  await page.locator('.row', { hasText: 'Long one' }).click()
+  await pieceNamed(page, 'Long one').click()
   await page.waitForTimeout(900)
   const shown = await page.evaluate(() => (window as unknown as { shown: string[] }).shown)
   expect(shown.length).toBeGreaterThan(0)
@@ -890,16 +889,16 @@ test('at a normal size nothing scrolls the window, and the library covers the pa
       return r.scrollHeight <= r.clientHeight && r.scrollWidth <= r.clientWidth
     })
   expect(await fits()).toBe(true)
-  // The head's count: on desktop the library draws nothing where it was (its own icons sit further right).
-  const head = (await page.locator('.head-tools .count').boundingBox())!
+  // The page's first lines: on desktop the library draws nothing there, its one piece stands lower down.
+  const text = (await page.locator('.pager').boundingBox())!
   await page.locator('.head .home').click()
   await expect(page.locator('.library')).toBeVisible()
   expect(await fits()).toBe(true)
-  // Nothing of the page shows through: on desktop, where its tools were, the library has
+  // Nothing of the page shows through: on desktop, where its first lines were, the library has
   // only its background. (Checked by pixels: the covered page is inert, so hit-testing skips it.)
   if (page.viewportSize()!.width < 700) return
   await page.waitForTimeout(300)
-  const shot = await page.screenshot({ clip: head, animations: 'disabled' })
+  const shot = await page.screenshot({ clip: { ...text, height: 120 }, animations: 'disabled' })
   const flat = await page.evaluate(async (b64) => {
     const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
     const c = new OffscreenCanvas(bm.width, bm.height).getContext('2d')!
@@ -908,7 +907,7 @@ test('at a normal size nothing scrolls the window, and the library covers the pa
     for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i]! - d[0]!) + Math.abs(d[i + 1]! - d[1]!) + Math.abs(d[i + 2]! - d[2]!) > 24) return false
     return true
   }, shot.toString('base64'))
-  expect(flat, "the page's tools show through the library").toBe(true)
+  expect(flat, 'the page shows through the library').toBe(true)
 })
 
 test('in a window smaller than the page, the head stands on its strip and the folio scrolls with the page', async ({ page }) => {
@@ -1177,14 +1176,14 @@ test('a journal opened again lands on today, not its title page', async ({ page 
   await page.keyboard.type('A first line.')
   await saved(page, 'A first line.')
   await page.locator('.head .home').click()
-  await page.locator('.row', { hasText: 'Thoughts' }).last().click()
+  await pieceNamed(page, 'Thoughts').click()
   await expect(page.locator('.body')).toContainText('A first line.')
   await onPage(page, '2')
   // From a reload too, read rather than written.
   await page.reload()
   await onPage(page, '2')
   await page.locator('.head .home').click()
-  await page.locator('.row', { hasText: 'Thoughts' }).last().click()
+  await pieceNamed(page, 'Thoughts').click()
   await onPage(page, '2')
   // Turned back to the title page and left there, it still opens on today.
   await page.locator('.body').blur()
@@ -1192,7 +1191,7 @@ test('a journal opened again lands on today, not its title page', async ({ page 
   await page.keyboard.press('PageUp')
   await onPage(page, '1')
   await page.locator('.head .home').click()
-  await page.locator('.row', { hasText: 'Thoughts' }).last().click()
+  await pieceNamed(page, 'Thoughts').click()
   await onPage(page, '2')
   // And after a reload, its place kept at the day's very start.
   await page.keyboard.press('PageUp')
