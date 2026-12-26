@@ -558,8 +558,11 @@ test('the Time Machine opens a day with its page where it stood', async ({ page 
   await expect(pager).toBeVisible()
   await expect.poll(async () => (await pager.boundingBox())!.x).toBeCloseTo(before.x, 1)
   // The date and the bar stand on the window's middle, though the text stands a little right of it for the margin rule.
-  for (const what of ['.running-head', '.moment-bar']) {
-    const box = (await page.locator(`.time-machine ${what}`).boundingBox())!
+  // The bar with the moments in it: until they are read, another stands there.
+  for (const what of ['.running-head', '.moment-bar:not([data-loading])']) {
+    const of = page.locator(`.time-machine ${what}`)
+    await expect(of).toBeVisible()
+    const box = (await of.boundingBox())!
     expect(box.x + box.width / 2).toBeCloseTo(1440 / 2, 0)
   }
 })

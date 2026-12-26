@@ -552,6 +552,8 @@ test("← and → across a page break never leave the caret where it is painted 
   ] as const) {
     for (let i = 0; i < steps; i++) {
       await page.keyboard.press(key)
+      // As quick as a key held down, no quicker: ten in a few milliseconds can outrun the browser's word that the caret moved.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
       await expect.poll(atBadBreak, { message: `after ${key}` }).toBe(false)
     }
     expect(await letterPage(), `${key} crosses the break`).toBe(to)

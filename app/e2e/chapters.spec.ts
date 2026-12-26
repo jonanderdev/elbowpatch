@@ -824,7 +824,8 @@ test('the Time Machine opens with the page where it stood, beside the rail', asy
   await expect(pager).toBeVisible()
   await expect.poll(async () => (await pager.boundingBox())!.x).toBeCloseTo(before.x, 1)
   // Its bar stands on the same line, and folding the rail moves neither.
-  const bar = page.locator('.moment-bar')
+  // The one with the moments in it: until they are read, another stands there.
+  const bar = page.locator('.moment-bar:not([data-loading])')
   await expect(bar).toBeVisible()
   const across = async (what: Locator) => {
     const box = (await what.boundingBox())!
