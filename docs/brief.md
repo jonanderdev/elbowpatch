@@ -16,7 +16,7 @@ The maintainer, writing every day on a phone and a desktop, who today uses a mix
 
 ## Key screens
 - The Page: one column, good type, pages that fill and turn, a running head and a folio. Empty, it is a title and a caret. Serves flow 1.
-- The Library: Books, Journal and Essays, as a list or a shelf, each with its word count and a few words from where you left off. Serves flow 2.
+- The Library: books, journals and essays as objects, the one you were in lying open at your place, each other with its size and its date. Serves flow 2.
 - The Time Machine: the whole piece at one moment, a tape of moments under it, and bring back. Serves flow 3.
 
 ## Surface

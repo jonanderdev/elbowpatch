@@ -20,7 +20,7 @@ What they do today instead: they give up one of a page they love, real history, 
 ## What the writer does
 
 1. **Write on the page.** Open the app, land at your place, and write.
-2. **Find a piece in the library.** A journal, an essay or a book, as a list or a shelf, or start a new one.
+2. **Find a piece in the library.** A journal, an essay or a book, or start a new one.
 3. **Look back and bring words back.** Walk through a piece as it was at a moment, then bring back a chapter, a day, an essay or one passage, or keep a copy as a draft.
 4. **Take everything with you.** Everything as a zip of Markdown with its full history, one piece as Markdown or PDF, and an import that never replaces what is here.
 
@@ -78,7 +78,7 @@ Elbowpatch has visual output, and its look is defined in [DESIGN.md](DESIGN.md),
 
 - **Screens, on phone and desktop, in paper and night:**
   - the Page, with its running head, folio and tools;
-  - the Library, as a list and a shelf;
+  - the Library;
   - the Time Machine;
   - the sheets over the page: Contents, Days, text settings, export and import, confirmations;
   - Settings, and About & privacy.

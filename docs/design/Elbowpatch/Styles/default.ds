@@ -351,3 +351,114 @@ font.lineHeight.piece: 1.3
 
 // Above the Safari note at the foot of a phone's library.
 spacing.library.note: 40
+
+// The greys of the library's objects. A piece's cover is one of four; a cover carries its title and nothing else, since secondary grey on the pale cover is only 4.43:1.
+// A pale cover; its title in the title colour.
+color.cover.pale { $default: #e4e4df, theme.night: #4a4a48 }
+// A mid cover; its title in the title colour.
+color.cover.mid { $default: #c3c3bc, theme.night: #3a3a38 }
+// A dark cover; its title in color.cover.title.
+color.cover.dark { $default: #5a5a57, theme.night: #30302f }
+// An ink cover, a journal's; its title in color.cover.title.
+color.cover.ink { $default: #2c2c2b, theme.night: #242423 }
+// The board round the open book or journal's pages; lighter than the pages at night, so it still frames them.
+color.cover.board { $default: #2c2c2b, theme.night: #3a3a38 }
+// The light title on a dark or an ink cover.
+color.cover.title { $default: #ecece8, theme.night: #e6e6e3 }
+// A sheet of paper in the library: an essay's pages, the open book's pages, a closed book's page block.
+color.sheet { $default: #fdfdfb, theme.night: #252524 }
+// A sheet's 1px edge.
+color.sheet.edge { $default: #e3e3dd, theme.night: #3b3b39 }
+// The far end of an essay's fade on its sheet: the sheet's colour, fully clear.
+color.sheet.clear { $default: #fdfdfb00, theme.night: #25252400 }
+// Everything but the held piece, while its menu is open on a phone: the page colour at 66% over it.
+color.quiet { $default: #f3f3f0a8, theme.night: #0e0e0ea8 }
+// Shade on the objects, in both themes: fully clear, a gradient's far end.
+color.shade.clear: #00000000
+// A spine's middle.
+color.shade.faint: #00000005
+// The gutter's middle, on the right page.
+color.shade.soft: #00000008
+// A spine's right edge, and the gutter on the left page.
+color.shade.mid: #0000001a
+// The gutter on the right page.
+color.shade.gutter: #00000021
+// A spine's left edge.
+color.shade.spine: #00000029
+// A journal's elastic band.
+color.shade.band: #00000057
+// Light on the objects: fully clear.
+color.light.clear: #ffffff00
+// A journal's spine.
+color.light.spine: #ffffff1a
+// The hinge line on a book's cover.
+color.light.hinge: #ffffff29
+// Shadows of the library's objects, by height. One sheet on another.
+shadow.sheet { $default: [ drop(y: 1, blur: 3, color: #0000001A) ], theme.night: [ drop(y: 1, blur: 3, color: #00000080) ] }
+// An essay's loose sheets, under the lowest.
+shadow.sheets { $default: [ drop(y: 1, blur: 2, color: #0000001A), drop(y: 2, blur: 5, color: #0000001A), drop(y: 6, blur: 13, color: #0000001F) ], theme.night: [ drop(y: 1, blur: 2, color: #00000080), drop(y: 2, blur: 5, color: #00000073), drop(y: 6, blur: 13, color: #00000080) ] }
+// A closed book or journal.
+shadow.cover { $default: [ drop(y: 1, blur: 2, color: #0000001A), drop(y: 4, blur: 8, color: #0000001A), drop(y: 11, blur: 22, color: #0000001F) ], theme.night: [ drop(y: 1, blur: 2, color: #00000080), drop(y: 4, blur: 8, color: #00000073), drop(y: 11, blur: 22, color: #00000080) ] }
+// A held piece, and a piece drawn large: the start objects, the current essay.
+shadow.raised { $default: [ drop(y: 1, blur: 2, color: #0000001A), drop(y: 6, blur: 14, color: #0000001A), drop(y: 19, blur: 38, color: #0000001F) ], theme.night: [ drop(y: 1, blur: 2, color: #00000080), drop(y: 6, blur: 14, color: #00000073), drop(y: 19, blur: 38, color: #00000080) ] }
+// The open book or journal.
+shadow.open { $default: [ drop(y: 1, blur: 2, color: #0000001A), drop(y: 9, blur: 21, color: #0000001A), drop(y: 28, blur: 55, color: #0000001F) ], theme.night: [ drop(y: 1, blur: 2, color: #00000080), drop(y: 9, blur: 21, color: #00000073), drop(y: 28, blur: 55, color: #00000080) ] }
+// The text on an open book or journal in the library.
+font.size.open.body: 12.6
+// A chapter's or a day's title on it: 1.9 × its text.
+font.size.open.title: 23.94
+// Its running head and page number.
+font.size.open.small: 11.3
+// The first lines on a closed essay's sheet: a picture of the text, never meant to be read.
+font.size.miniature: 5.5
+// "Begin anywhere." in an empty library on a phone; desktop uses title.ui.desktop.
+font.size.empty.phone: 30
+// The open book's board corners.
+radius.board: 8
+// The outer corners of its pages, and of a closed book's cover.
+radius.page: 4
+// A sheet's corners, and a cover's spine side.
+radius.sheet.paper: 2
+// A journal cover's outer corners.
+radius.journal: 14
+
+// Above and below the words of the current row or view; the thin line under them takes the last 1px.
+spacing.current: 3
+// Under the journal rail's month, before its days.
+spacing.rail.month: 4
+
+// The title on a cover or an essay's sheet, in a row of pieces.
+font.size.cover: 15
+// The same on the larger pieces of a view on desktop.
+font.size.cover.large: 19
+// The first lines on those larger sheets.
+font.size.miniature.large: 7
+
+// Between paragraphs on the open book, journal or essay in the library.
+spacing.open.paragraph: 10
+// Between the library's words: All, Books, Journal, Essays.
+spacing.words: 24
+// Under a piece in the library, before its caption.
+spacing.piece.caption: 15
+
+// Between the pieces in the library's row: desktop, a phone, a short phone; and in a view of one kind on desktop. A phone's view uses the phone's.
+spacing.pieces.desktop: 50
+spacing.pieces.phone: 30
+spacing.pieces.short: 26
+spacing.pieces.view: 90
+
+// The open piece to its caption: desktop, a phone, a short phone, and under an open essay, whose lower sheets stand out.
+spacing.open.place.desktop: 19
+spacing.open.place.phone: 17
+spacing.open.place.short: 13
+spacing.open.place.essay: 28
+// Between the rows of a view of one kind, on desktop and on a phone.
+spacing.pieces.row: 84
+spacing.pieces.row.phone: 32
+// "Begin anywhere." to the objects that start a piece, on desktop and on a phone, and between those on a phone.
+spacing.start.objects.desktop: 56
+spacing.start.objects.phone: 44
+spacing.pieces.start: 21
+
+// The far end of the fade under a head: the page colour, fully clear.
+color.page.clear { $default: #f3f3f000, theme.night: #0e0e0e00 }

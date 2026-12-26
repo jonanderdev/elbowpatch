@@ -1,35 +1,33 @@
 # 15. The library: why it looks as it does
 
-Date: 2026-11-04 · Status: accepted
+Date: 2026-11-04 · Status: accepted · Changed on 2026-12-26: a new look, with the pieces as objects
 
-DESIGN.md holds the library's rules, and the design file holds how it looks. These notes were moved here from DESIGN.md, so the reasons are not lost.
+DESIGN.md holds the library's rules, and the design file holds how it looks. These notes keep the reasons.
 
 ## Decision
 
-### The head and the list
-- **§ in the title** (2026-10-30): the place's name carries the app's mark, the same § that brings you home from a page.
-- **The space under the phone title** (2026-10-30): cut from 29px to 14px, where the space was really empty. The 64px above the title stays: the status bar covers 47–59px of it on a current iPhone, so it is clearance.
-- **No big title on desktop** (2026-10-30): a title floating over a short or empty list read as a word adrift in the window.
-- **A short list is centred** (2026-10-30), so one book is not stuck to the top of a big screen.
-- **Continue** (2026-10-27): made compact after a first, taller version.
-- **The piece in Continue stays in its group** (2026-10-28): leaving it out hid a lone piece's place in the list.
-- **A book's page count** (2026-10-30): added once pages stopped following the window.
-
-### Marks and shelves
-- **Marks, not drawings** (2026-10-27): chosen from 36 marks Literata draws itself, over line drawings, which felt busier than §. They left the group headings on 2026-10-28: under *Books* the rows already say what they are, and a mark there only crowded the list.
-- **List or shelf** (2026-10-27): the shelf came as an option, not a replacement. It was built from the Figma frames on 2026-10-30 and is no longer an exploration.
-- **The shelf wraps on desktop** (2026-10-27): chosen over rows running out to the window edge, with or without a fade past the column. Sideways scrolling is awkward with a mouse wheel, and the column has room for a full row.
+### The pieces as objects
+- **Objects, not rows** (2026-12-26): the list read as rows in a tool, and the outlined shelf as a diagram of books. A closed book, a journal and loose sheets, with the writer's own title as the cover, feel like things to pick up. This replaces the list, the shelf and the choice between them: one good view needs no switch.
+- **The last piece lies open** (2026-12-26): most visits are to go on with it, so it comes first and largest, at the page the writer left. It replaces *Continue*, a card that said the same in words.
+- **The open piece is not in the row under it** (2026-12-26): it would stand twice on one screen. It is closed among its own kind, so no piece is missing where a writer looks for it. This turns round the ruling of 2026-10-28 for *Continue*.
+- **Greys and soft shade** (2026-12-26): outlines made every object a frame. Four greys are enough to tell neighbours apart, and stay inside black, white and grey. No made-up covers: the app would be decorating someone else's work.
+- **No rail in the library** (2026-12-26): it held three words. As words in the head, they leave the window to the pieces and let the library centre on the page's own line (0018).
+- **Rows wrap on desktop** (2026-10-27): chosen over rows running out to the window edge. Sideways scrolling is awkward with a mouse wheel. On a phone a row does scroll sideways, where a swipe is natural and height is short.
+- **No book opening into the page** (2026-12-26): the app stays calm, and the book's paper and the writing page are different colours.
+- **Marks, not drawings** (2026-10-27), in the *Write* menu: chosen from 36 marks Literata draws itself, over line drawings, which felt busier than §.
 
 ### Actions
 - ***Write*** (2026-10-30): one word, in place of "new piece" and of a bare +.
 - **Marks in one column in the *Write* menu** (2026-10-30): each mark at its own width (&, the day's date, ¶) started the words at three places.
-- **An empty kind** (2026-10-30): its mark, one line and its one start object.
+- ***Write* floats on a phone, with room only where a list ends** (2026-12-26): a strip of its own was drawn and left, because it cut a longer list off above the foot of the screen. The first screen and the end of a list stay clear of the button, and in between the pieces pass under it. It stays flat: its surface and thin edge are enough to tell it from a cover.
+- **Everything else goes quiet while a piece is held** (2026-12-26): the menu then clearly belongs to one piece, and nothing under it is pressed by mistake.
+- **An empty kind** (2026-12-26): one line and its one start object. Its mark went, as the object already says the kind.
 - **The piece menu** (2026-10-28): this also settled what pressing and holding a piece does. *Undo* was chosen over a confirmation, which would be tapped through.
 
 ### Empty and the foot
-- **The empty library** (2026-10-28): chosen over an illustration, which the Imagery rules leave out. The § and the start shelf use only what the app already draws.
-- **The colophon** (2026-10-30): the mark as a link to help was left, because nobody presses what looks like decoration. A third icon at the top was left too: the head stays two icons.
-- **The links in the empty library on a phone** (2026-10-30): centred, they ran up against the wider *Write* and sat off its line, so they went to the left, on *Write*'s row.
+- **The empty library** (2026-10-28): chosen over an illustration, which the Imagery rules leave out. The start objects are the library's own, blank.
+- **No *Write* in the empty library** (2026-12-26): the three start objects already offer the same three things.
+- **Help, About and Source** (2026-10-30): the mark as a link to help was left, because nobody presses what looks like decoration. A third icon at the top was left too: the head stays two icons.
 - **The export reminder** (2026-10-28): chosen over a storage note for everyone on first run, which overstated a risk most browsers do not have.
 - **The Safari wording** (2026-10-30): the earlier one read like a warning for everyone, and mixed in exporting and connecting. It names no other browser because on an iPhone every browser runs on Safari's engine, and the Home Screen is the fix known to work. *Show me how* opens help because the app cannot do it for the writer.
-- **Where a line in the library sits** (2026-11-04): follows the build, at the bottom left.
+- **Where a line in the library sits** (2026-12-26): beside *Write*, on a phone and on desktop. At the bottom left of a desktop it would lie over the pieces.

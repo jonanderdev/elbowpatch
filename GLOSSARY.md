@@ -130,7 +130,7 @@ Where all of a writer's pieces are listed, by kind.
 _Avoid_: Home, dashboard, collection
 
 **Shelf**:
-One of the library's two views, beside the list: each kind's pieces as objects in a row.
+A view of the library, beside the list, that the app has until the redesign of 2026-12-26 is built. The new library has no shelf and no list: its pieces are objects, the last one open.
 
 **Put away**:
 What deleting a piece is: out of the library, whole, for 30 days, then gone for good.
