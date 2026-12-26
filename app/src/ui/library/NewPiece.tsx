@@ -2,6 +2,7 @@ import { type ReactElement, type ReactNode, type RefObject, useEffect, useRef, u
 import type { Kind } from '../../domain/model'
 import { ordinal } from '../../domain/words'
 import { IconButton } from '../components/Icon'
+import { moveInMenu } from './menuKeys'
 
 /** The three kinds, in the order the library and the Write bar show them. */
 export const KINDS: { kind: Kind; group: string; word: string }[] = [
@@ -138,7 +139,7 @@ export function WriteMenu({ today, onNew }: { today: string; onNew(kind: Kind): 
     <div ref={box} className="write-anchor">
       <Write open={open} onClick={toggle} />
       {open && (
-        <div className="write-menu surface" role="menu" aria-label="Write">
+        <div className="write-menu surface" role="menu" aria-label="Write" onKeyDown={(e) => void moveInMenu(e)}>
           <Kinds today={today} onNew={onNew} role="menuitem" />
         </div>
       )}

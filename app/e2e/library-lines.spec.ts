@@ -147,6 +147,24 @@ test('Escape or a press elsewhere closes it, and the focus goes back to Write', 
   }
 })
 
+test('on desktop the arrows move in what Write opens, round its ends', async ({ page }) => {
+  test.skip(onPhone(page), 'a phone’s is a bar')
+  await essays(page, 2)
+  await writeButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(kinds(page).first()).toBeFocused()
+  for (const [key, to] of [
+    ['ArrowDown', 1],
+    ['ArrowDown', 2],
+    ['ArrowDown', 0],
+    ['ArrowUp', 2],
+    ['Home', 0],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(kinds(page).nth(to), key).toBeFocused()
+  }
+})
+
 test('a line is plain words left of Write, and Undo or its key brings the piece back', async ({ page }) => {
   await essays(page, 3)
   await putAway(page, 'Piece 2.')
