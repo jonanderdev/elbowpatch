@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { allClosed, caretToEnd, lastPiece, openTools, pieceNamed, saved, savedName, write } from './helpers'
+import { caretToEnd, lastPiece, openTools, pieceNamed, saved, savedName, write } from './helpers'
 import { type Run, readPdf } from './pdf'
 
 // Browsers hyphenate differently, so these tests never expect the same line breaks from two of them.
@@ -118,7 +118,6 @@ test('the same piece from the library makes the same file as from the page', asy
   await essay(page, 'Two ways', LONG)
   const fromPage = await makePdf(page)
   await page.locator('.head .home').click()
-  await allClosed(page)
   await lastPiece(page).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Export' }).click()
   const download = page.waitForEvent('download', { timeout: 60_000 })

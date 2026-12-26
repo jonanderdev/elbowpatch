@@ -93,13 +93,25 @@ function Kinds({ today, onNew, role }: { today: string; onNew(kind: Kind): void;
 /**
  * Write at a phone's foot (DESIGN.md, The library), over the pieces, with the library's line at its left. Tapped, it
  * opens where it stands into a bar as flat as itself: Book, Journal, Essay, then close. Without `write`, in an empty
- * library, the line stands there alone.
+ * library, the line stands there alone. Inert while a piece is held.
  */
-export function WriteFoot({ today, onNew, line, write }: { today: string; onNew(kind: Kind): void; line: ReactNode; write: boolean }): ReactElement {
+export function WriteFoot({
+  today,
+  onNew,
+  line,
+  write,
+  inert,
+}: {
+  today: string
+  onNew(kind: Kind): void
+  line: ReactNode
+  write: boolean
+  inert: boolean
+}): ReactElement {
   const box = useRef<HTMLDivElement>(null)
   const { open, toggle } = useWrite(box)
   return (
-    <div className="library-foot" data-open={open || undefined}>
+    <div className="library-foot" data-open={open || undefined} inert={inert}>
       {line}
       {write && (
         <div ref={box} className="write-anchor">

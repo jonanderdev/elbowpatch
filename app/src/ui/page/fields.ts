@@ -98,6 +98,26 @@ export function fillTitleFields(opened: Opened, fields: TitleFields): string {
 }
 
 /**
+ * Puts a name given elsewhere in its field, with nothing typed there to undo. A caret in it stays: at the end if it
+ * was there, else as many letters in.
+ */
+export function fillName(el: HTMLElement, name: string): void {
+  const selection = document.activeElement === el ? getSelection() : null
+  let caret: number | undefined
+  if (selection?.focusNode && el.contains(selection.focusNode)) {
+    const before = document.createRange()
+    before.setStart(el, 0)
+    before.setEnd(selection.focusNode, selection.focusOffset)
+    const at = before.toString().length
+    caret = at === el.textContent?.length ? name.length : Math.min(at, name.length)
+  }
+  el.textContent = name
+  emptied(el)
+  histories.set(el, fieldHistory(name))
+  if (caret !== undefined) selection?.collapse(name ? el.firstChild : el, caret)
+}
+
+/**
  * An empty field holds one <br> and says so in data-empty, which shows its placeholder.
  * Without the <br>, Firefox puts the caret at the line's left edge, not where centred words start.
  */

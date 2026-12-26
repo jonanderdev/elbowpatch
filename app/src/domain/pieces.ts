@@ -72,6 +72,20 @@ export function rename(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece, title:
   })
 }
 
+/**
+ * Gives a stored piece the title `newest` answers inside the transaction, so nothing can come between asking and
+ * storing. No answer, or a piece gone for good, and nothing is written.
+ */
+export function renameStored(deps: Pick<Deps, 'store' | 'clock'>, pieceId: string, newest: () => string | undefined): Promise<void> {
+  return deps.store.transaction(async (tx) => {
+    const stored = await tx.piece(pieceId)
+    if (!stored) return
+    const title = newest()
+    if (title === undefined || title === stored.title) return
+    await tx.putPiece({ ...stored, title, updatedAt: deps.clock.now() })
+  })
+}
+
 /** A book's subtitle, on its title page; kept in the outline like the title. */
 export function setSubtitle(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece, subtitle: string): Promise<void> {
   return deps.store.transaction(async (tx) => {

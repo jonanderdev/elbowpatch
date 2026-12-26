@@ -12,6 +12,8 @@ interface Options {
   /** The editor as it is when a save runs. */
   editor(): Editor | null
   titles: TitleRefs
+  /** A newer name than its field shows, held back by a composition there: it is the one to save. */
+  givenName(): string | null
   readOnly: boolean
   /** The writer's place, when they moved since the last moment. */
   place(): Place | undefined
@@ -31,15 +33,15 @@ interface Options {
  * hiding or closing the window, the words not stored yet go to the journal first. Declare it
  * before useEditor: its last save, as the page closes, reads the editor's text.
  */
-export function useSaving({ deps, opened, editor, titles, readOnly, place, pages, onStored, flushRef, reshapeRef, closingRef }: Options): {
+export function useSaving({ deps, opened, editor, titles, givenName, readOnly, place, pages, onStored, flushRef, reshapeRef, closingRef }: Options): {
   saving: Saving | null
   failed: boolean
 } {
   const [saving, setSaving] = useState<Saving | null>(null)
   const [failed, setFailed] = useState(false)
   // Read when a save runs, long after this render.
-  const now = useRef({ editor, titles, readOnly, place, pages, onStored })
-  now.current = { editor, titles, readOnly, place, pages, onStored }
+  const now = useRef({ editor, titles, givenName, readOnly, place, pages, onStored })
+  now.current = { editor, titles, givenName, readOnly, place, pages, onStored }
   const first = useRef({ deps, opened, flushRef, reshapeRef, closingRef })
 
   useLayoutEffect(() => {
@@ -47,11 +49,12 @@ export function useSaving({ deps, opened, editor, titles, readOnly, place, pages
     const { piece, sectionId } = opened
     const read = (): Held => {
       const f = now.current.titles
+      const given = now.current.givenName()
       return {
         markdown: now.current.editor()?.markdown() ?? opened.content,
         // A journal day's title is its date: never read back from the page.
-        title: piece.kind === 'journal' ? null : (f.title.current?.textContent ?? null),
-        bookTitle: f.bookTitle.current ? (f.bookTitle.current.textContent ?? '') : null,
+        title: piece.kind === 'journal' ? null : ((piece.kind === 'essay' ? given : null) ?? f.title.current?.textContent ?? null),
+        bookTitle: f.bookTitle.current ? (given ?? f.bookTitle.current.textContent ?? '') : null,
         subtitle: f.subtitle.current ? (f.subtitle.current.textContent ?? '') : null,
       }
     }

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { allClosed, library, pieceNamed, pieces, saved, write } from './helpers'
+import { library, pieceNamed, pieces, saved, write } from './helpers'
 
 // The empty library and an empty kind (DESIGN.md, The library): one line over blank objects to start from.
 
@@ -112,7 +112,6 @@ test('the only piece put away: its line stands over nothing', async ({ page }) =
   await page.keyboard.type('Alone.')
   await saved(page, 'Alone.')
   await page.locator('.head .home').click()
-  await allClosed(page)
   await pieceNamed(page, 'The only one').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Put away' }).click()
   await expect(library(page).getByText('Begin anywhere.')).toBeVisible()

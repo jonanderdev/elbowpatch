@@ -2,6 +2,7 @@ import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import type { Deps, OpenSection } from '../../domain/pieces'
 import { openPiece, withOpenSection } from '../../domain/pieces'
+import { named } from '../stores/names'
 
 /**
  * The piece and its sections as the page holds them now: one section as the page has it (it may not be
@@ -23,7 +24,8 @@ export async function pieceAsPageHolds(
     const at = withOpenSection(stored.piece, piece, sectionId).sections.findIndex((s) => s.sectionId === sectionId)
     if (content !== '' || title !== '') sections.splice(at, 0, { sectionId, title, content })
   }
-  const base = stored?.piece ?? piece
+  // Under a new name the database has not taken yet.
+  const base = named(stored?.piece ?? piece)
   return { piece: { ...base, title: piece.kind === 'essay' ? pageTitle : base.title }, sections }
 }
 

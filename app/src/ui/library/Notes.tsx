@@ -5,20 +5,21 @@ import { lastExport } from '../files/everything'
 import { update } from '../stores/settings'
 import { type Unsaved, unsaved } from '../stores/unsaved'
 
-/** Words a closed page could not store (0010): said here too, since the page that said it is gone. */
-export function UnsavedLine({ waiting }: { waiting: Unsaved[] }): ReactElement {
+/** Words a closed page could not store (0010): said here too, since the page that said it is gone. And new names, given here. */
+export function UnsavedLine({ waiting, onSaveNames }: { waiting: Unsaved[]; onSaveNames(): Promise<void> }): ReactElement {
   return (
     <div className="library-line" role="alert">
       Can't save right now. Your words are still here.{' '}
       <button
         type="button"
-        onClick={() =>
+        onClick={() => {
           waiting.forEach((u) => {
             download(u.name, u.markdown)
             // A copy is in the writer's hands: it no longer waits here.
             unsaved.saved(u.sectionId)
           })
-        }
+          void onSaveNames()
+        }}
       >
         Save a copy
       </button>

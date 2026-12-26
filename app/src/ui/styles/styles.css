@@ -1102,7 +1102,7 @@ button.count[aria-expanded='true'] {
   position: absolute;
   inset: 0;
   isolation: isolate;
-  /* Down only: a piece menu or its tooltip near the edge never makes the library scroll sideways. */
+  /* Down only: a piece menu's tooltip near the edge never makes the library scroll sideways. */
   overflow: hidden auto;
   background: var(--page);
 }
@@ -1672,8 +1672,8 @@ button.count[aria-expanded='true'] {
   padding: 0 24px;
 }
 /* The row scrolls sideways, to the screen's edge: the piece cut off there is the only sign that it does, so it has
-   no bar. A box that scrolls cuts what leaves it, so it reaches up over the caption: the focus rings and a piece
-   menu have room above the pieces, and the open piece stays on top of it, so its caption can be pressed. With one
+   no bar. A box that scrolls cuts what leaves it, so it reaches up over the caption: the focus rings
+   and a held piece have room above the pieces, and the open piece stays on top of it, so its caption can be pressed. With one
    row, all of it fits a phone 844px tall, clear of Write. */
 .pieces.in-row {
   display: flex;
@@ -1691,10 +1691,6 @@ button.count[aria-expanded='true'] {
 .pieces.in-row .piece {
   flex: none;
   width: 108px;
-}
-.pieces.in-row .piece:nth-child(n) .piece-menu {
-  left: 0;
-  right: auto;
 }
 /* A caption keeps to its lines: "nothing yet today" is a little wider than its journal. */
 .pieces.in-row .piece-caption {
@@ -2363,7 +2359,19 @@ button.count[aria-expanded='true'] {
   height: 68px;
 }
 
-/* The piece menu floats just above its piece. */
+/* The piece menu floats over its piece, or under the open one, where PieceMenu puts it: over the head and the foot, and
+   over the quiet rest on a phone. */
+.piece-menu {
+  position: absolute;
+  width: max-content;
+  gap: 2px;
+  /* 6px with its edge, which is drawn inside. */
+  padding: 0 5px;
+  z-index: 5;
+}
+.piece-menu .bar-separator {
+  margin: 0 6px;
+}
 .piece {
   position: relative;
 }
@@ -2373,17 +2381,53 @@ button.count[aria-expanded='true'] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* As wide as its words, whatever the piece's width; the last piece of a row opens it leftwards, inside the window. */
-.piece-menu {
-  position: absolute;
-  left: 0;
-  width: max-content;
-  bottom: calc(100% + 8px);
-  z-index: 3;
+/* The open piece's menu stands in its caption's place. */
+.open-piece[data-menu] .open-caption {
+  visibility: hidden;
 }
-.piece:nth-child(2n) .piece-menu {
-  left: auto;
-  right: 0;
+/* While a piece is held on a phone, everything else lies under the page colour (DESIGN.md, Colour), and the piece stands
+   over it, a little larger. A press on the piece itself falls through to the quiet rest, and closes the menu too. */
+.library-quiet {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: color-mix(in srgb, var(--page) 66%, transparent);
+  touch-action: none;
+}
+/* The finger that holds a piece scrolls nothing away from under its menu. */
+.library:has(> .library-quiet) .in-row {
+  overflow: hidden;
+}
+@media (hover: none) {
+  .library:has(> .library-quiet) {
+    overflow: hidden;
+  }
+}
+@media (max-width: 699.98px) {
+  [data-menu] {
+    --shadow-cover: var(--shadow-raised);
+    --shadow-sheets: var(--shadow-raised);
+    z-index: 5;
+    pointer-events: none;
+  }
+  /* The same number as GROWS in PieceMenu, which stands clear of it. */
+  [data-menu] :is(.object, .open-book, .open-essay) {
+    transform: scale(1.05);
+  }
+}
+@media (max-width: 699.98px) and (prefers-reduced-motion: no-preference) {
+  .piece .object,
+  .open-book,
+  .open-essay {
+    transition: transform 160ms ease-out;
+  }
+  .library-quiet {
+    animation: write-opens 160ms ease-out;
+  }
+}
+/* Words the menu would cut across go while it is open. */
+[data-cut] {
+  visibility: hidden;
 }
 .piece-menu .menu-item {
   height: 36px;
@@ -2406,6 +2450,24 @@ button.count[aria-expanded='true'] {
   border: 0;
   padding: 0;
   outline: none;
+}
+/* The open piece's, in its caption's place: as tall as the name's line. Where only the place stood, it takes no more
+   room than that did, so the row under it stays. */
+.open-caption .rename {
+  display: block;
+  width: 100%;
+  height: 1.3em;
+  color: var(--title);
+  text-align: inherit;
+}
+.open-caption .rename:only-child {
+  margin: calc((18.2px - 1.3em) / 2) 0;
+}
+/* On the narrowest phones its words draw in, to keep its margins. */
+@media (max-width: 340px) {
+  .piece-menu .menu-item {
+    padding: 0 8px;
+  }
 }
 
 /* ——— Settings ——— */
@@ -2649,20 +2711,20 @@ button.count[aria-expanded='true'] {
   gap: 24px;
 }
 
-/* Tooltips are rare and desktop only (DESIGN.md, Control): after a short pause on hover or keyboard focus. */
+/* Tooltips are rare and desktop only (DESIGN.md, Control): after a short pause on hover or keyboard focus. The only one
+   stands 8px over the piece menu, which is 4px taller than its words on each side; PieceMenu places it across. */
 .tooltip-anchor {
   position: relative;
   display: inline-flex;
 }
 .tooltip {
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 7px 12px;
+  bottom: calc(100% + 12px);
+  /* 7 and 12px with its edge, which is drawn inside. */
+  padding: 6px 11px;
   border-radius: 12px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 19px;
   color: var(--title);
   white-space: nowrap;
   opacity: 0;
@@ -3114,25 +3176,12 @@ button.count[aria-expanded='true'] {
   .pieces.in-row .piece {
     width: auto;
   }
-  .pieces.in-row .piece:nth-child(8n) .piece-menu,
-  .pieces.in-row .piece:nth-child(8n - 1) .piece-menu {
-    left: auto;
-    right: 0;
-  }
   .pieces {
     width: 942px;
     max-width: none;
     grid-template-columns: repeat(auto-fit, 168px);
     justify-content: center;
     gap: 84px 90px;
-  }
-  .piece:nth-child(2n) .piece-menu {
-    left: 0;
-    right: auto;
-  }
-  .piece:nth-child(4n) .piece-menu {
-    left: auto;
-    right: 0;
   }
   /* It grows as the room above the pieces does, from a little more, so a single row stands a little above the middle. */
   .library-notes {
@@ -3350,26 +3399,10 @@ button.count[aria-expanded='true'] {
   .pieces {
     width: 684px;
   }
-  .piece:nth-child(4n) .piece-menu {
-    left: 0;
-    right: auto;
-  }
-  .piece:nth-child(3n) .piece-menu {
-    left: auto;
-    right: 0;
-  }
 }
 @media (min-width: 700px) and (max-width: 779px) {
   .pieces {
     width: 426px;
-  }
-  .piece:nth-child(3n) .piece-menu {
-    left: 0;
-    right: auto;
-  }
-  .piece:nth-child(2n) .piece-menu {
-    left: auto;
-    right: 0;
   }
 }
 @media (min-width: 700px) {

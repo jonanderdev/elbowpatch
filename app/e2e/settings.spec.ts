@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 import manifest from '../package.json' with { type: 'json' }
-import { allClosed, lastPiece, openTools, pieceNamed, saved, savedName, write } from './helpers'
+import { lastPiece, openTools, pieceNamed, saved, savedName, write } from './helpers'
 
 async function essay(page: Page, title: string, text: string) {
   await page.goto('./#/')
@@ -112,7 +112,6 @@ test('a put-away piece cannot be reopened with the Back button', async ({ page }
 
 test('the only piece can be put away, brought back and renamed', async ({ page }) => {
   await essay(page, 'The only one', 'Alone.')
-  await allClosed(page)
   await lastPiece(page).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Put away' }).click()
   await expect(page.locator('.empty-library')).toBeVisible()
@@ -478,7 +477,6 @@ test.describe('on desktop, an open area has the others beside it in the rail', (
     test(`a line said at the foot stands clear of the rail, in a window ${width} wide`, async ({ page }) => {
       desktopOnly(page)
       await essay(page, 'Going away', 'Still here.')
-      await allClosed(page)
       await lastPiece(page).click({ button: 'right' })
       await page.getByRole('menuitem', { name: 'Put away' }).click()
       await expect(page.locator('.empty-library')).toBeVisible()
