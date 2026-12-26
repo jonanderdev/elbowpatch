@@ -2365,7 +2365,8 @@ button.count[aria-expanded='true'] {
   position: absolute;
   width: max-content;
   gap: 2px;
-  padding: 0 6px;
+  /* 6px with its edge, which is drawn inside. */
+  padding: 0 5px;
   z-index: 5;
 }
 .piece-menu .bar-separator {
@@ -2719,10 +2720,11 @@ button.count[aria-expanded='true'] {
 .tooltip {
   position: absolute;
   bottom: calc(100% + 12px);
-  padding: 7px 12px;
+  /* 7 and 12px with its edge, which is drawn inside. */
+  padding: 6px 11px;
   border-radius: 12px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 19px;
   color: var(--title);
   white-space: nowrap;
   opacity: 0;
