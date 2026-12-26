@@ -43,7 +43,8 @@ const written = (days: Day[]): Day[] => days.filter((d) => d.words > 0)
 /** A month: "2026-10". */
 export const monthOf = (iso: string): string => iso.slice(0, 7)
 
-const daysWord = (n: number): string => `${number(n)} ${n === 1 ? 'day' : 'days'}`
+/** "214 days". */
+export const daysWord = (n: number): string => `${number(n)} ${n === 1 ? 'day' : 'days'}`
 
 /** The rail's line, "214 days · 19 in October": the month is the one of the day on the page. */
 export function daysLine(days: Day[], current: string): string {
