@@ -326,35 +326,84 @@ test.describe('an essay’s first lines', () => {
     await expect(library(page)).toBeVisible({ timeout: 3000 })
   })
 
-  for (const [way, leave] of [
+  /** Another transaction holds the database until `letGo`: a save neither fails nor ends. */
+  const holdDatabase = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise<void>((held) => {
+          const open = indexedDB.open('elbowpatch')
+          open.onsuccess = () => {
+            const store = open.result.transaction(['pieces', 'working', 'versions', 'outlines'], 'readwrite').objectStore('pieces')
+            const hold = () => {
+              if ('letGo' in window) return open.result.close()
+              store.count().onsuccess = hold
+            }
+            store.count().onsuccess = () => {
+              held()
+              hold()
+            }
+          }
+        }),
+    )
+  const letGo = (page: Page) => page.evaluate(() => Object.assign(window, { letGo: true }))
+  const putAside = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('elbowpatch.unsaved.')))
+  const WAYS = [
     ['Back', (page: Page) => page.goBack()],
     ['§', (page: Page) => page.locator('.head .home').click()],
-  ] as const)
+  ] as const
+
+  for (const [way, leave] of WAYS) {
+    /** An essay stored as "One.", then "One. Two." while the database is stuck, left for the library and for a new essay. */
+    const leftForAnother = async (page: Page) => {
+      await typeEssay(page)
+      await saved(page, 'One.')
+      await holdDatabase(page)
+      await page.keyboard.type(' Two.')
+      await leave(page)
+      await expect(library(page)).toBeVisible({ timeout: 3000 })
+      await write(page, 'Essay')
+      await expect(page.locator('.title')).toHaveText('')
+      await expect(page.locator('.title')).toBeFocused()
+    }
+
+    test(`words left by ${way} for a new piece during a slow save are there after the tab closes`, async ({ page }) => {
+      await watchSheets(page)
+      await leftForAnother(page)
+      await page.goto('about:blank')
+      await page.goto('./#/')
+      await expect(firstLines(page, 'First draft')).toHaveText('One. Two.')
+      expect(await putAside(page)).toEqual([])
+    })
+
+    test(`words left by ${way} for a new piece during a slow save are put aside only until it ends, and never go over newer ones`, async ({ page }) => {
+      await watchSheets(page)
+      await leftForAnother(page)
+      expect(await putAside(page)).toHaveLength(1)
+      await letGo(page)
+      await saved(page, 'One. Two.')
+      await expect.poll(() => putAside(page)).toEqual([])
+      await page.goBack()
+      await pieceNamed(page, 'First draft').click()
+      await expect(page.locator('.body')).toHaveText('One. Two.')
+      await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+      await caretToEnd(page)
+      await page.keyboard.type(' Three.')
+      await saved(page, 'One. Two. Three.')
+      await page.reload()
+      await expect(page.locator('.body')).toHaveText('One. Two. Three.')
+      expect(await putAside(page)).toEqual([])
+    })
+  }
+
+  for (const [way, leave] of WAYS)
     test(`${way} never waits long for a slow save, and the essay comes with its words`, async ({ page }) => {
       await watchSheets(page)
       await typeEssay(page)
-      // Another transaction holds the database until it is let go.
-      await page.evaluate(
-        () =>
-          new Promise<void>((held) => {
-            const open = indexedDB.open('elbowpatch')
-            open.onsuccess = () => {
-              const store = open.result.transaction(['pieces', 'working', 'versions', 'outlines'], 'readwrite').objectStore('pieces')
-              const hold = () => {
-                if ('letGo' in window) return open.result.close()
-                store.count().onsuccess = hold
-              }
-              store.count().onsuccess = () => {
-                held()
-                hold()
-              }
-            }
-          }),
-      )
+      await holdDatabase(page)
       await leave(page)
       await expect(library(page)).toBeVisible({ timeout: 3000 })
       await expect(pieces(page)).toHaveCount(0)
-      await page.evaluate(() => Object.assign(window, { letGo: true }))
+      await letGo(page)
       await expect(firstLines(page, 'First draft')).toHaveText('One.')
       expect(await sheetsSeen(page)).toEqual(['no pieces', 'One.'])
     })

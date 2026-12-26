@@ -79,6 +79,8 @@ export function useSaving({ deps, opened, editor, titles, givenName, readOnly, p
     return () => {
       flushRef.current = null
       reshapeRef.current = null
+      // Whatever closes the page: from here on nothing puts its words aside as the tab closes, and the last save may never end.
+      s.journal()
       closingRef.current = closingAfter(closingRef.current, s.close())
     }
     // One saving per page, made when it opens: the page is remounted for each section.

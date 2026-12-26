@@ -64,7 +64,7 @@ export interface Saving {
   flush(): Promise<void>
   /** "Keep this moment": a moment now, kept for good (0005). False when nothing could be kept. */
   keep(): Promise<boolean>
-  /** The page is hiding or unloading: what is not stored yet goes to the journal first (synchronous). */
+  /** The page is hiding, unloading or about to close: what is not stored yet goes to the journal first (synchronous). */
   journal(): void
   /** The page closes: one last save on what it holds now, then nothing more. */
   close(): Promise<void>
