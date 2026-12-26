@@ -1110,10 +1110,18 @@ button.count[aria-expanded='true'] {
    as wide as the word (DESIGN.md, Control). */
 .library-words {
   position: absolute;
-  top: 73px;
-  left: 24px;
+  /* With larger letters they are wider than a phone and scroll sideways; the padding holds the room to tap them. */
+  top: 64.5px;
+  left: 0;
+  max-width: 100%;
+  padding: 8.5px 24px;
+  overflow: auto hidden;
+  scrollbar-width: none;
   display: flex;
   gap: 24px;
+}
+.library-words::-webkit-scrollbar {
+  display: none;
 }
 .library-word {
   position: relative;
@@ -1723,7 +1731,8 @@ button.count[aria-expanded='true'] {
 }
 /* A caption keeps to its lines: "nothing yet today" is a little wider than its journal. */
 .pieces.in-row .piece-caption {
-  white-space: nowrap;
+  /* A little wider than its object, and never into the next one's. */
+  margin-right: -18px;
 }
 /* The smaller covers (DESIGN.md, Type): the title at 15px, and a journal's outer corners at 14px, as drawn. */
 .pieces.in-row .object-title {
@@ -3133,6 +3142,9 @@ button.count[aria-expanded='true'] {
   .library-words {
     top: 22px;
     left: 50%;
+    max-width: none;
+    padding: 0;
+    overflow: visible;
     transform: translateX(-50%);
   }
   .library-actions {
@@ -3274,6 +3286,9 @@ button.count[aria-expanded='true'] {
   }
   .pieces.in-row .object {
     aspect-ratio: 116 / 159;
+  }
+  .pieces.in-row .piece-caption {
+    margin-right: -38px;
   }
   .pieces {
     width: 942px;

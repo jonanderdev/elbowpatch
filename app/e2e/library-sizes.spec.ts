@@ -349,3 +349,32 @@ for (const [width, height] of [
     await last.click()
     await expect(library(page)).toHaveCount(0)
   })
+
+// Some browsers make the letters alone larger, and leave the window as it is.
+test('with its letters alone twice as large, no caption runs into the next and every word in the head is reached', async ({ page }) => {
+  await seed(page, 'book', 9)
+  await page.evaluate(() => {
+    const sized = [...document.querySelectorAll<HTMLElement>('.library *')].map((el) => ({ el, size: Number.parseFloat(getComputedStyle(el).fontSize) }))
+    for (const { el, size } of sized) el.style.fontSize = `${size * 2}px`
+  })
+  const clash = await page.locator('.closed-piece .piece-caption > span').evaluateAll((els) => {
+    const boxes = els.map((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return { text: el.textContent, piece: el.closest('.closed-piece'), box: range.getBoundingClientRect() }
+    })
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1))
+        if (a.piece !== b.piece && a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom)
+          return `${a.text} on ${b.text}`
+  })
+  expect(clash).toBeUndefined()
+  const essays = words(page).getByRole('button', { name: 'Essays' })
+  await essays.scrollIntoViewIfNeeded()
+  const box = (await essays.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThan(page.viewportSize()!.width + 1)
+  expect((await scrolls(page)).across).toBe(false)
+  await essays.click()
+  await expect(essays).toHaveAttribute('aria-current', /.+/)
+})
