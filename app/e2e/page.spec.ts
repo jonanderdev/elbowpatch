@@ -25,6 +25,25 @@ const pageLabel = (page: Page) => page.locator('.page-button').getAttribute('ari
 const pageNow = async (page: Page) => Number((await pageLabel(page))?.match(/^Page (\d+) of/)?.[1])
 const onPage = (page: Page, n: string | number) => expect(page.locator('.page-button')).toHaveAttribute('aria-label', new RegExp(`^Page ${n} of `))
 
+test('the desktop head says an essay’s words alone, and a screen reader hears the page too', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'a phone’s tools bar says the page')
+  await newEssay(page)
+  await page.keyboard.type('Four words are here.')
+  await expect(page.locator('.head-tools .count > [aria-hidden]')).toHaveText('4 words')
+  await expect(page.locator('.head-tools .count .visually-hidden')).toHaveText('Page 1 of 1, 4 words')
+})
+
+test('the desktop head’s tools stand as drawn: 8px from the words to the line, the last icon 44px in', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'a phone’s tools are in its bar')
+  await newEssay(page)
+  const tools = page.locator('.head-tools')
+  const words = (await tools.locator('.count > [aria-hidden]').boundingBox())!
+  const line = (await tools.locator('.bar-separator').boundingBox())!
+  expect(line.x - (words.x + words.width)).toBeCloseTo(8, 0)
+  const last = (await tools.getByRole('button').last().boundingBox())!
+  expect(page.viewportSize()!.width - (last.x + last.width / 2)).toBeCloseTo(44, 0)
+})
+
 test('what is typed is there after a reload', async ({ page }) => {
   await newEssay(page)
   await page.keyboard.type('Some *italic* and **bold** words.')
@@ -694,15 +713,15 @@ test('§ and the tools: text edge on a phone, the head within the frame on deskt
   const t = (await tools.boundingBox())!
   const frame = Math.max(0, (width - 2560) / 2)
   expect(Math.abs(home.x - (frame + 20))).toBeLessThan(3)
-  // The last icon's box ends 10px in, its ink 18px, as in the Figma frames.
-  expect(Math.round(width - (t.x + t.width))).toBe(Math.round(frame + 10))
+  // The group ends 20px in, as the path starts, with 6px inside it (the Brilliant frames).
+  expect(Math.round(width - (t.x + t.width))).toBe(Math.round(frame + 20))
   // At an iMac 27" (2560 wide) they are at the edges; on anything wider, within the frame.
   for (const w of [2560, 3440]) {
     await page.setViewportSize({ width: w, height: 1200 })
     await page.waitForTimeout(100)
     const h = (await page.locator('.head .home').boundingBox())!
     const b = (await tools.boundingBox())!
-    expect(Math.round(b.x + b.width - h.x)).toBe(2560 - 30)
+    expect(Math.round(b.x + b.width - h.x)).toBe(2560 - 40)
   }
 })
 

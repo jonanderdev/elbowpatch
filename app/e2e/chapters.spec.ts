@@ -652,6 +652,14 @@ test('an essay is unchanged: no control on the running head, and the count opens
 
 const toggle = (page: Page) => page.locator('.head').getByRole('button', { name: 'Contents' })
 
+test('a book’s head shows the words alone, and a screen reader still hears the page', async ({ page }) => {
+  desktopOnly(page)
+  await importBook(page, TWO)
+  await expect(page.locator('.head-tools .count > [aria-hidden]')).toHaveText(/^[\d.]+ words$/)
+  await expect(page.locator('.head-tools .count .visually-hidden')).toHaveText(/^Page \d+ of \d+, [\d.]+ words$/)
+  await expect(page.locator('.head-tools .bar-separator')).toHaveCount(1)
+})
+
 test('the rail says the size of the book, and lists what the sheet lists', async ({ page }) => {
   await measureNothing(page)
   desktopOnly(page)
@@ -695,7 +703,8 @@ test('the rail folds and opens, is remembered on this device, and the text centr
 test('folding the rail keeps the book on the same page, with the same words on it', async ({ page }) => {
   desktopOnly(page)
   await importBook(page, THREE)
-  const count = page.locator('.head-tools .count')
+  // The page is counted at the foot and said to a screen reader; the head shows the words alone.
+  const count = page.locator('.head-tools .count .visually-hidden')
   await expect(count).toContainText(' of ')
   const before = await count.textContent()
   await toggle(page).click()
