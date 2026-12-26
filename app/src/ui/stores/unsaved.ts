@@ -24,6 +24,8 @@ export interface Unsaved {
   /** A book's subtitle, likewise. */
   subtitle?: string | null
   at: number
+  /** When the titles were found not to be stored, if later than the words' own date. */
+  titlesAt?: number
 }
 
 const PREFIX = 'elbowpatch.unsaved.'

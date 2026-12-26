@@ -825,3 +825,78 @@ it('a title refused right after the words with it were stored returns at the nex
   expect(open.sections[0]!.title).toBe('Two')
   expect(unsaved.all()).toEqual([])
 })
+
+describe('a save that fails at a later step', () => {
+  const lock = { hold: async () => ({ release() {} }) } as never
+
+  /** The save's transaction number `step` is done, then `meanwhile` runs before this window goes on; the next one fails. */
+  async function failingAfter(step: number, meanwhile: (b: Awaited<ReturnType<typeof openBook>>) => Promise<unknown>) {
+    vi.useFakeTimers()
+    const b = await openBook()
+    b.deps.clock.now = () => Date.now()
+    const { transaction } = b.store
+    let n = 0
+    b.store.transaction = async (fn) => {
+      vi.advanceTimersByTime(5)
+      const done = await transaction(fn)
+      if (++n === step) {
+        b.store.transaction = transaction
+        vi.advanceTimersByTime(500)
+        await meanwhile(b)
+        vi.advanceTimersByTime(500)
+        b.store.failNext(new Error('full'))
+      }
+      return done
+    }
+    return b
+  }
+
+  it('does not put its words over those another window wrote while this one slept', async () => {
+    const { deps, page, saving, sectionId, texts } = await failingAfter(1, async (b) => {
+      b.page.readOnly = true
+      await write(b.deps, b.piece, b.sectionId, 'Written since.')
+    })
+    page.held = { ...page.held, markdown: `${WHOLE} More.`, title: 'Two' }
+    saving.touch()
+    await saving.flush()
+    await replayJournal(deps, lock)
+    expect(await texts()).toEqual(['Written since.'])
+    expect(unsaved.get(sectionId)?.markdown).toBe(`${WHOLE} More.`)
+  })
+
+  for (const [when, step] of [
+    ['right after its words', 1],
+    ['after its chapter title', 2],
+  ] as const)
+    it(`keeps a title and a subtitle, the book renamed ${when}`, async () => {
+      const { deps, piece, page, saving } = await failingAfter(step, (b) => rename(b.deps, b.piece, 'Renamed'))
+      page.held = { ...page.held, markdown: `${WHOLE} More.`, title: 'Two', subtitle: 'A novel' }
+      saving.touch()
+      await saving.flush()
+      await replayJournal(deps, lock)
+      const open = (await openPiece(deps, piece.id))!
+      expect([open.piece.title, open.piece.subtitle, open.sections[0]!.title]).toEqual(['Renamed', 'A novel', 'Two'])
+      expect(unsaved.all()).toEqual([])
+    })
+
+  it('keeps a title and a subtitle, the book renamed before its first step failed', async () => {
+    vi.useFakeTimers()
+    const { deps, store, piece, page, saving } = await openBook()
+    deps.clock.now = () => Date.now()
+    const { transaction } = store
+    store.transaction = async () => {
+      store.transaction = transaction
+      vi.advanceTimersByTime(500)
+      await rename(deps, piece, 'Renamed')
+      vi.advanceTimersByTime(500)
+      throw new Error('full')
+    }
+    page.held = { ...page.held, markdown: `${WHOLE} More.`, title: 'Two', subtitle: 'A novel' }
+    saving.touch()
+    await saving.flush()
+    await replayJournal(deps, lock)
+    const open = (await openPiece(deps, piece.id))!
+    expect([open.piece.title, open.piece.subtitle, open.sections[0]!.title]).toEqual(['Renamed', 'A novel', 'Two'])
+    expect(open.sections[0]!.content).toBe(`${WHOLE} More.`)
+  })
+})

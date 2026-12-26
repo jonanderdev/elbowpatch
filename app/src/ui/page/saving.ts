@@ -150,26 +150,28 @@ export function createSaving(o: SavingOptions): Saving {
       typed = null
       return
     }
-    // What a failure leaves unsaved is dated from when this save began, not from the failure: another window may have
-    // taken the piece and written since. Only this save's own steps move the date on, to just after each.
+    // What a failure leaves unsaved is dated from when this save began, or from its own write inside the transaction:
+    // never from when this window got round to it, for another may have taken the piece and written since.
     let at = since
-    const stepped = (): void => {
-      at = Date.now() + 1
+    let wrote = since
+    const clock = {
+      now: () => {
+        wrote = deps.clock.now()
+        return wrote
+      },
     }
     try {
-      await write(deps, piece, sectionId, held.markdown)
-      stepped()
+      await write({ ...deps, clock }, piece, sectionId, held.markdown)
+      at = wrote + 1
       stored.markdown = held.markdown
       // A journal day's title is its date, never written here (its title is null).
       if (held.title !== null && newTitle) {
         if (piece.kind === 'essay') await rename(deps, piece, held.title)
         else await renameSection(deps, piece, sectionId, held.title)
-        stepped()
         stored.title = held.title
       }
       if (held.bookTitle !== null && newBookTitle) {
         await rename(deps, piece, held.bookTitle)
-        stepped()
         stored.bookTitle = held.bookTitle
       }
       settledDoubts = doubtsThen
@@ -195,7 +197,8 @@ export function createSaving(o: SavingOptions): Saving {
     } catch (error) {
       // The words stay; say so, and keep trying while this page is open (0010).
       // A closed page hands them on and never writes again.
-      unsaved.keep(waiting, since, at)
+      // The titles have a date of their own: the piece may have been renamed meanwhile, which is no reason to drop them.
+      unsaved.keep({ ...waiting, titlesAt: Date.now() }, since, at)
       if (!closed) {
         failed = true
         o.onFailed(true)
