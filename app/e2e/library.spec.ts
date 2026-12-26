@@ -206,6 +206,26 @@ test('an essay is as drawn: its title measured from the sheet itself, each sheet
   expect(drawn).toHaveProperty(String(width))
 })
 
+for (const kind of ['book', 'journal', 'essay'] as const)
+  for (const way of ['Back', 'its address'])
+    test(`the library is never empty on leaving a first ${kind} by ${way}, before its words are saved`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.assign(window, { emptySeen: false })
+        new MutationObserver(() => {
+          if (document.querySelector('.library .start')) Object.assign(window, { emptySeen: true })
+        }).observe(document, { childList: true, subtree: true })
+      })
+      await page.goto('./#/')
+      await page.locator(`.start.${kind}`).click()
+      await expect(page.locator(kind === 'essay' ? '.title' : '.book-title')).toBeFocused()
+      await page.evaluate(() => Object.assign(window, { emptySeen: false }))
+      await page.keyboard.type('A first piece')
+      if (way === 'Back') await page.goBack()
+      else await page.evaluate(() => location.assign('#/'))
+      await expect(pieceNamed(page, 'A first piece')).toBeVisible()
+      expect(await page.evaluate(() => (window as unknown as { emptySeen: boolean }).emptySeen)).toBe(false)
+    })
+
 const DRAFT =
   'Nobody remembers the first draft. It is written fast, on the train or at the kitchen table, and it is mostly a list of what the writer hopes to say. It has the right shape the way a coat over a chair has the right shape. The second draft is where the piece begins to listen to itself. A sentence that seemed clever on Tuesday turns out to be standing in front of a better one. Most of the work is not adding. It is noticing what was already there.'
 
@@ -237,32 +257,98 @@ test.describe('an essay’s first lines', () => {
     await expect(firstLines(page, 'First draft')).toHaveText('Three.')
   })
 
-  test('are there the moment the library is, at launch and on coming back', async ({ page }) => {
-    // What each piece's sheets held when they were first put on screen.
-    await page.addInitScript(() => {
+  /** From now on, what each piece's sheets hold whenever the library changes; "no pieces" while it is there without any. */
+  const watchSheets = (page: Page) =>
+    page.addInitScript(() => {
       const seen: string[] = []
       Object.assign(window, { seen })
-      new MutationObserver((changes) => {
-        for (const added of changes.flatMap((c) => [...c.addedNodes]))
-          if (added instanceof Element && (added.matches('.library, .closed-piece') || added.querySelector('.closed-piece')))
-            for (const piece of document.querySelectorAll('.closed-piece')) seen.push(piece.querySelector('.first-lines')?.textContent ?? 'blank')
-      }).observe(document, { childList: true, subtree: true })
+      new MutationObserver(() => {
+        if (!document.querySelector('.library')) return
+        const pieces = [...document.querySelectorAll('.closed-piece')]
+        seen.push(...(pieces.length ? pieces.map((p) => p.querySelector('.first-lines')?.textContent ?? 'blank') : ['no pieces']))
+      }).observe(document, { childList: true, subtree: true, characterData: true })
     })
-    const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen.splice(0))
+  const sheetsSeen = (page: Page) => page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen.splice(0))])
+  /** A new essay, its words typed but not waited for. */
+  const typeEssay = async (page: Page) => {
     await page.goto('./#/')
     await page.locator('.start.essay').click()
     await expect(page.locator('.title')).toBeFocused()
+    await sheetsSeen(page)
     await page.keyboard.type('First draft')
     await page.keyboard.press('Enter')
     await page.keyboard.type('One.')
+  }
+
+  test('are there the moment the library is, at launch and on coming back', async ({ page }) => {
+    await watchSheets(page)
+    await typeEssay(page)
     await saved(page, 'One.')
-    await seen()
     await page.goBack()
     await expect(firstLines(page, 'First draft')).toHaveText('One.')
-    expect(new Set(await seen())).toEqual(new Set(['One.']))
+    expect(await sheetsSeen(page)).toEqual(['One.'])
     await page.reload()
     await expect(firstLines(page, 'First draft')).toHaveText('One.')
-    expect(new Set(await seen())).toEqual(new Set(['One.']))
+    expect(await sheetsSeen(page)).toEqual(['One.'])
+  })
+
+  test('are there the moment the library is, by Back before the words were saved', async ({ page }) => {
+    await watchSheets(page)
+    await typeEssay(page)
+    await page.goBack()
+    await expect(firstLines(page, 'First draft')).toHaveText('One.')
+    expect(await sheetsSeen(page)).toEqual(['One.'])
+
+    // An essay already there: never its old lines first.
+    await lastPiece(page).click()
+    await page.locator('.body').click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await sheetsSeen(page)
+    await page.keyboard.type('Two.')
+    await page.goBack()
+    await expect(firstLines(page, 'First draft')).toHaveText('Two.')
+    expect(await sheetsSeen(page)).toEqual(['Two.'])
+  })
+
+  test('Back shows the library even when the words cannot be saved', async ({ page }) => {
+    await watchSheets(page)
+    await typeEssay(page)
+    await page.evaluate(() => {
+      IDBDatabase.prototype.transaction = () => {
+        throw new Error('no database')
+      }
+    })
+    await page.goBack()
+    await expect(library(page)).toBeVisible({ timeout: 3000 })
+  })
+
+  test('Back never waits long for a slow save, and the essay comes with its words', async ({ page }) => {
+    await watchSheets(page)
+    await typeEssay(page)
+    // Another transaction holds the database until it is let go.
+    await page.evaluate(
+      () =>
+        new Promise<void>((held) => {
+          const open = indexedDB.open('elbowpatch')
+          open.onsuccess = () => {
+            const store = open.result.transaction(['pieces', 'working', 'versions', 'outlines'], 'readwrite').objectStore('pieces')
+            const hold = () => {
+              if ('letGo' in window) return open.result.close()
+              store.count().onsuccess = hold
+            }
+            store.count().onsuccess = () => {
+              held()
+              hold()
+            }
+          }
+        }),
+    )
+    await page.goBack()
+    await expect(library(page)).toBeVisible({ timeout: 3000 })
+    await expect(page.locator('.closed-piece')).toHaveCount(0)
+    await page.evaluate(() => Object.assign(window, { letGo: true }))
+    await expect(firstLines(page, 'First draft')).toHaveText('One.')
+    expect(await sheetsSeen(page)).toEqual(['no pieces', 'One.'])
   })
 
   test('are left out when they cannot be read, and the library opens all the same', async ({ page }) => {

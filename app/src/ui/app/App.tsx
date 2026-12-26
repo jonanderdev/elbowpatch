@@ -21,7 +21,7 @@ import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine }
 import { bringSectionBack } from './bringBack'
 import { askToPersist } from './persist'
 import { replayJournal } from './replay'
-import { settled } from './settled'
+import { settled, settledWithin } from './settled'
 import { thinningGate } from './thinningGate'
 import { useBookNumbers } from './useBookNumbers'
 import { useRoute } from './useRoute'
@@ -32,6 +32,8 @@ import { useWriterLock } from './useWriterLock'
 let reads = 0
 /** A journal's day not stored yet is asked for by its date. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+/** The longest the way back to the library waits for the last words, in ms. */
+const MAX_WAIT = 1500
 /** The least time the launch screen shows, from its first frame, in ms. */
 const MIN_LAUNCH = 1000
 
@@ -113,28 +115,54 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     })()
   }, [])
 
+  // The open page's save, for whoever needs it first (another window, an export, the library);
+  // and its last save as it closes, which the lock is let go only after.
+  const flushPage = useRef<(() => Promise<void>) | null>(null)
+  const closing = useRef<Promise<void>>(Promise.resolve())
+  /** The open page saved, and the last one's closing save done; never waiting long for either. */
+  const saveFirst = useCallback(
+    () => Promise.race([Promise.all([flushPage.current?.(), settled(closing.current)]), new Promise((r) => setTimeout(r, MAX_WAIT))]),
+    [],
+  )
+
+  // The library as it stands holds what the page held. Not from the moment a page is open: left by the Back button,
+  // which changes the route at once, the page is covered and saves as ever, and the library waits for that.
+  const [current, setCurrent] = useState(true)
+
   // Following the route: a piece opens, or the library comes back over the page.
   const openedId = opened?.piece.id
   useEffect(() => {
     if (!ready) return
+    if (route === '/' && !current) {
+      let left = false
+      void settledWithin(saveFirst().then(refresh), MAX_WAIT).then(() => {
+        if (!left) setCurrent(true)
+      })
+      return () => {
+        left = true
+      }
+    }
     if (route === '/' || route.startsWith('/settings')) {
-      void refresh()
+      setCurrent(true)
+      void refresh().catch(() => {})
       return
     }
     const id = route.startsWith('/p/') ? route.slice(3) : ''
-    if (openedId === id) return
+    if (openedId === id) {
+      setCurrent(false)
+      return
+    }
     void open(id).then((next) => {
-      if (next) setOpened(next)
-      else go('/')
+      if (next) return setOpened(next)
+      setCurrent(true)
+      go('/')
     })
-  }, [route, ready, openedId, open, refresh, go])
+  }, [route, ready, openedId, current, open, refresh, go, saveFirst])
 
   useEffect(() => {
     if (openedId) writeLast(openedId)
   }, [openedId])
 
-  // The open page's save, for whoever needs it first (another window, an export, the library);
-  // and its last save as it closes, which the lock is let go only after.
   const [counted, setCounted] = useState(0)
   useBookNumbers({
     deps,
@@ -147,13 +175,9 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     },
   })
 
-  const flushPage = useRef<(() => Promise<void>) | null>(null)
-  const closing = useRef<Promise<void>>(Promise.resolve())
   const reshapePage = useRef<ComponentProps<typeof Page>['reshapeRef']['current']>(null)
   const { writer, holds, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
 
-  /** The open page saved, and the last one's closing save done; never waiting long for either. */
-  const saveFirst = () => Promise.race([Promise.all([flushPage.current?.(), settled(closing.current)]), new Promise((r) => setTimeout(r, 1500))])
   const timeMachine = useTimeMachine(thinning, saveFirst)
 
   // A section brought back to a moment (#77, Bring back). The page stores what it holds and is sealed, one transaction
@@ -297,6 +321,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const toLibrary = async (): Promise<void> => {
     await saveFirst()
     await refresh().catch(() => {})
+    setCurrent(true)
     go('/')
   }
 
@@ -347,13 +372,15 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           onTimeMachine={(now) => timeMachine.open(opened.piece, opened.sectionId, now)}
           onChange={(piece) => {
             askToPersist()
-            setPieces((all) => {
-              // A closing page may report a piece just put away: it leaves the library, not comes back.
-              if (piece.putAwayAt !== undefined) return all.filter((p) => p.id !== piece.id)
-              return all.some((p) => p.id === piece.id) ? all.map((p) => (p.id === piece.id ? piece : p)) : [piece, ...all]
-            })
-            // The Back button shows the library at once: an essay's new first lines are already in it.
-            if (piece.kind === 'essay') void refresh().catch(() => {})
+            const list = () =>
+              setPieces((all) => {
+                // A closing page may report a piece just put away: it leaves the library, not comes back.
+                if (piece.putAwayAt !== undefined) return all.filter((p) => p.id !== piece.id)
+                return all.some((p) => p.id === piece.id) ? all.map((p) => (p.id === piece.id ? piece : p)) : [piece, ...all]
+              })
+            // An essay is listed together with its first lines, never before them.
+            if (piece.kind === 'essay') void refresh().catch(list)
+            else list()
           }}
         />
       )}
@@ -388,7 +415,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           onChanged={refresh}
         />
       )}
-      {inLibrary && (
+      {inLibrary && (current || route !== '/') && (
         <Library
           pieces={pieces}
           words={words}
