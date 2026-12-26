@@ -1,0 +1,13 @@
+bp:v1
+canvas:
+  backgroundEnabled: false
+---
+96d3b6120de8b463 fr p(0,0) s(1600,1200) f[] clip "Share · Write"
+  4ec55879f3dcece2 r p(0,0) s(1600,1200) f[(22ee533f70fdce28,img(Assets/Share-Write.png))] "Picture"
+a419087677d198bc fr p(1640,0) s(1600,1200) f[] clip "Share · Look back"
+  176499f922e105de r p(0,0) s(1600,1200) f[(16f423491723e0b6,img(Assets/Share-Look-back.png))] "Picture"
+87e6e46e4ce35b5e fr p(3280,0) s(1600,1200) f[] clip "Share · Take everything"
+  9ad24614056f854f r p(0,0) s(1600,1200) f[(01d61b81e5ac6d8d,img(Assets/Share-Take-everything.png))] "Picture"
+b271a06d99c2f49d fr p(4920,0) s(1200,630) f[] clip "Link picture · 1200 × 630"
+  463b431d100b2d3e r p(0,0) s(1200,630) f[(5d68638398aea2c5,img(Assets/Link-picture.png))] "Picture"
+bp:end
