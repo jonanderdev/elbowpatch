@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { pieceDate, pieceSize } from '../../domain/captions'
+import type { Block } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
 import { IconButton } from '../components/Icon'
 import { KINDS } from './NewPiece'
@@ -12,6 +13,8 @@ import { useFitTitle } from './useFitTitle'
  */
 export function ClosedPiece(props: {
   piece: Piece
+  /** An essay's first blocks, for its sheets; none while they are not known. */
+  opening: Block[] | undefined
   today: string
   menuOpen: boolean
   onMenu(open: boolean): void
@@ -90,7 +93,7 @@ export function ClosedPiece(props: {
     <li className="piece">
       {renaming ? (
         <div className="closed-piece">
-          <ClosedObject kind={piece.kind} id={piece.id}>
+          <ClosedObject kind={piece.kind} id={piece.id} opening={props.opening}>
             <input
               ref={input}
               className="object-title rename"
@@ -138,7 +141,7 @@ export function ClosedPiece(props: {
           onPointerCancel={() => clearTimeout(hold.current)}
           onPointerMove={() => clearTimeout(hold.current)}
         >
-          <ClosedObject kind={piece.kind} id={piece.id}>
+          <ClosedObject kind={piece.kind} id={piece.id} opening={props.opening}>
             <Title>{name}</Title>
           </ClosedObject>
           {caption}

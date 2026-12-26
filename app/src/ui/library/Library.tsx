@@ -1,4 +1,5 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react'
+import type { SectionWords } from '../../domain/libraryWords'
 import type { Kind, Piece } from '../../domain/model'
 import { ExportSheet } from '../components/ExportSheet'
 import { IconButton } from '../components/Icon'
@@ -16,6 +17,8 @@ import { type View, Words } from './Words'
 
 interface Props {
   pieces: Piece[]
+  /** The words its objects show, by section. */
+  words: SectionWords
   today: string
   onOpen(piece: Piece): void
   onNew(kind: Kind): void
@@ -33,6 +36,7 @@ interface Props {
 
 export function Library({
   pieces,
+  words,
   today,
   onOpen,
   onNew,
@@ -143,6 +147,7 @@ export function Library({
               <ClosedPiece
                 key={piece.id}
                 piece={piece}
+                opening={words.get(piece.sections[0]?.sectionId ?? '')}
                 today={today}
                 menuOpen={menuFor === piece.id}
                 onMenu={(open) => setMenuFor(open ? piece.id : null)}

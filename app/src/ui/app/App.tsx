@@ -1,22 +1,10 @@
 import { type ComponentProps, type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { keepCopy } from '../../domain/copies'
 import { pieceAsMarkdown } from '../../domain/export'
+import { libraryReader, type SectionWords } from '../../domain/libraryWords'
 import type { Moment } from '../../domain/lookBack'
 import type { Kind, Piece } from '../../domain/model'
-import {
-  type Deps,
-  library,
-  neverStored,
-  newPiece,
-  openPiece,
-  putAway,
-  type Removed,
-  recover,
-  rename,
-  restore,
-  withChapter,
-  withDay,
-} from '../../domain/pieces'
+import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, recover, rename, restore, withChapter, withDay } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { forgetPutAway, thin } from '../../domain/thinning'
 import { isoDay } from '../../domain/words'
@@ -68,10 +56,14 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const [thinning] = useState(() => thinningGate((held) => forgetPutAway(deps).then(() => thin(deps, held)), whenIdle))
 
   const [everything, setEverything] = useState<Piece[]>([])
+  const [words, setWords] = useState<SectionWords>(new Map())
+  const [readLibrary] = useState(() => libraryReader(deps))
   const refresh = useCallback(async () => {
-    setPieces(await library(deps))
+    const read = await readLibrary()
+    setPieces(read.pieces)
+    setWords(read.words)
     setEverything(await deps.store.transaction((tx) => tx.pieces()))
-  }, [deps])
+  }, [deps, readLibrary])
 
   const open = useCallback(
     /** Opens a piece: at the section asked for, else the writer's place, else the first chapter. A journal opens on the day asked for, else today. */
@@ -360,6 +352,8 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
               if (piece.putAwayAt !== undefined) return all.filter((p) => p.id !== piece.id)
               return all.some((p) => p.id === piece.id) ? all.map((p) => (p.id === piece.id ? piece : p)) : [piece, ...all]
             })
+            // The Back button shows the library at once: an essay's new first lines are already in it.
+            if (piece.kind === 'essay') void refresh().catch(() => {})
           }}
         />
       )}
@@ -397,6 +391,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
       {inLibrary && (
         <Library
           pieces={pieces}
+          words={words}
           today={today}
           onNew={startNew}
           onRename={async (piece, title) => {
