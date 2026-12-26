@@ -748,4 +748,89 @@ test.describe('a new name', () => {
     await other.reload()
     await expect(title).toHaveText('Typed name')
   })
+
+  /** An essay's page written in a second window, while the first shows the library. */
+  const secondWindow = async (page: Page): Promise<{ other: Page; title: Locator }> => {
+    const other = await page.context().newPage()
+    await refusing(other)
+    await other.goto('./#/')
+    await openPiece(other).click()
+    const title = other.locator('h1.title')
+    // The first window holds the piece, behind its library.
+    await other.getByRole('button', { name: 'Write here' }).click()
+    await expect(title).toHaveAttribute('contenteditable')
+    await expect(title).toHaveText('Sunday')
+    return { other, title }
+  }
+
+  test('changed on a page in another window and changed back is the one stored, whichever window stores first', async ({ page }) => {
+    const refuse = (on: Page, yes: boolean) => on.evaluate((yes) => (yes ? sessionStorage.setItem('refuse', 'yes') : sessionStorage.removeItem('refuse')), yes)
+    const kept = (on: Page) => on.evaluate(() => JSON.stringify({ ...localStorage }))
+    await refusing(page)
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const { other, title } = await secondWindow(page)
+    await refuse(page, true)
+    await refuse(other, true)
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Typed name')
+    await title.fill('Typed names')
+    await expect.poll(() => kept(page)).toContain('elbowpatch.unsaved-name.')
+    // The library's window stores it, while the page's still cannot.
+    await refuse(page, false)
+    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['Typed names'])
+    await expect.poll(() => kept(page)).not.toContain('elbowpatch.unsaved-name.')
+    await title.fill('Typed name')
+    await expect.poll(() => kept(page), { timeout: 10_000 }).not.toContain('Typed names')
+    await refuse(other, false)
+    await expect.poll(() => titles(page), { timeout: 15_000 }).toEqual(['Typed name'])
+    await other.reload()
+    await expect(title).toHaveText('Typed name')
+  })
+
+  test('from another window leaves the caret where it was in a title being written', async ({ page }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const { other, title } = await secondWindow(page)
+    const caretAt = (at: number) =>
+      title.evaluate((el, at) => {
+        el.focus()
+        getSelection()!.collapse(el.firstChild, at)
+      }, at)
+    await caretAt('Sunday'.length)
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Typed name')
+    await other.keyboard.type('s')
+    await expect(title).toHaveText('Typed names')
+    await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+
+    // In the middle, it stays as many letters in.
+    await caretAt(5)
+    await ask(page, 'Typed name')
+    await item(page, 'Rename').click()
+    await page.keyboard.type('Third name')
+    await page.keyboard.press('Enter')
+    await expect(title).toHaveText('Third name')
+    await other.keyboard.type('!')
+    await expect(title).toHaveText('Third! name')
+  })
+
+  test('from another window leaves a character being composed in the title, whose name is then the newest', async ({ page }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const { other, title } = await secondWindow(page)
+    await title.evaluate((el) => {
+      el.focus()
+      getSelection()!.collapse(el.firstChild, 6)
+    })
+    const ime = await page.context().newCDPSession(other)
+    await ime.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 })
+    await expect(title).toHaveText('Sundayに')
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved-name')))).toEqual([])
+    await expect(title).toHaveText('Sundayに')
+    await ime.send('Input.insertText', { text: '日' })
+    await expect(title).toHaveText('Sunday日')
+    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['Sunday日'])
+  })
 })

@@ -4,7 +4,7 @@ import { newPiece, rename, storedPiece, write } from '../../domain/pieces'
 import type { Store } from '../../domain/ports'
 import { named, names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
-import { replayNames } from './storeNames'
+import { replayNames, storeName } from './storeNames'
 
 /** A stored essay called "Nights", and a clock an hour behind the real one, which stamps the kept names. */
 async function nights() {
@@ -143,5 +143,19 @@ describe('a new name not stored yet', () => {
     unsaved.renamed(piece)
     expect(unsaved.get(sectionId)).toMatchObject({ markdown: 'More words.', title: null })
     unsaved.saved(sectionId)
+  })
+
+  it('is the newest one as it is stored, given after storing was asked', async () => {
+    const { deps, piece, title } = await nights()
+    names.keep(piece, 'Typed name')
+    const store: Store = {
+      transaction: (fn) => {
+        names.typed(piece.id, 'Newer name')
+        return deps.store.transaction(fn)
+      },
+    }
+    await storeName({ ...deps, store }, names.all()[0]!)
+    expect(await title()).toBe('Newer name')
+    expect(names.all()).toEqual([])
   })
 })

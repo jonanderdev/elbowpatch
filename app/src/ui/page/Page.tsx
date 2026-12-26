@@ -260,10 +260,21 @@ export function Page({
 
   // A name given to the piece in the library, here or in another window, is put in place: read again, the page could
   // lose words typed meanwhile.
+  // In the middle of a composition there it waits: what the composition leaves in the title is the newer name.
+  const composing = useRef<EventTarget | null>(null)
+  const givenMeanwhile = useRef<string | null>(null)
+  const nameTyped = (text: string): void => {
+    if (names.typed(piece.id, text) || givenMeanwhile.current !== null) saving?.nameInDoubt()
+    givenMeanwhile.current = null
+  }
   const takeName = (given: string): void => {
     const essay = piece.kind === 'essay'
     const el = essay ? titles.title.current : titles.bookTitle.current
     if (given === (el ? el.textContent : name)) return
+    if (el && composing.current === el) {
+      givenMeanwhile.current = given
+      return
+    }
     if (el) fillName(el, given)
     if (essay) setHeading(given)
     else setName(given)
@@ -779,6 +790,16 @@ export function Page({
               if (fieldOf(e.target, titles)) moved.current = true
               setField(e.target === editor?.view.dom ? null : (e.target as HTMLElement))
             }}
+            onCompositionStart={(e) => {
+              composing.current = e.target
+            }}
+            onCompositionEnd={() => {
+              composing.current = null
+              const given = givenMeanwhile.current
+              givenMeanwhile.current = null
+              // It ended with nothing typed since.
+              if (given !== null) takeName(given)
+            }}
             onBlur={(e) => {
               setField(null)
               const left = fieldOf(e.target, titles)
@@ -798,7 +819,7 @@ export function Page({
                 onInput={() => {
                   const typed = titles.bookTitle.current?.textContent ?? ''
                   // The subtitle comes through here too.
-                  if (typed !== name) names.typed(piece.id, typed)
+                  if (typed !== name) nameTyped(typed)
                   setName(typed)
                   saving?.touch()
                 }}
@@ -814,7 +835,7 @@ export function Page({
               onInput={(text) => {
                 // A new chapter can be stored by its title alone: the place follows the writer there.
                 moved.current = true
-                if (piece.kind === 'essay') names.typed(piece.id, text)
+                if (piece.kind === 'essay') nameTyped(text)
                 setHeading(text)
                 saving?.touch()
                 requestAnimationFrame(() => pager?.measure())

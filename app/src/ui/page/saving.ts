@@ -73,6 +73,8 @@ export interface Saving {
    * One more save follows, for one under way may still write the title the page held before.
    */
   named(title: string): void
+  /** The name typed here may be stored from elsewhere too, at any step of the typing: the next save writes it whatever this page last stored. */
+  nameInDoubt(): void
 }
 
 /** How long a split waits for the words to be stored, and earlier pages to finish, before leaving the text as it is. */
@@ -86,12 +88,16 @@ export function createSaving(o: SavingOptions): Saving {
   /** A split is running or has run: what the page holds must never be written again. */
   let sealed = false
   let retry: ReturnType<typeof setTimeout> | undefined
+  /** How often the stored name came into doubt, and how much of that a save has settled since. */
+  let doubts = 0
+  let settledDoubts = 0
+
+  const essay = o.piece.kind === 'essay'
+  const titleChanged = (h: Held): boolean => h.title !== null && (h.title !== stored.title || (essay && doubts > settledDoubts))
+  const bookTitleChanged = (h: Held): boolean => h.bookTitle !== null && (h.bookTitle !== stored.bookTitle || (!essay && doubts > settledDoubts))
 
   const changed = (h: Held): boolean =>
-    h.markdown !== stored.markdown ||
-    (h.title !== null && h.title !== stored.title) ||
-    (h.bookTitle !== null && h.bookTitle !== stored.bookTitle) ||
-    (h.subtitle !== null && h.subtitle !== stored.subtitle)
+    h.markdown !== stored.markdown || titleChanged(h) || bookTitleChanged(h) || (h.subtitle !== null && h.subtitle !== stored.subtitle)
 
   /** What the journal keeps for this section: the words, and a title only when it changed. */
   const entry = (h: Held): Omit<Unsaved, 'at'> => ({
@@ -100,8 +106,8 @@ export function createSaving(o: SavingOptions): Saving {
     sectionId: o.sectionId,
     name: pieceAsMarkdown(piece, []).name,
     markdown: h.markdown,
-    title: h.title !== null && h.title !== stored.title ? h.title : null,
-    bookTitle: h.bookTitle !== null && h.bookTitle !== stored.bookTitle ? h.bookTitle : null,
+    title: titleChanged(h) ? h.title : null,
+    bookTitle: bookTitleChanged(h) ? h.bookTitle : null,
     subtitle: h.subtitle !== null && h.subtitle !== stored.subtitle ? h.subtitle : null,
   })
 
@@ -112,6 +118,7 @@ export function createSaving(o: SavingOptions): Saving {
     const since = Date.now()
     const held = o.read()
     const pages = o.pages()
+    const doubtsThen = doubts
     if (o.readOnly()) {
       // Another window writes this piece now: what was not saved here waits, with Save a copy.
       if (changed(held)) unsaved.keep(entry(held), since)
@@ -121,15 +128,16 @@ export function createSaving(o: SavingOptions): Saving {
       await write(deps, piece, sectionId, held.markdown)
       stored.markdown = held.markdown
       // A journal day's title is its date, never written here (its title is null).
-      if (held.title !== null && held.title !== stored.title) {
+      if (held.title !== null && titleChanged(held)) {
         if (piece.kind === 'essay') await rename(deps, piece, held.title)
         else await renameSection(deps, piece, sectionId, held.title)
         stored.title = held.title
       }
-      if (held.bookTitle !== null && held.bookTitle !== stored.bookTitle) {
+      if (held.bookTitle !== null && bookTitleChanged(held)) {
         await rename(deps, piece, held.bookTitle)
         stored.bookTitle = held.bookTitle
       }
+      settledDoubts = doubtsThen
       if (held.subtitle !== null && held.subtitle !== stored.subtitle) {
         await setSubtitle(deps, piece, held.subtitle)
         stored.subtitle = held.subtitle
@@ -217,6 +225,9 @@ export function createSaving(o: SavingOptions): Saving {
       else stored.bookTitle = title
       piece = { ...piece, title }
       if (!closed && !sealed) save.touch()
+    },
+    nameInDoubt(): void {
+      doubts++
     },
     async reshape(change): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
