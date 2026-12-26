@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { bookPages, caretToEnd, openTools } from './helpers'
 
 // Page numbers count the whole book (#59), on a phone and on desktop, each with its own counts.
@@ -127,12 +127,21 @@ async function contentsAgree(page: Page, [one, two, three]: number[]) {
   await expect(list.locator('.contents-page')).toHaveText(['1', String(one! + 1), String(one! + two! + 1)])
 }
 
-const countText = (page: Page) => page.locator('.head-tools .count > [aria-hidden], .tools .count').first()
+const read = async (at: Locator) => (await at.textContent())!.replace(/\s+/g, ' ').trim()
 
-/** Opens the tools and reads the count: on desktop it is always in the head. */
+/**
+ * Opens the tools and reads the count, as "3 of 12 · 1.240 words". On desktop it is always in the head, which shows
+ * the words alone: the page is in what a screen reader hears, put here in the phone's shape.
+ */
 async function toolsCount(page: Page): Promise<string> {
   await openTools(page)
-  const text = (await countText(page).textContent())!.replace(/\s+/g, ' ').trim()
+  const head = page.locator('.head-tools .count')
+  let text: string
+  if (page.viewportSize()!.width < 700) text = await read(page.locator('.tools .count'))
+  else {
+    text = (await read(head.locator('.visually-hidden'))).replace(/^Page (.+), ([\d.]+ words)$/, '$1 · $2')
+    expect(await read(head.locator('[aria-hidden]'))).toBe(text.split('· ').at(-1))
+  }
   if (await page.getByRole('button', { name: 'Close tools' }).isVisible()) await page.getByRole('button', { name: 'Close tools' }).click()
   return text
 }
