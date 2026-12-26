@@ -25,12 +25,19 @@ export function pieceDate(piece: Piece, today: string, now: number): string {
 }
 
 /**
- * Where the writer was in the open book: "Page 18 of 48 · today". The page is the one the foot of the page says
- * there. A number that is not known stands aside, and the rest stays (DESIGN.md, Control).
+ * Where the writer was in the open piece. A book: "Page 18 of 48 · today", the page the one the foot of the page
+ * says there; a number that is not known stands aside, and the rest stays (DESIGN.md, Control). A journal, which
+ * lies open at today: "214 days · nothing yet today", or today's words. An essay: "1.240 words · today".
  */
-export function openPlace(book: Piece, screen: Screen, today: string, now: number): string {
-  const day = isoDay(new Date(book.updatedAt)) === today ? 'today' : shortDate(book.updatedAt, now)
-  return [pageLine(placePage(book, screen), bookPages(book, screen)), day].filter(Boolean).join(' · ')
+export function openPlace(piece: Piece, screen: Screen, today: string, now: number): string {
+  if (piece.kind === 'journal') {
+    const begun = piece.sections.find((s) => s.title === today)
+    const n = (begun && piece.words?.[begun.sectionId]) ?? 0
+    return `${pieceSize(piece)} · ${n ? `${words(n)} today` : 'nothing yet today'}`
+  }
+  const day = isoDay(new Date(piece.updatedAt)) === today ? 'today' : shortDate(piece.updatedAt, now)
+  const size = piece.kind === 'essay' ? pieceSize(piece) : pageLine(placePage(piece, screen), bookPages(piece, screen))
+  return [size, day].filter(Boolean).join(' · ')
 }
 
 /** The journal's written days, latest first. */

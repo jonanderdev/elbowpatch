@@ -66,10 +66,20 @@ export const library = (page: Page): Locator => page.locator('.library')
 
 /** A piece in the library, by its title, closed or lying open; pressed, it opens at the writer's place. */
 export const pieceNamed = (page: Page, title: string): Locator =>
-  page.locator('.closed-piece, .open-piece').filter({ has: page.locator('.object-title, .open-name, .open-book-title', { hasText: title }) })
+  page
+    .locator('.closed-piece, .open-piece')
+    .filter({ has: page.locator('.object-title, .open-name, .open-book-title, .open-essay .open-title', { hasText: title }) })
 
-/** The first lines on an essay's sheets in the library. */
-export const firstLines = (page: Page, title: string): Locator => pieceNamed(page, title).locator('.first-lines')
+/** The words on an essay's sheets in the library: its first lines closed, its first page lying open. */
+export const firstLines = (page: Page, title: string): Locator => pieceNamed(page, title).locator('.first-lines, .open-essay .open-text')
+
+/** Starts the app again with no piece opened last on this device, so that every piece stands closed. */
+export async function allClosed(page: Page): Promise<void> {
+  await expect(pieces(page).first()).toBeVisible()
+  await page.evaluate(() => localStorage.removeItem('elbowpatch.last'))
+  await page.reload()
+  await expect(page.locator('.closed-piece').first()).toBeVisible()
+}
 
 /** Every piece the library shows, the one lying open and the closed ones. */
 export const pieces = (page: Page): Locator => page.locator('.open-piece, .closed-piece')

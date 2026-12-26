@@ -1284,7 +1284,8 @@ button.count[aria-expanded='true'] {
   border-radius: 2px;
 }
 .sheet-under,
-.sheet-top {
+.sheet-top,
+.open-paper {
   position: absolute;
   background: var(--sheet);
   border-radius: 2px;
@@ -1301,12 +1302,14 @@ button.count[aria-expanded='true'] {
   transform: rotate(-3deg);
   box-shadow: var(--shadow-sheets);
 }
-.sheet-top {
+.sheet-top,
+.open-paper {
   inset: 0;
   overflow: hidden;
 }
 /* The top sheet's edge, drawn on it, so what it holds is placed from the sheet itself. */
-.sheet-top::before {
+.sheet-top::before,
+.open-paper::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1401,7 +1404,7 @@ button.count[aria-expanded='true'] {
 .open-piece:focus-visible {
   outline: none;
 }
-.open-piece:focus-visible .open-book::after {
+.open-piece:focus-visible :is(.open-book, .open-essay)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1462,9 +1465,10 @@ button.count[aria-expanded='true'] {
   width: 60px;
   background: linear-gradient(to right, #00000021, #00000008 40%, #0000);
 }
-/* The chapter in small italic over the text, and the page's number under it. */
+/* The chapter in small italic over the text, and the page's number or the day's words under it. */
 .open-head,
-.open-folio {
+.open-folio,
+.open-day-words {
   position: absolute;
   left: var(--sheet-inset);
   width: var(--sheet-measure);
@@ -1480,14 +1484,18 @@ button.count[aria-expanded='true'] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.open-folio {
+.open-folio,
+.open-day-words {
   bottom: 17px;
   font-variant-numeric: lining-nums tabular-nums;
 }
-/* The text's windows: one over both sheets, for the place's column and the one before it, and one on the left
-   sheet, for the end of the chapter before. Each shows whole columns of its flow, and nothing outside depends on it. */
+.open-day-words {
+  text-align: left;
+}
+/* The text's windows: one over both sheets, for a book's place and the column before it, and one on a single sheet,
+   for the end of the chapter before, a day or an essay's first page. Each shows whole columns of its flow, and nothing outside depends on it. */
 .open-spread,
-.open-left-words {
+.open-words {
   position: absolute;
   height: var(--open-text-height);
   overflow: hidden;
@@ -1498,7 +1506,7 @@ button.count[aria-expanded='true'] {
   left: calc(var(--board-side) + var(--sheet-inset));
   width: calc(2 * var(--sheet-width) - 2 * var(--sheet-inset));
 }
-.open-left-words {
+.open-words {
   top: 58.8px;
   left: var(--sheet-inset);
   width: var(--sheet-measure);
@@ -1532,6 +1540,11 @@ button.count[aria-expanded='true'] {
   break-inside: avoid;
   break-after: avoid;
 }
+/* "Untitled", and "Begin anywhere." where nothing is written yet. */
+.open-title[data-empty],
+.open-text[data-empty] {
+  color: var(--secondary);
+}
 .open-text p,
 .open-text blockquote {
   margin: 0 0 10px;
@@ -1541,7 +1554,7 @@ button.count[aria-expanded='true'] {
 .open-text > :last-child {
   margin-bottom: 0;
 }
-/* The book's title page, on the left sheet at its very start: the title centred, as the page's is. */
+/* The title page, on the left sheet at a book's or a journal's very start: the title centred, as the page's is. */
 .open-title-page {
   position: absolute;
   top: 58.8px;
@@ -1574,6 +1587,45 @@ button.count[aria-expanded='true'] {
   line-height: 1.35;
   color: var(--text);
 }
+/* An open journal is bound as a book is, with rounder corners, and has its margin rule down each sheet. */
+.open-journal {
+  --margin-rule: 30px;
+  border-radius: 14px;
+}
+.open-journal .open-sheet {
+  background:
+    linear-gradient(var(--surface-line), var(--surface-line)) var(--margin-rule) 0 / 1px 100% no-repeat,
+    var(--sheet);
+}
+/* An open essay: its first page on the top one of its sheets, centred. The two under it reach a little past it on a
+   phone, as drawn. */
+.open-essay {
+  --sheet-width: 260px;
+  --sheet-height: 346px;
+  --sheet-measure: 189.8px;
+  /* The box is drawn 246px tall, and its last drawn line ends 2px past it: a line shows only whole. */
+  --open-text-height: 248.25px;
+  --sheet-inset: calc((var(--sheet-width) - var(--sheet-measure)) / 2);
+  position: relative;
+  flex: none;
+  display: block;
+  width: var(--sheet-width);
+  height: var(--sheet-height);
+  margin-top: 9px;
+  border-radius: 2px;
+}
+.open-essay .sheet-under {
+  inset: -1.17px -1.75px;
+  transform: rotate(1.5deg);
+}
+.open-essay .sheet-under:first-child {
+  inset: -1.96px -2.92px;
+  transform: rotate(-2.55deg);
+  box-shadow: var(--shadow-raised);
+}
+.open-essay .open-words {
+  top: 56.4px;
+}
 /* Its name, on one line, and where the writer was. */
 .open-caption {
   align-self: stretch;
@@ -1593,6 +1645,16 @@ button.count[aria-expanded='true'] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* An essay's stands centred under its sheets, clear of the tilted ones, and the row under it where a book's does. */
+.open-piece[data-kind='essay'] {
+  align-items: center;
+  margin-bottom: 7.8px;
+}
+[data-kind='essay'] .open-caption {
+  margin-top: 28px;
+  padding: 0 24px;
+  text-align: center;
 }
 .open-place {
   font-size: 13px;
@@ -3009,6 +3071,24 @@ button.count[aria-expanded='true'] {
     --board-side: 9px;
     margin-right: 0;
   }
+  .open-journal {
+    --margin-rule: 36px;
+  }
+  .open-essay {
+    --sheet-width: 380px;
+    --sheet-height: 470px;
+    --sheet-measure: 277.4px;
+    --open-text-height: 370px;
+    margin-top: 7px;
+  }
+  .open-essay .sheet-under {
+    inset: 0;
+    transform: rotate(1.4deg);
+  }
+  .open-essay .sheet-under:first-child {
+    inset: 0;
+    transform: rotate(-2.4deg);
+  }
   .open-caption {
     align-self: center;
     width: 600px;
@@ -3016,6 +3096,9 @@ button.count[aria-expanded='true'] {
     margin-top: 19px;
     padding: 0;
     text-align: center;
+  }
+  .open-piece[data-kind='essay'] {
+    margin-bottom: 9.8px;
   }
   /* The row is centred, eight across at the most, and goes on in rows below: nothing scrolls sideways. */
   .pieces.in-row {

@@ -33,7 +33,7 @@ async function shown(page: Page, side: 'left' | 'right'): Promise<{ words: strin
         const across = r.left + r.width / 2
         const down = r.top + r.height / 2
         // What the sheet shows is what its text's window does not clip.
-        const clip = node.parentElement!.closest('.open-spread, .open-left-words')!.getBoundingClientRect()
+        const clip = node.parentElement!.closest('.open-spread, .open-words')!.getBoundingClientRect()
         if (across < box.left || across > box.right || across < clip.left || across > clip.right) continue
         if (r.bottom <= clip.top || r.top >= clip.bottom) continue
         if (down < box.top || down > box.bottom) continue
@@ -171,7 +171,7 @@ test("at the book's very start the left sheet is its title page, with no number,
   await expect(openPiece(page).locator('.open-place')).toHaveText(/^Page 2 of \d+ · today$/)
   // A phone's left sheet runs off the screen, so there the name stays under the book.
   await expect(openPiece(page).locator('.open-name')).toHaveCount(phone(page) ? 1 : 0)
-  await expect(openPiece(page)).toHaveAccessibleName(new RegExp(`^${BOOK}, Page 2 of \\d+, today$`))
+  await expect(openPiece(page)).toHaveAccessibleName(new RegExp(`^${BOOK}, Book, Page 2 of \\d+, today$`))
 })
 
 test('a number that is not known stands aside, on the sheets and under the book', async ({ page }) => {
@@ -182,7 +182,7 @@ test('a number that is not known stands aside, on the sheets and under the book'
   await expect(openPiece(page).locator('.open-place')).toHaveText('today')
   await expect(page.locator('.open-book .open-folio')).toHaveCount(0)
   expect((await shown(page, 'right')).words).toContain('c2p20w0')
-  await expect(openPiece(page)).toHaveAccessibleName(`${BOOK}, today`)
+  await expect(openPiece(page)).toHaveAccessibleName(`${BOOK}, Book, today`)
 })
 
 test('bold, italic and pull quotes show, at the library’s own sizes whatever the text settings', async ({ page }) => {
@@ -214,9 +214,9 @@ test('bold, italic and pull quotes show, at the library’s own sizes whatever t
   expect(await first.evaluate((p) => getComputedStyle(p, '::first-letter').fontSize)).toBe('12.6px')
 })
 
-test('the book and its caption are one button, named by the title then the place, and its sheets are for the eye only', async ({ page }) => {
+test('the book and its caption are one button, named by the title, the kind, then the place, and its sheets are for the eye only', async ({ page }) => {
   await seed(page, { chapters: LONG, place: { chapter: 1, paragraph: 20, page: 3 }, pages: [5, 9], others: [{ title: 'Notes', kind: 'essay' }] })
-  const button = page.getByRole('button', { name: new RegExp(`^${BOOK}, Page 8 of \\d+, today$`) })
+  const button = page.getByRole('button', { name: new RegExp(`^${BOOK}, Book, Page 8 of \\d+, today$`) })
   await expect(button).toHaveCount(1)
   await expect(button).toHaveClass(/open-piece/)
   // Nothing on the sheets is read out: not the text, the chapter or the numbers.
@@ -292,7 +292,7 @@ test("the open book's name keeps to one line, and is heard whole", async ({ page
   const box = (await name.boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(phone(page) ? 24 : 0)
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width - (phone(page) ? 33 : 0))
-  await expect(openPiece(page)).toHaveAccessibleName(new RegExp(`^${long}, Page 8 of \\d+, today$`))
+  await expect(openPiece(page)).toHaveAccessibleName(new RegExp(`^${long}, Book, Page 8 of \\d+, today$`))
 })
 
 const MANY = Array.from({ length: 10 }, (_, i) => ({ title: `Piece ${i + 1}`, kind: (['book', 'journal', 'essay'] as const)[i % 3]! }))

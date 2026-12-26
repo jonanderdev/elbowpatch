@@ -100,3 +100,22 @@ describe('where the writer was, under the open book', () => {
     expect(openPlace(book(TODAY, counted, undefined), 'phone', TODAY, NOW)).toBe('today')
   })
 })
+
+describe('what stands under an open journal or essay', () => {
+  it('says how many days a journal has, and that today waits', () => {
+    expect(openPlace(piece('journal', { '2026-10-25': 12, '2026-10-26': 30 }), 'phone', TODAY, NOW)).toBe('2 days · nothing yet today')
+    // Whenever it was last written: its right sheet is today, and there is nothing on it.
+    expect(openPlace(piece('journal', { '2026-09-14': 12 }), 'phone', TODAY, NOW)).toBe('1 day · nothing yet today')
+    expect(openPlace(piece('journal', { '2026-10-26': 30, '2026-10-27': 0 }), 'phone', TODAY, NOW)).toBe('1 day · nothing yet today')
+  })
+
+  it("says today's words once there are some", () => {
+    expect(openPlace(piece('journal', { '2026-10-26': 30, '2026-10-27': 1312 }), 'desktop', TODAY, NOW)).toBe('2 days · 1.312 words today')
+    expect(openPlace(piece('journal', { '2026-10-27': 1 }), 'desktop', TODAY, NOW)).toBe('1 day · 1 word today')
+  })
+
+  it('says the words of an essay and the day it was written in', () => {
+    expect(openPlace(piece('essay', { text: 1240 }, TODAY), 'phone', TODAY, NOW)).toBe('1.240 words · today')
+    expect(openPlace(piece('essay', { text: 1240 }, '2026-09-14'), 'phone', TODAY, NOW)).toBe('1.240 words · 14 Sep')
+  })
+})

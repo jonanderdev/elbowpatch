@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, firstLines, lastPiece, library, pieceNamed, pieces, saved, savedName, write } from './helpers'
+import { allClosed, caretToEnd, firstLines, lastPiece, library, pieceNamed, pieces, saved, savedName, write } from './helpers'
 
 /** The place stored for the only piece. */
 const storedPlace = (page: Page): Promise<{ field?: string; offset: number } | undefined> =>
@@ -126,6 +126,7 @@ test('the words choose what shows, and the library opens on All again', async ({
 
 test('a piece is one button, named by its title, its kind, its size and its date, and the menu key opens its menu', async ({ page }) => {
   await essay(page, 'First draft', 'One two three.')
+  await allClosed(page)
   const button = page.getByRole('listitem').getByRole('button', { name: /^First draft, Essay, 3 words, \d{1,2} \w{3}$/ })
   await expect(button).toHaveCount(1)
   await button.focus()
@@ -145,6 +146,8 @@ test('a journal says whether today is begun', async ({ page }) => {
   await page.keyboard.type('Today I wrote.')
   await saved(page, 'Today I wrote.')
   await page.locator('.head .home').click()
+  await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, 3 words today')
+  await allClosed(page)
   await expect(lastPiece(page)).toHaveAccessibleName('Journal, Journal, 1 day, today')
   await page.clock.setFixedTime(new Date('2026-11-08T10:00:00'))
   await page.reload()
@@ -236,7 +239,7 @@ test.describe('an essay’s first lines', () => {
     await essay(page, 'Second draft', 'It listens to itself.')
     await expect(firstLines(page, 'First draft')).toHaveText('Nobody remembers it.')
     await expect(firstLines(page, 'Second draft')).toHaveText('It listens to itself.')
-    await expect(firstLines(page, 'First draft')).toHaveAttribute('aria-hidden', 'true')
+    await expect(pieceNamed(page, 'First draft').locator('.first-lines')).toHaveAttribute('aria-hidden', 'true')
     await expect(pieceNamed(page, 'First draft')).toHaveAccessibleName(/^First draft, Essay, 3 words, \d{1,2} \w{3}$/)
   })
 
@@ -265,8 +268,8 @@ test.describe('an essay’s first lines', () => {
       Object.assign(window, { seen })
       new MutationObserver(() => {
         if (!document.querySelector('.library')) return
-        const pieces = [...document.querySelectorAll('.closed-piece')]
-        seen.push(...(pieces.length ? pieces.map((p) => p.querySelector('.first-lines')?.textContent ?? 'blank') : ['no pieces']))
+        const pieces = [...document.querySelectorAll('.closed-piece, .open-piece')]
+        seen.push(...(pieces.length ? pieces.map((p) => p.querySelector('.first-lines, .open-essay .open-text')?.textContent || 'blank') : ['no pieces']))
       }).observe(document, { childList: true, subtree: true, characterData: true })
     })
   const sheetsSeen = (page: Page) => page.evaluate(() => [...new Set((window as unknown as { seen: string[] }).seen.splice(0))])
@@ -346,7 +349,7 @@ test.describe('an essay’s first lines', () => {
     )
     await page.goBack()
     await expect(library(page)).toBeVisible({ timeout: 3000 })
-    await expect(page.locator('.closed-piece')).toHaveCount(0)
+    await expect(pieces(page)).toHaveCount(0)
     await page.evaluate(() => Object.assign(window, { letGo: true }))
     await expect(firstLines(page, 'First draft')).toHaveText('One.')
     expect(await sheetsSeen(page)).toEqual(['no pieces', 'One.'])
@@ -369,6 +372,7 @@ test.describe('an essay’s first lines', () => {
   test('are as drawn: under the title, small, and gone before the foot', async ({ page }) => {
     const { width } = page.viewportSize()!
     await essay(page, 'The second draft', DRAFT)
+    await allClosed(page)
     const drawn = async () =>
       pieceNamed(page, 'The second draft')
         .locator('.object')

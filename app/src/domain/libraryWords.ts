@@ -21,14 +21,20 @@ export interface LibraryRead {
 /** More than an essay's sheets hold at any of their sizes. */
 export const OPENING_LETTERS = 800
 
+/** More than one sheet of an open piece holds. What comes after a sheet's last line moves none before it. */
+export const SHEET_LETTERS = 4000
+
 /** A closed essay shows its first lines; a closed book or journal shows only its title. */
 const closed = (piece: Piece): WantedSection[] =>
   piece.kind === 'essay' ? piece.sections.slice(0, 1).map(({ sectionId }) => ({ sectionId, letters: OPENING_LETTERS })) : []
 
-/** A piece lies open if this device opened it last and it has a place. A book for now: a journal and an essay stay closed. */
-const opens = (piece: Piece, last: string | undefined): boolean => piece.id === last && piece.place !== undefined && piece.kind === 'book'
+/** A piece lies open if this device opened it last and it has a place. */
+const opens = (piece: Piece, last: string | undefined): boolean => piece.id === last && piece.place !== undefined
 
-/** The piece that lies open in the library, at the writer's place (DESIGN.md, The library). The others stand under it, closed. */
+/**
+ * The piece that lies open in the library (DESIGN.md, The library): a book at the writer's place, a journal at today,
+ * an essay at its first page. The others stand under it, closed.
+ */
 export function lyingOpen(pieces: Piece[], last: string | undefined): Piece | undefined {
   return pieces.find((piece) => opens(piece, last))
 }
@@ -51,15 +57,33 @@ export function openChapters(book: Piece): OpenChapters {
   return { at: book.sections[index]!, ...(before && { before }), first: index === 0 }
 }
 
+/** The days an open journal's sheets show: today, and the last written day before it. */
+export interface OpenDays {
+  /** None while today is not begun. */
+  today?: OutlineSection
+  /** None before the first written day, where the title page is. */
+  before?: OutlineSection
+}
+
+export function openDays(journal: Piece, today: string): OpenDays {
+  const begun = journal.sections.find((s) => s.title === today)
+  const [before] = journal.sections.filter((s) => s.title < today && journal.words?.[s.sectionId]).sort((a, b) => b.title.localeCompare(a.title))
+  return { ...(begun && { today: begun }), ...(before && { before }) }
+}
+
 /**
- * What the library shows of each piece when the one this device opened last lies open: whole chapters, since
- * where a sheet's lines fall depends on every line before them.
+ * What the library shows of each piece when the one this device opened last lies open. A book's chapters whole,
+ * since where a sheet's lines fall depends on every line before them; a journal's days and an essay lie at their start.
  */
-export function shown(last: string | undefined): (piece: Piece) => WantedSection[] {
+export function shown(last: string | undefined, today: string): (piece: Piece) => WantedSection[] {
   return (piece) => {
     if (!opens(piece, last)) return closed(piece)
-    const { at, before } = openChapters(piece)
-    return [at, ...(before ? [before] : [])].map(({ sectionId }) => ({ sectionId }))
+    if (piece.kind === 'book') {
+      const { at, before } = openChapters(piece)
+      return [at, ...(before ? [before] : [])].map(({ sectionId }) => ({ sectionId }))
+    }
+    const starts = piece.kind === 'essay' ? piece.sections.slice(0, 1) : Object.values(openDays(piece, today))
+    return starts.map(({ sectionId }) => ({ sectionId, letters: SHEET_LETTERS }))
   }
 }
 

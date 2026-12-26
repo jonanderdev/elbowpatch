@@ -130,7 +130,7 @@ Where all of a writer's pieces are, each an object whose shape says its kind.
 _Avoid_: Home, dashboard, collection
 
 **Open piece**:
-The piece the writer was in last, lying open in the library at their place. The others stand under it, closed.
+The piece the writer was in last, lying open in the library: a book at their place, a journal at today, an essay at its first page. The others stand under it, closed.
 _Avoid_: Continue, current piece, hero
 
 **Cover**:
