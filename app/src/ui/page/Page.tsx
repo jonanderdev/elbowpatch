@@ -537,7 +537,8 @@ export function Page({
     backFromLooking.current?.focus()
     backFromLooking.current = null
     const onKey = (e: KeyboardEvent): void => {
-      if (!isTimeMachineKey(e)) return
+      // For a moment after another section opens, the page left still listens: the key is not for it.
+      if (!screen.current?.isConnected || !isTimeMachineKey(e)) return
       e.preventDefault()
       lookBackNow.current()
     }
@@ -661,7 +662,8 @@ export function Page({
   useEffect(() => {
     if (covered) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
+      // Nor is Escape for a page just left.
+      if (e.key !== 'Escape' || !screen.current?.isConnected) return
       if (open.current.sheet) closeSheet()
       else if (open.current.tools) closeTools()
       // Not by whether it was answered: the editor answers every Escape. The rail keeps its own.

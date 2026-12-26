@@ -305,6 +305,33 @@ test('a key pressed the moment another day opens turns that day’s page, not th
   await expect(page.locator('.title')).toHaveText('Saturday 12 September')
 })
 
+test('the Time Machine’s key pressed the moment another day opens looks back at that day, not the one left', async ({ page }) => {
+  desktopOnly(page)
+  await openJournal(page)
+  await page.evaluate(() => {
+    const opened = new MutationObserver(() => {
+      if (!document.querySelector('.title')?.textContent?.startsWith('Monday 26')) return
+      opened.disconnect()
+      const init = { key: 'z', code: 'KeyZ', altKey: true, ctrlKey: true, bubbles: true, cancelable: true }
+      setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', init)))
+    })
+    opened.observe(document.body, { childList: true, subtree: true })
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    new MutationObserver(() => {
+      const title = document.querySelector('.time-machine .title')?.textContent
+      if (title && seen.at(-1) !== title) seen.push(title)
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
+  await page
+    .locator('.contents-rail')
+    .getByRole('button', { name: /Monday 26/ })
+    .click()
+  await expect(page.locator('.time-machine .title')).toHaveText('Monday 26 October')
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['Monday 26 October'])
+})
+
 test('from a day’s second page the running head names the day and drops the month under the head', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)
