@@ -1868,6 +1868,7 @@ button.count[aria-expanded='true'] {
   margin: 0;
   padding: 0 12px 29px;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -1896,6 +1897,7 @@ button.count[aria-expanded='true'] {
 .answer p {
   margin: 0;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }
@@ -1916,6 +1918,7 @@ button.count[aria-expanded='true'] {
   list-style: none;
   counter-reset: step;
   font-size: var(--body);
+  font-weight: 360;
   line-height: 1.55;
   color: var(--text);
 }

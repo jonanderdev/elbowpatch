@@ -80,7 +80,12 @@ export function Settings(props: Props): ReactElement {
   const phone = usePhone()
   const railed = props.area !== 'list' && !phone
   const up = useRef(back.onClick)
-  up.current = props.area === 'list' ? () => props.go('/') : back.onClick
+  up.current = () => {
+    // What is open closes first: a rail opened over the text.
+    if (rail.letGo()) return
+    if (props.area === 'list') props.go('/')
+    else back.onClick()
+  }
   useEffect(() => {
     if (phone) return
     const onKey = (e: KeyboardEvent): void => {

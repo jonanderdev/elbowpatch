@@ -1015,6 +1015,25 @@ test('where the window has no room for it beside the text, the rail starts folde
   await expect(contents(page)).toBeVisible()
 })
 
+test('a rail opened over the text with the pointer closes on Escape first, after a sheet, and only then does the page', async ({ page }) => {
+  desktopOnly(page)
+  await importBook(page, TWO)
+  await writeHere(page)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await toggle(page).click()
+  await expect(contents(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Text settings' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.sheet')).toBeHidden()
+  await expect(contents(page)).toBeVisible()
+  await page.locator('.body').focus()
+  await page.keyboard.press('Escape')
+  await expect(contents(page)).toBeHidden()
+  await expect(page.locator('.body')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.library')).toBeVisible()
+})
+
 test('just wide enough for the rail, a chapter opens with the rail standing still', async ({ page }) => {
   desktopOnly(page)
   await importBook(page, TWO)

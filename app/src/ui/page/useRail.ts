@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { update, useSettings } from '../stores/settings'
 
 /** The rail's width (DESIGN.md, Layout). */
@@ -10,8 +10,8 @@ let roomLastSeen: boolean | undefined
 export interface Rail {
   open: boolean
   toggle(): void
-  /** Lets go of a rail opened over the text. A rail beside the text stays. */
-  letGo(): void
+  /** Lets go of a rail opened over the text, and says whether there was one. A rail beside the text stays. */
+  letGo(): boolean
   /** The text column was laid out, this far from the window's left edge. */
   laidOut(side: number): void
 }
@@ -27,11 +27,19 @@ export function useRail(known?: boolean): Rail {
   const [seen, setRoom] = useState(() => roomLastSeen ?? window.innerWidth >= 1280)
   const room = known ?? seen
   const [over, setOver] = useState(false)
+  // Read by a key as it comes, which can be before the next render.
+  const overText = useRef(false)
+  overText.current = over && !room
   const toggle = useCallback(() => {
     if (room) update({ railFolded: !railFolded })
     else setOver((o) => !o)
   }, [room, railFolded])
-  const letGo = useCallback(() => setOver(false), [])
+  const letGo = useCallback(() => {
+    const was = overText.current
+    overText.current = false
+    setOver(false)
+    return was
+  }, [])
   const laidOut = useCallback((side: number) => {
     roomLastSeen = side >= RAIL_WIDTH
     setRoom(roomLastSeen)

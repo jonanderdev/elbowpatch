@@ -1,6 +1,5 @@
-import { type ReactElement, useRef } from 'react'
-import { RAIL_ID } from '../page/Contents'
-import { useListFades } from '../page/useListFades'
+import type { ReactElement } from 'react'
+import { Rail } from '../page/Rail'
 
 export interface AreaRow<A> {
   area: A
@@ -18,21 +17,8 @@ interface Props<A> {
 
 /** Settings' areas beside the open one, on desktop: the rail a book's chapters stand in, with the same rows (DESIGN.md, Settings). */
 export function AreasRail<A extends string>({ areas, current, open, onOpen, onLeave }: Props<A>): ReactElement {
-  const ref = useRef<HTMLElement>(null)
-  useListFades(ref)
   return (
-    <nav
-      ref={ref}
-      id={RAIL_ID}
-      className="rail contents-rail"
-      aria-label="Areas"
-      data-folded={open ? undefined : ''}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
-        e.preventDefault()
-        onLeave()
-      }}
-    >
+    <Rail label="Areas" open={open} onLeave={onLeave}>
       <ul className="contents-list">
         {areas.map(({ area, title }) => (
           <li key={area} className="contents-line">
@@ -42,6 +28,6 @@ export function AreasRail<A extends string>({ areas, current, open, onOpen, onLe
           </li>
         ))}
       </ul>
-    </nav>
+    </Rail>
   )
 }

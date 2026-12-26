@@ -323,6 +323,18 @@ test('a narrow window that is not a touch screen keeps its own scrollbar', async
   await narrow.close()
 })
 
+test('what an area says is set in the text’s own weight, as on the page', async ({ page }) => {
+  for (const [area, text] of [
+    ['about', 'A quiet place to write journals'],
+    ['about', 'It stays on this device.'],
+    ['put-away', 'Nothing is put away.'],
+    ['help/home-screen', 'In Safari, tap Share'],
+  ] as const) {
+    await page.goto(`./#/settings/${area}`)
+    await expect(page.getByText(text)).toHaveCSS('font-weight', '360')
+  }
+})
+
 test.describe('on desktop, an open area has the others beside it in the rail', () => {
   const desktopOnly = (page: Page) => test.skip(page.viewportSize()!.width < 700, 'the rail is on desktop')
   const rail = (page: Page) => page.getByRole('navigation', { name: 'Areas' })
@@ -444,6 +456,20 @@ test.describe('on desktop, an open area has the others beside it in the rail', (
     // One pixel wider there is room, and it is as the writer left it.
     await page.setViewportSize({ width: 1216, height: 800 })
     await expect(rail(page)).toBeVisible()
+  })
+
+  test('opened over the column with the pointer, Escape closes it first, and only the next one goes to Settings', async ({ page }) => {
+    desktopOnly(page)
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await page.goto('./#/settings/help')
+    await expect(title(page, 'Help')).toBeFocused()
+    await toggle(page).click()
+    await expect(rail(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(rail(page)).toBeHidden()
+    await expect(title(page, 'Help')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(title(page, 'Settings')).toBeFocused()
   })
 
   test('On your Home Screen is inside Help: Help is marked, and the path goes back to it', async ({ page }) => {
