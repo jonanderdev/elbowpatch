@@ -61,6 +61,16 @@ export async function saved(page: Page, words: string): Promise<void> {
     .toBe(true)
 }
 
+/** A size in pixels an element's style comes to. Firefox rounds to 1/64px and WebKit adds a millionth, so it is right within 0.02px. */
+export async function expectPx(what: Locator, property: 'fontSize' | 'lineHeight', px: number): Promise<void> {
+  await expect
+    .poll(async () => Math.abs(Number.parseFloat(await what.evaluate((el, of) => getComputedStyle(el)[of], property)) - px), `${property}: ${px}px`)
+    .toBeLessThan(0.02)
+}
+
+/** The key that goes to the next control. On macOS, WebKit's Tab skips buttons unless Option is held, as Safari's does. */
+export const tab = (browserName: string): string => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
+
 /** The library, over the page. */
 export const library = (page: Page): Locator => page.locator('.library')
 

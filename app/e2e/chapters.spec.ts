@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { bookPages, caretToEnd, lastPiece, library, pieceNamed, saved, write } from './helpers'
+import { bookPages, caretToEnd, lastPiece, library, pieceNamed, saved, tab, write } from './helpers'
 
 // Contents: a sheet on a phone (#55), the rail on desktop (#57).
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -13,9 +13,6 @@ const long = (paragraphs: number) => Array.from({ length: paragraphs }, (_, i) =
 
 /** The name an imported book takes from its file. */
 const BOOK = 'harbour'
-
-/** On macOS, WebKit's Tab skips buttons unless Option is held, as Safari's does. */
-const tab = (browserName: string): string => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
 
 const TWO = '# One\n\nFirst chapter.\n\n# Two\n\nSecond.\n'
 /** Long enough that each chapter has later pages, and with them a running head. */
@@ -827,7 +824,9 @@ test('the Time Machine opens with the page where it stood, beside the rail', asy
   await expect(pager).toBeVisible()
   await expect.poll(async () => (await pager.boundingBox())!.x).toBeCloseTo(before.x, 1)
   // Its bar stands on the same line, and folding the rail moves neither.
-  const bar = page.locator('.moment-bar')
+  // The one with the moments in it: until they are read, another stands there.
+  const bar = page.locator('.moment-bar:not([data-loading])')
+  await expect(bar).toBeVisible()
   const across = async (what: Locator) => {
     const box = (await what.boundingBox())!
     return [box.x, box.width]

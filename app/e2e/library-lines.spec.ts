@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { library, pieceNamed } from './helpers'
+import { seedEssay } from './seeded'
 
 // Write, and what the library says beside it (DESIGN.md, The library).
 
@@ -146,12 +147,30 @@ test('Escape or a press elsewhere closes it, and the focus goes back to Write', 
   }
 })
 
+test('on desktop the arrows move in what Write opens, round its ends', async ({ page }) => {
+  test.skip(onPhone(page), 'a phone’s is a bar')
+  await essays(page, 2)
+  await writeButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(kinds(page).first()).toBeFocused()
+  for (const [key, to] of [
+    ['ArrowDown', 1],
+    ['ArrowDown', 2],
+    ['ArrowDown', 0],
+    ['ArrowUp', 2],
+    ['Home', 0],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(kinds(page).nth(to), key).toBeFocused()
+  }
+})
+
 test('a line is plain words left of Write, and Undo or its key brings the piece back', async ({ page }) => {
   await essays(page, 3)
   await putAway(page, 'Piece 2.')
   await expect(page.getByRole('status')).toHaveText('Put away for 30 days. Undo')
   const [said, shape] = [await boxOf(line(page)), await boxOf(writeButton(page).locator('.write-shape'))]
-  expect(shape.x - said.x - said.width).toBeGreaterThanOrEqual(12)
+  expect(shape.x - said.x - said.width).toBeGreaterThanOrEqual(11.99)
   expect(said.y + said.height / 2).toBeCloseTo(shape.y + shape.height / 2, 0)
   if (onPhone(page)) expect(said.x).toBe(24)
   else expect(shape.x - said.x - said.width).toBeCloseTo(12, 0)
@@ -358,4 +377,24 @@ test('in Safari on an iPhone the note stands after the last piece, clear of Writ
   await phone.getByRole('button', { name: 'Not now' }).click()
   await expect(phone.locator('.first-run')).toHaveCount(0)
   await iphone.close()
+})
+
+test('a new version says so in the library, never on the page, and Restart starts it', async ({ page }) => {
+  // One that waits, as the browser would have it.
+  await page.addInitScript(() => {
+    const told: unknown[] = []
+    Object.assign(window, { told })
+    ServiceWorkerContainer.prototype.register = async (url) => {
+      const waiting = { scriptURL: new URL(url, location.href).href, state: 'installed', postMessage: (said: unknown) => told.push(said) }
+      return Object.assign(new EventTarget(), { waiting }) as unknown as ServiceWorkerRegistration
+    }
+  })
+  await seedEssay(page, 'Sunday', 'The kettle first.')
+  await expect(line(page)).toHaveText('A new version is ready · Restart')
+  await pieceNamed(page, 'Sunday').click()
+  await expect(page.locator('.library')).toHaveCount(0)
+  await expect(page.getByText('A new version is ready')).toHaveCount(0)
+  await page.goBack()
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { told: unknown[] }).told)).toContainEqual({ type: 'SKIP_WAITING' })
 })

@@ -300,8 +300,8 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
   gone.current = leaving
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      // Already answered: the rail lets go of the focus first. And once left, Escape is the page's.
-      if (e.key !== 'Escape' || e.defaultPrevented || gone.current) return
+      // Already answered: the rail lets go of the focus first. And once left, Escape is the page's. A held key is not a press.
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || gone.current) return
       e.preventDefault()
       back.current()
     }

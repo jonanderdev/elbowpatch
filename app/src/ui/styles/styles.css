@@ -1544,6 +1544,9 @@ button.count[aria-expanded='true'] {
   hyphens: manual;
   overflow-wrap: break-word;
   white-space: pre-wrap;
+  /* A picture: a press is the piece's. And over text in columns WebKit's elementsFromPoint names the whole document first,
+     which the browser tests ask before they press. */
+  pointer-events: none;
 }
 .open-title {
   margin-bottom: 16px;
@@ -1835,6 +1838,9 @@ button.count[aria-expanded='true'] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* The tails of its letters reach past its line, and would be cut: room for them, which moves nothing. */
+  padding-bottom: 2px;
+  margin-bottom: -2px;
 }
 .row-meta {
   font-size: 13px;

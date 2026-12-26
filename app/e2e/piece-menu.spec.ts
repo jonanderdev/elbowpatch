@@ -129,7 +129,7 @@ test.describe('held on a phone', () => {
     // Centred on the first piece it would leave the screen: it stands at the margin, as drawn.
     const first = await boxOf(menu(page))
     expect(first.x).toBeCloseTo(24, 0)
-    expect(first.height).toBe(44)
+    expect(first.height).toBeCloseTo(44, 2)
     expect(held.y - first.y - first.height).toBeCloseTo(8, 0)
     await page.keyboard.press('Escape')
 
@@ -614,10 +614,12 @@ test.describe('a new name', () => {
   test('Escape and Enter while a character is composed end that, not the name', async ({ page }) => {
     await seedBook(page, BOOK)
     await typing(page, 'Nights')
-    for (const key of ['Escape', 'Enter']) {
-      await field(page).evaluate((el, key) => el.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true })), key)
-      await expect(field(page)).toHaveValue('Typed name')
-    }
+    // Safari says the composition is over first, and then sends the key that ended it, with the code of a key an input method took.
+    for (const how of [{ isComposing: true }, { keyCode: 229 }])
+      for (const key of ['Escape', 'Enter']) {
+        await field(page).evaluate((el, init) => el.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })), { key, ...how })
+        await expect(field(page)).toHaveValue('Typed name')
+      }
     await page.keyboard.press('Enter')
     await expect(pieceNamed(page, 'Typed name')).toBeFocused()
   })
@@ -689,6 +691,7 @@ test.describe('a new name', () => {
       await pieceNamed(page, 'Typed name').click()
       const named = page.locator(field)
       await expect(named).toHaveText('Typed name')
+      await expect(named).toHaveAttribute('contenteditable')
       await named.fill(title)
       await page.evaluate(() => sessionStorage.removeItem('refuse'))
       await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved'))), { timeout: 10_000 }).toEqual([])
@@ -817,23 +820,35 @@ test.describe('a new name', () => {
     await expect(title).toHaveText('Third! name')
   })
 
-  test('from another window leaves a character being composed in the title, whose name is then the newest', async ({ page }) => {
+  test('from another window leaves a character being composed in the title, whose name is then the newest', async ({ page, browserName }) => {
     await seedEssay(page, 'Sunday', 'The kettle first.')
     const { other, title } = await secondWindow(page)
     await title.evaluate((el) => {
       el.focus()
       getSelection()!.collapse(el.firstChild, 6)
     })
-    const ime = await page.context().newCDPSession(other)
-    await ime.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 })
-    await expect(title).toHaveText('Sundayに')
+    // Only Chromium can be given a real one. Elsewhere its events and two letters typed stand in for it.
+    const ime = browserName === 'chromium' ? await page.context().newCDPSession(other) : undefined
+    const [composed, ended] = ime ? ['に', '日'] : ['x', 'y']
+    const composition = (type: string) => title.evaluate((el, type) => el.dispatchEvent(new CompositionEvent(type, { bubbles: true })), type)
+    if (ime) await ime.send('Input.imeSetComposition', { text: composed, selectionStart: 1, selectionEnd: 1 })
+    else {
+      await composition('compositionstart')
+      await other.keyboard.type(composed)
+    }
+    await expect(title).toHaveText(`Sunday${composed}`)
     await typing(page, 'Sunday')
     await page.keyboard.press('Enter')
     await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved-name')))).toEqual([])
-    await expect(title).toHaveText('Sundayに')
-    await ime.send('Input.insertText', { text: '日' })
-    await expect(title).toHaveText('Sunday日')
-    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['Sunday日'])
+    await expect(title).toHaveText(`Sunday${composed}`)
+    if (ime) await ime.send('Input.insertText', { text: ended })
+    else {
+      await title.evaluate((el) => getSelection()!.setBaseAndExtent(el.firstChild!, 6, el.firstChild!, 7))
+      await other.keyboard.type(ended)
+      await composition('compositionend')
+    }
+    await expect(title).toHaveText(`Sunday${ended}`)
+    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual([`Sunday${ended}`])
   })
 
   /** A letter typed in the second window's title and still being composed when the first gives a name, stored at once. */

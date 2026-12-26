@@ -66,7 +66,7 @@ export interface Saving {
   keep(): Promise<boolean>
   /** The page is hiding or unloading: what is not stored yet goes to the journal first (synchronous). */
   journal(): void
-  /** The page closes: one last save on what it holds now, then nothing more. */
+  /** The page closes: words typed and not stored yet go to the journal, then one last save on what it holds now, and nothing more. */
   close(): Promise<void>
   /**
    * Reshapes the section (a chapter starting in it, or going back): `change` runs on the text the page holds, once
@@ -233,6 +233,12 @@ export function createSaving(o: SavingOptions): Saving {
     await moment.flush()
   }
 
+  const journal = (): void => {
+    if (closed || sealed || o.readOnly()) return
+    const held = o.read()
+    if (changed(held)) unsaved.keep(entry(held))
+  }
+
   return {
     touch(): void {
       if (!o.readOnly()) typed = { at: Date.now() }
@@ -248,13 +254,12 @@ export function createSaving(o: SavingOptions): Saving {
         () => false,
       )
     },
-    journal(): void {
-      if (closed || sealed || o.readOnly()) return
-      const held = o.read()
-      if (changed(held)) unsaved.keep(entry(held))
-    },
+    journal,
     close(): Promise<void> {
       clearTimeout(retry)
+      // From here on nothing else puts its words aside as the tab closes, and the last save may never end. Only words typed
+      // and not stored yet: a text read differently from how it is stored has no save to clear it again.
+      if (typed) journal()
       const last = Promise.all([flush(), naming])
         .then(() => {})
         .finally(() => {

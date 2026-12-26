@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { allClosed, caretToEnd, firstLines, lastPiece, library, pieceNamed, pieces, saved, savedName, write } from './helpers'
+import { allClosed, caretToEnd, firstLines, lastPiece, library, pieceNamed, pieces, saved, savedName, tab, write } from './helpers'
 
 /** The place stored for the only piece. */
 const storedPlace = (page: Page): Promise<{ field?: string; offset: number } | undefined> =>
@@ -246,14 +246,14 @@ test.describe('an essay’s first lines', () => {
   test('are the new ones on coming back from the essay, by § or by Back', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
     await lastPiece(page).click()
-    await page.locator('.body').click()
+    await caretToEnd(page)
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Two.')
     await page.locator('.head .home').click()
     await expect(firstLines(page, 'First draft')).toHaveText('Two.')
 
     await lastPiece(page).click()
-    await page.locator('.body').click()
+    await caretToEnd(page)
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Three.')
     await saved(page, 'Three.')
@@ -305,7 +305,7 @@ test.describe('an essay’s first lines', () => {
 
     // An essay already there: never its old lines first.
     await lastPiece(page).click()
-    await page.locator('.body').click()
+    await caretToEnd(page)
     await page.keyboard.press('ControlOrMeta+a')
     await sheetsSeen(page)
     await page.keyboard.type('Two.')
@@ -326,11 +326,9 @@ test.describe('an essay’s first lines', () => {
     await expect(library(page)).toBeVisible({ timeout: 3000 })
   })
 
-  test('Back never waits long for a slow save, and the essay comes with its words', async ({ page }) => {
-    await watchSheets(page)
-    await typeEssay(page)
-    // Another transaction holds the database until it is let go.
-    await page.evaluate(
+  /** Another transaction holds the database until `letGo`: a save neither fails nor ends. */
+  const holdDatabase = (page: Page) =>
+    page.evaluate(
       () =>
         new Promise<void>((held) => {
           const open = indexedDB.open('elbowpatch')
@@ -347,13 +345,112 @@ test.describe('an essay’s first lines', () => {
           }
         }),
     )
-    await page.goBack()
-    await expect(library(page)).toBeVisible({ timeout: 3000 })
-    await expect(pieces(page)).toHaveCount(0)
-    await page.evaluate(() => Object.assign(window, { letGo: true }))
-    await expect(firstLines(page, 'First draft')).toHaveText('One.')
-    expect(await sheetsSeen(page)).toEqual(['no pieces', 'One.'])
-  })
+  const letGo = (page: Page) => page.evaluate(() => Object.assign(window, { letGo: true }))
+  const putAside = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('elbowpatch.unsaved.')))
+  const WAYS = [
+    ['Back', (page: Page) => page.goBack()],
+    ['§', (page: Page) => page.locator('.head .home').click()],
+  ] as const
+
+  for (const [way, leave] of WAYS) {
+    /** An essay stored as "One.", then "One. Two." while the database is stuck, left for the library and for a new essay. */
+    const leftForAnother = async (page: Page) => {
+      await typeEssay(page)
+      await saved(page, 'One.')
+      await holdDatabase(page)
+      await page.keyboard.type(' Two.')
+      await leave(page)
+      await expect(library(page)).toBeVisible({ timeout: 3000 })
+      await write(page, 'Essay')
+      await expect(page.locator('.title')).toHaveText('')
+      await expect(page.locator('.title')).toBeFocused()
+    }
+
+    test(`words left by ${way} for a new piece during a slow save are there after the tab closes`, async ({ page }) => {
+      await watchSheets(page)
+      await leftForAnother(page)
+      await page.goto('about:blank')
+      await page.goto('./#/')
+      await expect(firstLines(page, 'First draft')).toHaveText('One. Two.')
+      expect(await putAside(page)).toEqual([])
+    })
+
+    test(`words left by ${way} for a new piece during a slow save are put aside only until it ends, and never go over newer ones`, async ({ page }) => {
+      await watchSheets(page)
+      await leftForAnother(page)
+      expect(await putAside(page)).toHaveLength(1)
+      await letGo(page)
+      await saved(page, 'One. Two.')
+      await expect.poll(() => putAside(page)).toEqual([])
+      await page.goBack()
+      await pieceNamed(page, 'First draft').click()
+      await expect(page.locator('.body')).toHaveText('One. Two.')
+      await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+      await caretToEnd(page)
+      await page.keyboard.type(' Three.')
+      await saved(page, 'One. Two. Three.')
+      await page.reload()
+      await expect(page.locator('.body')).toHaveText('One. Two. Three.')
+      expect(await putAside(page)).toEqual([])
+    })
+  }
+
+  for (const [way, leave] of WAYS)
+    for (const [what, make] of [
+      [
+        'imported with two blank lines in a row',
+        async (page: Page) => {
+          await page.goto('./#/settings/export')
+          await page.locator('input[type=file]').evaluate((el: HTMLInputElement) => {
+            const files = new DataTransfer()
+            files.items.add(new File(['One.\n\n\n\nTwo.\n'], 'read.md', { type: 'text/markdown' }))
+            el.files = files.files
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          })
+          await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
+          await expect(page.getByText('1 piece added.')).toBeVisible()
+          await page.goto('./#/')
+        },
+      ],
+      [
+        'with a line break at its very end',
+        async (page: Page) => {
+          await typeEssay(page)
+          await page.keyboard.press('Shift+Enter')
+          await saved(page, 'One.\n')
+          await page.goto('./#/')
+          await page.reload()
+        },
+      ],
+    ] as const)
+      test(`a text ${what}, only read and left by ${way} for a new piece, puts nothing aside`, async ({ page }) => {
+        await watchSheets(page)
+        await make(page)
+        await lastPiece(page).click()
+        await expect(page.locator('.body')).toContainText('One.')
+        await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+        await leave(page)
+        await expect(library(page)).toBeVisible()
+        await write(page, 'Essay')
+        await expect(page.locator('.title')).toHaveText('')
+        expect(await putAside(page)).toEqual([])
+        await page.goBack()
+        await expect(library(page)).toBeVisible()
+        await expect(page.getByRole('alert')).toHaveCount(0)
+      })
+
+  for (const [way, leave] of WAYS)
+    test(`${way} never waits long for a slow save, and the essay comes with its words`, async ({ page }) => {
+      await watchSheets(page)
+      await typeEssay(page)
+      await holdDatabase(page)
+      await leave(page)
+      await expect(library(page)).toBeVisible({ timeout: 3000 })
+      await expect(pieces(page)).toHaveCount(0)
+      await letGo(page)
+      await expect(firstLines(page, 'First draft')).toHaveText('One.')
+      expect(await sheetsSeen(page)).toEqual(['no pieces', 'One.'])
+    })
 
   test('are left out when they cannot be read, and the library opens all the same', async ({ page }) => {
     await essay(page, 'First draft', 'One.')
@@ -429,13 +526,13 @@ async function colours(page: Page, points: { x: number; y: number }[]): Promise<
 }
 
 for (const kind of ['essay', 'book'] as const)
-  test(`the focus ring shows whole round the object: ${kind}`, async ({ page }) => {
+  test(`the focus ring shows whole round the object: ${kind}`, async ({ page, browserName }) => {
     await shelved(page, ['One', 'Two'], kind)
     // Whole pixels, so a point is on the ring or off it.
-    await page.addStyleTag({ content: '.pieces { position: fixed; top: 200px; left: 24px; margin: 0 }' })
+    await page.addStyleTag({ content: '.pieces { position: fixed; top: 200px; left: 24px; margin: 0 } .object { height: 230px !important }' })
     await pieceNamed(page, 'One').focus()
-    await page.keyboard.press('Shift+Tab')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(`Shift+${tab(browserName)}`)
+    await page.keyboard.press(tab(browserName))
     await expect(pieceNamed(page, 'One')).toBeFocused()
     const b = await box(page, 'One')
     // Along the middle of the ring: 2px wide, 2px off the object.

@@ -521,3 +521,15 @@ test.describe('on desktop, an open area has the others beside it in the rail', (
     await expect(page.getByText('Reading your files…')).toHaveCount(0)
   })
 })
+
+test('no letter of an area’s name is cut at its foot', async ({ page }) => {
+  await page.goto('./#/settings')
+  const list = page.locator('.settings')
+  await expect(page.locator('#launch')).toBeHidden()
+  await expect(page.locator('.row-title').first()).toBeVisible()
+  const drawn = async () => (await list.screenshot({ animations: 'disabled' })).toString('base64')
+  const asItIs = await drawn()
+  // Drawn whole, with nothing to cut it, it looks the same.
+  await page.addStyleTag({ content: '.row-title { overflow: visible !important }' })
+  expect((await drawn()) === asItIs).toBe(true)
+})

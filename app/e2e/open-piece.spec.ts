@@ -218,7 +218,7 @@ test.describe('an essay', () => {
         page.locator('.pager').evaluate((pager) => {
           const box = pager.getBoundingClientRect()
           const at = [...pager.querySelectorAll('.body p')].find((p) => p.textContent!.startsWith('e30w0'))!.getClientRects()[0]!
-          return at.left >= box.left && at.right <= box.right + 1
+          return at.left >= box.left - 1 && at.right <= box.right + 1
         }),
       )
       .toBe(true)

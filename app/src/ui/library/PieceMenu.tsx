@@ -1,5 +1,6 @@
 import { type ReactElement, type RefObject, useLayoutEffect, useRef } from 'react'
 import { IconButton } from '../components/Icon'
+import { moveInMenu } from './menuKeys'
 
 /** How much a held piece grows on a phone, as drawn; the same number as in the styles, [data-menu]. */
 const GROWS = 1.05
@@ -112,14 +113,9 @@ export function PieceMenu(props: {
         role="menu"
         aria-label={props.name}
         onKeyDown={(e) => {
-          const items = [...menu.current!.querySelectorAll('button')]
-          const at = items.indexOf(document.activeElement as HTMLButtonElement)
-          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
-          const to = step ? (at + step + items.length) % items.length : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : undefined
-          if (to !== undefined) {
-            e.preventDefault()
-            items[to]?.focus()
-          } else if (e.key === 'Tab' && at === (e.shiftKey ? 0 : items.length - 1)) {
+          if (moveInMenu(e) || e.key !== 'Tab') return
+          const items = [...e.currentTarget.querySelectorAll('button')]
+          if (document.activeElement === items.at(e.shiftKey ? 0 : -1)) {
             // Tabbing out closes it, back to its piece: on a phone there is nowhere else to go.
             e.preventDefault()
             props.onClose()
