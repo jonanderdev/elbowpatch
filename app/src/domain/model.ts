@@ -42,7 +42,7 @@ export interface Place {
   sectionId: string
   paragraph: number
   offset: number
-  /** The paragraph's opening words: finds the place again after edits, and is the library's excerpt. */
+  /** The paragraph's opening words: finds the place again after edits. */
   snippet: string
   /** The page in its section, from 1, for orientation only. Not known after a rejoin or a change to the text settings. */
   page?: number

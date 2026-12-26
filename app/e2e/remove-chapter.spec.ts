@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { bookPages, caretToEnd, saved } from './helpers'
+import { bookPages, caretToEnd, pieceNamed, saved } from './helpers'
 
 // Removing an empty chapter (#72): a quiet Remove where its page number would be, in Contents on a phone and in the rail on desktop.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -19,7 +19,7 @@ async function importBook(page: Page, markdown = THREE) {
   await page.getByRole('dialog', { name: 'Import' }).getByRole('button', { name: 'Import' }).click()
   await expect(page.getByText('1 piece added.')).toBeVisible()
   await page.goto('./#/')
-  await page.locator('.row', { hasText: 'harbour' }).click()
+  await pieceNamed(page, 'harbour').click()
   await expect(page.locator('.book-title')).toHaveText('harbour')
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
 }

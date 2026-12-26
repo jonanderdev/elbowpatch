@@ -74,7 +74,7 @@ export function NewPiece({ today, onNew }: { today: string; onNew(kind: Kind): v
 }
 
 /**
- * Write, on desktop: a word button at the right of the rail's top line. Pressed, it keeps the pressed tint
+ * Write, on desktop: a word button in the head. Pressed, it keeps the pressed tint
  * and drops a small menu under itself: Book, Journal, Essay. Escape or a click elsewhere closes it.
  */
 export function WriteMenu({ today, onNew }: { today: string; onNew(kind: Kind): void }): ReactElement {
@@ -116,7 +116,7 @@ export function WriteMenu({ today, onNew }: { today: string; onNew(kind: Kind): 
 }
 
 /**
- * The start objects: the kinds' shelf shapes, drawn with a dashed line (DESIGN.md,
+ * The start objects: a shape for each kind, drawn with a dashed line (DESIGN.md,
  * The library). Drawn here in the current colour, so one drawing serves paper and night.
  */
 const OUTLINES: Record<Kind, ReactNode> = {
@@ -145,7 +145,7 @@ const OUTLINES: Record<Kind, ReactNode> = {
 
 const STARTS: Record<Kind, string> = { book: 'Start a book', journal: 'Start a journal', essay: 'Start an essay' }
 
-/** A start object: the kind's shelf shape, dashed, with its words inside. The dashed shape is the button. */
+/** A start object: the kind's shape, dashed, with its words inside. The dashed shape is the button. */
 export function Start({ kind, today, onNew }: { kind: Kind; today: string; onNew(kind: Kind): void }): ReactElement {
   return (
     <button type="button" className={`start ${kind}`} onClick={() => onNew(kind)}>
@@ -179,7 +179,7 @@ export function Empty({ today, onNew, firstRun }: { today: string; onNew(kind: K
 
 const NONE: Record<Kind, string> = { book: 'No books yet.', journal: 'No journal yet.', essay: 'No essays yet.' }
 
-/** A place in the rail with nothing in it: the kind's mark large, one line, and its one start object. */
+/** A kind with nothing in it: the kind's mark large, one line, and its one start object. */
 export function EmptyKind({ kind, today, onNew }: { kind: Kind; today: string; onNew(kind: Kind): void }): ReactElement {
   return (
     <div className="empty-library empty-kind">

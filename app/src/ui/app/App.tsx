@@ -27,7 +27,6 @@ import { Library } from '../library/Library'
 import { titleOf } from '../page/fields'
 import { type OpenAt, type Opened, Page } from '../page/Page'
 import { raiseKeyboard } from '../page/useFocusOnOpen'
-import { waiting } from '../settings/PutAway'
 import { type Area, Settings } from '../settings/Settings'
 import { readLast, writeLast } from '../stores/last'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
@@ -324,7 +323,6 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   // of the piece open before it.
   const wanted = route.startsWith('/p/') ? route.slice(3) : null
   const inLibrary = (!wanted || opened?.piece.id !== wanted) && !inSettings
-  const last = pieces.find((p) => p.id === readLast() && p.place)
 
   return (
     <>
@@ -399,7 +397,6 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
       {inLibrary && (
         <Library
           pieces={pieces}
-          last={last}
           today={today}
           onNew={startNew}
           onRename={async (piece, title) => {
@@ -413,8 +410,6 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
             }
           }}
           onSettings={() => go('/settings')}
-          away={waiting(everything).length}
-          onPutAwayPlace={() => go('/settings/put-away')}
           onExportEverything={async () => {
             await flushPage.current?.()
             return downloadEverything(deps)
@@ -422,8 +417,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           onPutAway={async (piece) => {
             if (opened?.piece.id === piece.id) await flushPage.current?.()
             await putAway(deps, piece.id)
-            // The page behind was this piece: it goes with it; Continue moves on.
-            // (Continue still points at it, so Undo brings it back as it was; it cannot be opened meanwhile.)
+            // The page behind was this piece: it goes with it, and cannot be opened meanwhile.
             if (opened?.piece.id === piece.id) setOpened(null)
             await refresh()
           }}
@@ -446,7 +440,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
             return savePdf(found.piece, found.sections)
           }}
           onOpen={(piece) => {
-            // The piece behind the library is already laid out: Continue is instant. Not a journal left
+            // The piece behind the library is already laid out: opening it is instant. Not a journal left
             // on another day: opening one lands on today (DESIGN.md, The journal).
             const elsewhere = piece.kind === 'journal' && opened?.piece.sections.find((s) => s.sectionId === opened.sectionId)?.title !== today
             if (opened?.piece.id === piece.id && !elsewhere) go(`/p/${piece.id}`)
