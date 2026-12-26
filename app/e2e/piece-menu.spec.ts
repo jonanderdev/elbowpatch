@@ -833,4 +833,58 @@ test.describe('a new name', () => {
     await expect(title).toHaveText('Sunday日')
     await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['Sunday日'])
   })
+
+  /** A letter typed in the second window's title and still being composed when the first gives a name, stored at once. */
+  const givenWhileComposing = async (page: Page) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const { other, title } = await secondWindow(page)
+    await typing(page, 'Sunday')
+    await title.evaluate((el) => {
+      el.focus()
+      getSelection()!.collapse(el.firstChild, 6)
+      el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    })
+    await other.keyboard.type('x')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => titles(page)).toEqual(['Typed name'])
+    // The page's own save, due within a second of the letter.
+    await page.waitForTimeout(1800)
+    await expect(title).toHaveText('Sundayx')
+    return { other, title }
+  }
+
+  test('from another window is stored and shown after a composition that ends with nothing more typed', async ({ page }) => {
+    const { other, title } = await givenWhileComposing(page)
+    await title.evaluate((el) => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })))
+    await expect(title).toHaveText('Typed name')
+    await page.waitForTimeout(1800)
+    expect(await titles(page)).toEqual(['Typed name'])
+    await other.reload()
+    await expect(title).toHaveText('Typed name')
+  })
+
+  test('from another window is kept when the page closes in the middle of a composition', async ({ page }) => {
+    const { other } = await givenWhileComposing(page)
+    await other.close()
+    await page.reload()
+    await expect(pieceNamed(page, 'Typed name')).toBeVisible()
+    expect(await titles(page)).toEqual(['Typed name'])
+  })
+
+  test('given while another window is opening the piece is on its page', async ({ page }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const url = await page.evaluate(() => `${location.origin}${location.pathname}#/p/book`)
+    await typing(page, 'Sunday')
+    const other = await page.context().newPage()
+    // The launch screen stays a while: the piece is read, and its page not there yet.
+    await other.addInitScript(() => {
+      Object.defineProperty(document.fonts, 'ready', { value: new Promise((r) => setTimeout(r, 5000)) })
+    })
+    await other.goto(url)
+    await other.waitForTimeout(1500)
+    await expect(other.locator('h1.title')).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => titles(page)).toEqual(['Typed name'])
+    await expect(other.locator('h1.title')).toHaveText('Typed name', { timeout: 10_000 })
+  })
 })

@@ -3,7 +3,7 @@ import { type CSSProperties, type ReactElement, useCallback, useEffect, useLayou
 import { type Day, dayBeyond, journalDays } from '../../domain/days'
 import { countWords } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
-import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, withOpenSection } from '../../domain/pieces'
+import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, storedPiece, withOpenSection } from '../../domain/pieces'
 import { dayShort, isoDay, pageLine } from '../../domain/words'
 import { scrollToCaret, showCaret, toOpeningPage } from '../../page/caret'
 import { type Editor, selectionBox } from '../../page/editor'
@@ -236,11 +236,17 @@ export function Page({
     },
   })
 
+  /** The title a character is being composed in, and a name given to the piece meanwhile: it waits, and what is typed there next is the newer one. */
+  const composing = useRef<EventTarget | null>(null)
+  const givenMeanwhile = useRef<string | null>(null)
+  /** How often the name on this page changed, by typing or from elsewhere. */
+  const nameTurns = useRef(0)
   const { saving, failed } = useSaving({
     deps,
     opened,
     editor: () => editorNow.current,
     titles,
+    givenName: () => givenMeanwhile.current,
     readOnly,
     place: () => {
       const e = editorNow.current
@@ -260,21 +266,24 @@ export function Page({
 
   // A name given to the piece in the library, here or in another window, is put in place: read again, the page could
   // lose words typed meanwhile.
-  // In the middle of a composition there it waits: what the composition leaves in the title is the newer name.
-  const composing = useRef<EventTarget | null>(null)
-  const givenMeanwhile = useRef<string | null>(null)
   const nameTyped = (text: string): void => {
+    nameTurns.current++
     if (names.typed(piece.id, text) || givenMeanwhile.current !== null) saving?.nameInDoubt()
     givenMeanwhile.current = null
   }
   const takeName = (given: string): void => {
     const essay = piece.kind === 'essay'
     const el = essay ? titles.title.current : titles.bookTitle.current
-    if (given === (el ? el.textContent : name)) return
+    nameTurns.current++
     if (el && composing.current === el) {
       givenMeanwhile.current = given
+      saving?.nameInDoubt()
+      saving?.touch()
       return
     }
+    const waited = givenMeanwhile.current !== null
+    givenMeanwhile.current = null
+    if (!waited && given === (el ? el.textContent : name)) return
     if (el) fillName(el, given)
     if (essay) setHeading(given)
     else setName(given)
@@ -284,11 +293,25 @@ export function Page({
   const takeNameNow = useRef(takeName)
   takeNameNow.current = takeName
   useLayoutEffect(() => {
-    // One given while the page was being read.
-    const kept = names.get(piece.id)
+    const { id, title } = openedFirst.piece
+    const off = names.onGiven((k) => k.piece.id === id && takeNameNow.current(k.title))
+    // One given while the page was being read: still waiting, or stored by now, before this page could hear of it.
+    const kept = names.get(id)
     if (kept) takeNameNow.current(kept.title)
-    return names.onGiven((k) => k.piece.id === piece.id && takeNameNow.current(k.title))
-  }, [piece.id])
+    else {
+      const turn = nameTurns.current
+      void storedPiece(deps, id)
+        .then((found) => {
+          if (found && found.title !== title && turn === nameTurns.current) takeNameNow.current(found.title)
+        })
+        .catch(() => {})
+    }
+    return () => {
+      // Closed, it takes no more names, not even the one being read.
+      nameTurns.current++
+      off()
+    }
+  }, [deps, openedFirst])
 
   // The count is kept with the piece whenever it changes (a turn of the text settings, a first reading
   // on this kind of screen), so the library shows a book's pages without laying it out (DESIGN.md).
@@ -795,10 +818,8 @@ export function Page({
             }}
             onCompositionEnd={() => {
               composing.current = null
-              const given = givenMeanwhile.current
-              givenMeanwhile.current = null
               // It ended with nothing typed since.
-              if (given !== null) takeName(given)
+              if (givenMeanwhile.current !== null) takeName(givenMeanwhile.current)
             }}
             onBlur={(e) => {
               setField(null)

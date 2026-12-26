@@ -6,6 +6,7 @@ import {
   openPiece,
   rejoinChapter,
   removeChapter,
+  rename,
   renameSection,
   startChapterAt,
   storedPiece,
@@ -647,6 +648,20 @@ describe('a name given elsewhere while the page is open', () => {
     await vi.runAllTimersAsync()
     expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
     expect(unsaved.all()).toEqual([])
+  })
+
+  it('is stored again when this page had saved an older one over it', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, page, saving } = await openBook()
+    // Stored from the other window, then this page's save lands before it hears of that.
+    await rename(deps, piece, 'Given')
+    page.held = { ...page.held, bookTitle: 'Typed first' }
+    saving.touch()
+    await vi.runAllTimersAsync()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
   })
 
   it('leaves nothing waiting on a page another window writes', async () => {

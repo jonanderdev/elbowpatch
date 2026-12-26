@@ -69,8 +69,9 @@ export interface Saving {
   /** Another window writes the piece now. */
   readOnly(): boolean
   /**
-   * The piece got a name elsewhere, and the page shows it: it is kept and stored there, so it is no change made here.
-   * One more save follows, for one under way may still write the title the page held before.
+   * The piece got a name elsewhere, and the page shows it. It is stored there, but a save of this page may have
+   * written an older one over it before hearing of it: so the next save, soon, writes it whatever is stored.
+   * A page another window writes saves nothing, and has written nothing over it.
    */
   named(title: string): void
   /** The name typed here may be stored from elsewhere too, at any step of the typing: the next save writes it whatever this page last stored. */
@@ -224,6 +225,7 @@ export function createSaving(o: SavingOptions): Saving {
       if (piece.kind === 'essay') stored.title = title
       else stored.bookTitle = title
       piece = { ...piece, title }
+      if (!o.readOnly()) doubts++
       if (!closed && !sealed) save.touch()
     },
     nameInDoubt(): void {
