@@ -781,7 +781,9 @@ test.describe('a new name', () => {
     await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['Typed names'])
     await expect.poll(() => kept(page)).not.toContain('elbowpatch.unsaved-name.')
     await title.fill('Typed name')
-    await expect.poll(() => kept(page), { timeout: 10_000 }).not.toContain('Typed names')
+    // The title waiting with the page's words is the one it shows.
+    const waiting = () => page.evaluate(() => JSON.parse(localStorage.getItem('elbowpatch.unsaved.ch0') ?? '{}').title)
+    await expect.poll(waiting, { timeout: 10_000 }).toBe('Typed name')
     await refuse(other, false)
     await expect.poll(() => titles(page), { timeout: 15_000 }).toEqual(['Typed name'])
     await other.reload()
@@ -886,5 +888,58 @@ test.describe('a new name', () => {
     await page.keyboard.press('Enter')
     await expect.poll(() => titles(page)).toEqual(['Typed name'])
     await expect(other.locator('h1.title')).toHaveText('Typed name', { timeout: 10_000 })
+  })
+
+  test('that reaches a window only reading the piece never brings its older words back', async ({ page }) => {
+    // More blank lines than the page keeps, as in a file brought in: read, the text looks changed.
+    await seedEssay(page, 'Sunday', 'The kettle first.\n\n\n\nThen the window.')
+    await openPiece(page).click()
+    await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    const other = await page.context().newPage()
+    await other.goto(page.url())
+    await expect(other.getByRole('button', { name: 'Write here' })).toBeVisible()
+    await caretToEnd(page)
+    await page.keyboard.type(' And the door.')
+    await saved(page, 'And the door.')
+    await page.locator('.head .home').click()
+    await typing(page, 'Sunday')
+    await page.keyboard.press('Enter')
+    await expect(other.locator('h1.title')).toHaveText('Typed name')
+    await other.waitForTimeout(1800)
+    await other.close()
+    await page.reload()
+    await openPiece(page).click()
+    await expect(page.locator('.body')).toContainText('And the door.')
+    await expect(page.locator('h1.title')).toHaveText('Typed name')
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved')))).toEqual([])
+  })
+
+  test('from another window during a composition takes no moment', async ({ page }) => {
+    await seedEssay(page, 'Sunday', 'The kettle first.')
+    const { title } = await secondWindow(page)
+    await typing(page, 'Sunday')
+    await title.evaluate((el) => {
+      el.focus()
+      el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    })
+    const moments = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((done) => {
+            const open = indexedDB.open('elbowpatch')
+            open.onsuccess = () => {
+              const all = open.result.transaction('outlines').objectStore('outlines').count()
+              all.onsuccess = () => {
+                open.result.close()
+                done(all.result)
+              }
+            }
+          }),
+      )
+    const before = await moments()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => titles(page)).toEqual(['Typed name'])
+    await page.waitForTimeout(4500)
+    expect(await moments()).toBe(before)
   })
 })

@@ -277,8 +277,7 @@ export function Page({
     nameTurns.current++
     if (el && composing.current === el) {
       givenMeanwhile.current = given
-      saving?.nameInDoubt()
-      saving?.touch()
+      saving?.named(given)
       return
     }
     const waited = givenMeanwhile.current !== null
