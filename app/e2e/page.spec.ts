@@ -25,6 +25,14 @@ const pageLabel = (page: Page) => page.locator('.page-button').getAttribute('ari
 const pageNow = async (page: Page) => Number((await pageLabel(page))?.match(/^Page (\d+) of/)?.[1])
 const onPage = (page: Page, n: string | number) => expect(page.locator('.page-button')).toHaveAttribute('aria-label', new RegExp(`^Page ${n} of `))
 
+test('the desktop head says an essay’s words alone, and a screen reader hears the page too', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'a phone’s tools bar says the page')
+  await newEssay(page)
+  await page.keyboard.type('Four words are here.')
+  await expect(page.locator('.head-tools .count > [aria-hidden]')).toHaveText('4 words')
+  await expect(page.locator('.head-tools .count .visually-hidden')).toHaveText('Page 1 of 1, 4 words')
+})
+
 test('what is typed is there after a reload', async ({ page }) => {
   await newEssay(page)
   await page.keyboard.type('Some *italic* and **bold** words.')

@@ -738,7 +738,7 @@ export function Page({
           page={shown.page}
           count={shown.pages}
           words={shown.words}
-          {...dayShown}
+          journal={journal}
           sheet={anchor && sheet !== 'contents' ? sheet : null}
           onTextSettings={(from) => openSheet('text', from)}
           onExport={(from) => openSheet('export', from)}
