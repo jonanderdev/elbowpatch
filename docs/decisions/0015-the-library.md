@@ -31,3 +31,9 @@ DESIGN.md holds the library's rules, and the design file holds how it looks. The
 - **The export reminder** (2026-10-28): chosen over a storage note for everyone on first run, which overstated a risk most browsers do not have.
 - **The Safari wording** (2026-10-30): the earlier one read like a warning for everyone, and mixed in exporting and connecting. It names no other browser because on an iPhone every browser runs on Safari's engine, and the Home Screen is the fix known to work. *Show me how* opens help because the app cannot do it for the writer.
 - **Where a line in the library sits** (2026-12-26): beside *Write*, on a phone and on desktop. At the bottom left of a desktop it would lie over the pieces.
+
+### Settled for the build, still to be confirmed
+Taken on 2026-12-26, where the design left a point open. Each is small and easy to change.
+- **A cover's grey comes from the piece's id:** the same id always gives the same one of the four greys, for a book and a journal alike. Nothing new is stored, the grey survives a rename and an export, and it is the same on every device. Two neighbours can still get the same grey. Greys by age or by order were left, since putting one piece away would change the others.
+- **The library always opens on *All*,** where the open piece is. The word chosen last is not remembered.
+- **The sheets of an open piece are a picture of the text at your place,** set at the library's own size. A sheet holds less than a page does, so its words are the ones around your place, and its number is that of the page you left. Text settings do not reach it.

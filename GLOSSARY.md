@@ -132,6 +132,14 @@ _Avoid_: Home, dashboard, collection
 **Shelf**:
 A view of the library, beside the list, that the app has until the redesign of 2026-12-26 is built. The new library has no shelf and no list: its pieces are objects, the last one open.
 
+**Open piece**:
+The piece the writer was in last, lying open in the library at their place. The others stand under it, closed.
+_Avoid_: Continue, current piece, hero
+
+**Cover**:
+The outside of a closed book or journal in the library: the writer's title on one of four greys. An essay has none; its sheets show its first lines.
+_Avoid_: Thumbnail, card, title page
+
 **Put away**:
 What deleting a piece is: out of the library, whole, for 30 days, then gone for good.
 _Avoid_: Delete, trash, archive
