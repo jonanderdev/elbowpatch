@@ -22,7 +22,7 @@ DESIGN.md holds the library's rules, and the design file holds how it looks. The
 - ***Write* floats on a phone, with room only where a list ends** (2026-12-26): a strip of its own was drawn and left, because it cut a longer list off above the foot of the screen. The first screen and the end of a list stay clear of the button, and in between the pieces pass under it. It stays flat: its surface and thin edge are enough to tell it from a cover.
 - **Everything else goes quiet while a piece is held** (2026-12-26): the menu then clearly belongs to one piece, and nothing under it is pressed by mistake.
 - **An empty kind** (2026-12-26): one line and its one start object. Its mark went, as the object already says the kind.
-- **The piece menu** (2026-10-28): this also settled what pressing and holding a piece does. *Undo* was chosen over a confirmation, which would be tapped through.
+- **The piece menu** (2026-10-28): this also settled what pressing and holding a piece does. *Undo* was chosen over a confirmation, which would be tapped through. The piece that lies open has the same menu (2026-12-26): a piece is found once under *All*, so it has to be renamed, exported and put away from there.
 
 ### Empty and the foot
 - **The empty library** (2026-10-28): chosen over an illustration, which the Imagery rules leave out. The start objects are the library's own, blank.
@@ -48,3 +48,8 @@ Taken on 2026-12-26, where the design left a point open. Each is small and easy 
 - **The day in the library turns** at midnight and on coming back to the app. It looks at the date once a minute, since a timer set for midnight stands still while a computer sleeps.
 - **A book's or a journal's title page on the left sheet carries its subtitle too,** as its own title page does. An untitled one says "Untitled" there in secondary grey.
 - **A row under the open piece that is not full starts at the left,** under the row above it.
+- **The open piece's menu stands under it,** in its caption's place, since there is no room above it. Its new name is written there too, over *Page 18 of 48*; an essay's, whose name is on its page, in place of its one line. Nothing moves while the name is written.
+- **On desktop the piece menu is centred over its piece,** 12px above it and inside the window. Nothing goes quiet there: the pointer already says which piece it belongs to.
+- **A held piece grows as one, by a twentieth, in 160ms,** and at once with reduced motion. Its title grows with it and keeps its lines, so nothing on it moves under the finger. The open piece grows the same.
+- **A piece partly off the screen comes into view at once,** not in a slide, as its menu opens.
+- **Tabbing out of the piece menu, either way, closes it** and gives the focus back to the piece. On a phone nothing else can be reached meanwhile, so there is nowhere else to go.

@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, type ReactNode, useState } from 'react'
 import { openPlace } from '../../domain/captions'
 import { openChapters, openDays, type SectionWords } from '../../domain/libraryWords'
 import type { OutlineSection, Piece } from '../../domain/model'
@@ -8,6 +8,8 @@ import type { SheetChapter } from '../../page/sheets'
 import { usePhone } from '../components/usePhone'
 import { KINDS } from './NewPiece'
 import { OpenBook, type OpenBookText, type OpenDay, OpenEssay, OpenJournal } from './objects'
+import { RenameField } from './RenameField'
+import { usePress } from './usePress'
 
 interface Props {
   piece: Piece
@@ -18,9 +20,28 @@ interface Props {
 
 /**
  * The piece the writer was in, lying open, with its name and where they were under it: all one button, which
- * opens it at their place, a journal at today (DESIGN.md, The library).
+ * opens it at their place, a journal at today (DESIGN.md, The library). It has the closed ones' menu, and is renamed in
+ * its caption's place.
  */
-export function OpenPiece({ onOpen, ...props }: Props & { onOpen(): void }): ReactElement {
+export function OpenPiece({
+  asked,
+  inert,
+  renaming,
+  onOpen,
+  onMenu,
+  onRenamed,
+  ...props
+}: Props & {
+  /** Its menu is open. */
+  asked: boolean
+  /** Another piece is held on a phone: this one is out of reach. */
+  inert: boolean
+  renaming: boolean
+  onOpen(): void
+  onMenu(): void
+  /** The new title, or none. */
+  onRenamed(title: string | null): void
+}): ReactElement {
   const { piece } = props
   const phone = usePhone()
   const screen = phone ? 'phone' : 'desktop'
@@ -35,15 +56,45 @@ export function OpenPiece({ onOpen, ...props }: Props & { onOpen(): void }): Rea
   const said = essay !== undefined || (!phone && (piece.kind === 'journal' ? days !== undefined && !days.before : piece.kind === 'book' && titlePage))
   const titles = { title: piece.title, ...(piece.subtitle && { subtitle: piece.subtitle }) }
   const page = placePage(piece, screen)
-  return (
-    <button type="button" className="open-piece" data-kind={piece.kind} aria-label={[name, kind, ...place.split(' · ')].join(', ')} onClick={onOpen}>
+  const press = usePress(onOpen, onMenu)
+  const whole = (caption: ReactNode): ReactElement => (
+    <>
       {piece.kind === 'book' && <OpenBook {...titles} text={openBook(props)} {...(page !== undefined && { page })} onTitlePage={setTitlePage} />}
       {piece.kind === 'journal' && <OpenJournal {...titles} {...(days && { days })} />}
       {piece.kind === 'essay' && <OpenEssay {...(essay && { page: essay })} />}
-      <span className="open-caption">
-        {!said && <span className="open-name">{name}</span>}
-        <span className="open-place">{place}</span>
-      </span>
+      <span className="open-caption">{caption}</span>
+    </>
+  )
+  // A field cannot stand in a button. It takes the name's line; with no name there, the only line's place.
+  if (renaming)
+    return (
+      <div className="open-piece" data-kind={piece.kind}>
+        {whole(
+          <>
+            <RenameField title={piece.title} className="open-name" onDone={onRenamed} />
+            {!said && <span className="open-place">{place}</span>}
+          </>,
+        )}
+      </div>
+    )
+  return (
+    <button
+      type="button"
+      className="open-piece"
+      data-kind={piece.kind}
+      data-piece={piece.id}
+      data-menu={asked || undefined}
+      inert={inert}
+      aria-label={[name, kind, ...place.split(' · ')].join(', ')}
+      aria-haspopup="menu"
+      {...press}
+    >
+      {whole(
+        <>
+          {!said && <span className="open-name">{name}</span>}
+          <span className="open-place">{place}</span>
+        </>,
+      )}
     </button>
   )
 }

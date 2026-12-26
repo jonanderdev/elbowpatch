@@ -137,6 +137,10 @@ _Avoid_: Continue, current piece, hero
 The outside of a closed book or journal in the library: the writer's title on one of four greys. An essay has none; its sheets show its first lines.
 _Avoid_: Thumbnail, card, title page
 
+**Piece menu**:
+What a piece in the library offers when it is held on a phone, or right-clicked on desktop: rename, export, put away.
+_Avoid_: Context menu, actions, options
+
 **Put away**:
 What deleting a piece is: out of the library, whole, for 30 days, then gone for good.
 _Avoid_: Delete, trash, archive
