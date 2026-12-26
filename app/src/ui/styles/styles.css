@@ -1838,6 +1838,9 @@ button.count[aria-expanded='true'] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* The tails of its letters reach past its line, and would be cut: room for them, which moves nothing. */
+  padding-bottom: 2px;
+  margin-bottom: -2px;
 }
 .row-meta {
   font-size: 13px;
