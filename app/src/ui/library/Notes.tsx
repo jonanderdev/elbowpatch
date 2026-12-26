@@ -43,6 +43,10 @@ export function UpdateLine(): ReactElement | null {
   )
 }
 
+/**
+ * Safari deletes a site's storage after 7 days away unless it is on the Home Screen (0010): the one real risk,
+ * said once, there only.
+ */
 export function SafariNote({ atFoot }: { atFoot?: boolean }): ReactElement | null {
   if (!safariOutsideHomeScreen()) return null
   return (
