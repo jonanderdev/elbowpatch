@@ -29,7 +29,7 @@ export async function replayJournal(deps: Deps, lock: WriterLock): Promise<void>
       await write(deps, u.piece, u.sectionId, u.markdown)
       // A title only if it changed here and nothing renamed the piece since. A chapter never stored
       // has no other title, and may be stored by this one alone; one that left the book stays out.
-      const quiet = !stored.piece || stored.piece.updatedAt <= (u.titlesAt ?? u.at)
+      const quiet = !stored.piece || stored.piece.updatedAt <= u.at
       const newChapter = titleIn(stored.piece, u.sectionId) === undefined && !stored.working && !stored.hasVersions
       if (u.title !== null && (quiet || newChapter)) {
         if (u.piece.kind === 'essay') await rename(deps, u.piece, u.title)

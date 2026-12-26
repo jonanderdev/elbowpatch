@@ -139,39 +139,29 @@ export function createSaving(o: SavingOptions): Saving {
     const pages = o.pages()
     const doubtsThen = doubts
     const typedThen = typed
-    // What changed is settled here too: a name given while this runs is no change of the title read above.
     const newTitle = titleChanged(held)
     const newBookTitle = bookTitleChanged(held)
-    const waiting = entry(held)
     if (o.readOnly()) {
       // Another window writes this piece now, and nothing is saved here, whatever asked for it. Only words typed
       // before it took over wait, with Save a copy: dated as typed, they never go over what it wrote since.
-      if (typed && changed(held)) unsaved.keep(waiting, typed.at, typed.at)
+      if (typed && changed(held)) unsaved.keep(entry(held), typed.at, typed.at)
       typed = null
       return
     }
-    // What a failure leaves unsaved is dated from when this save began, or from its own write inside the transaction:
-    // never from when this window got round to it, for another may have taken the piece and written since.
-    let at = since
-    let wrote = since
-    const clock = {
-      now: () => {
-        wrote = deps.clock.now()
-        return wrote
-      },
-    }
     try {
-      await write({ ...deps, clock }, piece, sectionId, held.markdown)
-      at = wrote + 1
+      await write(deps, piece, sectionId, held.markdown)
       stored.markdown = held.markdown
       // A journal day's title is its date, never written here (its title is null).
-      if (held.title !== null && newTitle) {
-        if (piece.kind === 'essay') await rename(deps, piece, held.title)
-        else await renameSection(deps, piece, sectionId, held.title)
+      if (held.title !== null && titleChanged(held)) {
+        // Changed only since it was read, a name was given meanwhile and this is the older one: it is not written back.
+        if (newTitle) {
+          if (piece.kind === 'essay') await rename(deps, piece, held.title)
+          else await renameSection(deps, piece, sectionId, held.title)
+        }
         stored.title = held.title
       }
-      if (held.bookTitle !== null && newBookTitle) {
-        await rename(deps, piece, held.bookTitle)
+      if (held.bookTitle !== null && bookTitleChanged(held)) {
+        if (newBookTitle) await rename(deps, piece, held.bookTitle)
         stored.bookTitle = held.bookTitle
       }
       settledDoubts = doubtsThen
@@ -197,8 +187,7 @@ export function createSaving(o: SavingOptions): Saving {
     } catch (error) {
       // The words stay; say so, and keep trying while this page is open (0010).
       // A closed page hands them on and never writes again.
-      // The titles have a date of their own: the piece may have been renamed meanwhile, which is no reason to drop them.
-      unsaved.keep({ ...waiting, titlesAt: Date.now() }, since, at)
+      unsaved.keep(entry(held), since)
       if (!closed) {
         failed = true
         o.onFailed(true)
@@ -230,13 +219,13 @@ export function createSaving(o: SavingOptions): Saving {
   /** Stores a name given elsewhere once more, after every save here that may carry an older one. */
   async function storeName(title: string, closing: Promise<void>): Promise<void> {
     await Promise.all([save.flush().catch(() => {}), settledWithin(closing, SPLIT_WAIT)])
-    // Another window took the piece meanwhile: a name typed there may be the newer one.
-    if (o.readOnly()) return
     // Another came since, given or typed here: that one is stored in its turn.
     const held = o.read()
     const shown = essay ? held.title : held.bookTitle
     if (givenLast !== title || (shown !== null && shown !== title)) return
     believe(title)
+    // Another window took the piece meanwhile: a name typed there may be the newer one.
+    if (o.readOnly()) return
     // Refused, it waits with the other names, unless a newer one does.
     await renameStored(o.deps, o.piece.id, () => title).catch(() => {
       if (!names.get(o.piece.id)) names.keep(piece, title)
