@@ -2,13 +2,14 @@ import { Fragment, type ReactElement, type ReactNode, useLayoutEffect, useRef, u
 import { type CoverGrey, coverGrey } from '../../domain/covers'
 import type { Block, Span } from '../../domain/markdown'
 import type { Kind, Place } from '../../domain/model'
-import { number } from '../../domain/words'
+import { number, words } from '../../domain/words'
 import { columnOf, lastColumn, type SheetChapter, sheetFlow, showColumn } from '../../page/sheets'
 import { usePhone } from '../components/usePhone'
 
 // The library's objects (DESIGN.md, The library; the design file, Components). The shape says the kind, and
 // nothing is on a closed one but the title, given as children: a line of text, or the field that renames it. An
-// essay's sheets show its first lines too. An open book shows the words at the writer's place.
+// essay's sheets show its first lines too. An open book shows the words at the writer's place, an open journal its
+// last written day and today, and an open essay its first page.
 
 /** A closed book: a cover with a spine, its pages showing at the fore-edge. */
 export function ClosedBook({ grey, children }: { grey: CoverGrey; children: ReactNode }): ReactElement {
@@ -155,20 +156,12 @@ export function OpenBook(props: {
   }, [at?.blocks, at?.title, at?.lang, before?.blocks, before?.title, first, place?.paragraph, place?.offset, place?.snippet, phone])
 
   const { page } = props
-  const title = props.title.trim()
   return (
     <span className="open-book" aria-hidden="true">
       <span className="open-sheet left">
         {sheets.left.head?.trim() && <span className="open-head">{sheets.left.head}</span>}
-        {sheets.left.titlePage && (
-          <span className="open-title-page">
-            <span className="open-book-title" data-empty={!title || undefined}>
-              {title || 'Untitled'}
-            </span>
-            {props.subtitle?.trim() && <span className="open-subtitle">{props.subtitle}</span>}
-          </span>
-        )}
-        <span ref={leftWords} className="open-left-words" />
+        {sheets.left.titlePage && <TitlePage title={props.title} subtitle={props.subtitle} />}
+        <span ref={leftWords} className="open-words" />
         {/* The page before the one left; a number that is not known stands aside. */}
         {sheets.left.text && page !== undefined && page > 1 && <span className="open-folio">{number(page - 1)}</span>}
       </span>
@@ -180,4 +173,77 @@ export function OpenBook(props: {
       <span ref={spread} className="open-spread" />
     </span>
   )
+}
+
+/** A book's or a journal's title page, on the left sheet when nothing comes before the right one. */
+function TitlePage({ title, subtitle }: { title: string; subtitle: string | undefined }): ReactElement {
+  const name = title.trim()
+  return (
+    <span className="open-title-page">
+      <span className="open-book-title" data-empty={!name || undefined}>
+        {name || 'Untitled'}
+      </span>
+      {subtitle?.trim() && <span className="open-subtitle">{subtitle}</span>}
+    </span>
+  )
+}
+
+/** A day as an open journal shows it. */
+export interface OpenDay extends SheetChapter {
+  /** The words of the whole day, however few of them the sheet holds. */
+  words: number
+}
+
+/**
+ * An open journal: the last written day on the left and today on the right, each from its start, with its margin
+ * rule and the day's words at the foot (DESIGN.md, The library). With no day on the left, its title page is there.
+ * With no days at all, for a text that could not be read, the sheets are blank.
+ */
+export function OpenJournal({ title, subtitle, days }: { title: string; subtitle?: string; days?: { before?: OpenDay; today: OpenDay } }): ReactElement {
+  return (
+    <span className="open-book open-journal" aria-hidden="true">
+      <span className="open-sheet left">{days && (days.before ? <DaySheet {...days.before} /> : <TitlePage title={title} subtitle={subtitle} />)}</span>
+      <span className="open-sheet right">{days && <DaySheet {...days.today} />}</span>
+    </span>
+  )
+}
+
+function DaySheet({ words: count, ...day }: OpenDay): ReactElement {
+  return (
+    <>
+      <FromStart {...day} />
+      <span className="open-day-words">{words(count)}</span>
+    </>
+  )
+}
+
+/** An open essay: its title and first page, on the top one of its sheets. No page, and it is blank. */
+export function OpenEssay({ page }: { page?: SheetChapter }): ReactElement {
+  return (
+    <span className="open-essay" aria-hidden="true">
+      <span className="sheet-under" />
+      <span className="sheet-under" />
+      <span className="open-paper">{page && <FromStart {...page} />}</span>
+    </span>
+  )
+}
+
+/**
+ * A text from its start, on one sheet: set in columns as an open book's is, with only the first showing, so no line
+ * is cut. With no words yet it says what an empty page says.
+ */
+function FromStart({ title, blocks, lang }: SheetChapter): ReactElement {
+  const sheet = useRef<HTMLSpanElement>(null)
+  // Before the first paint, so the sheet is never seen blank first.
+  useLayoutEffect(() => {
+    const { flow } = sheetFlow({ title: title.trim() || 'Untitled', blocks, lang })
+    flow.querySelector('.open-title')?.toggleAttribute('data-empty', !title.trim())
+    const text = flow.querySelector('.open-text')
+    if (text && !text.textContent?.trim()) {
+      text.textContent = 'Begin anywhere.'
+      text.toggleAttribute('data-empty', true)
+    }
+    sheet.current?.replaceChildren(flow)
+  }, [title, blocks, lang])
+  return <span ref={sheet} className="open-words" />
 }

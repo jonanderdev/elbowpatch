@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from '../adapters/memory-store'
-import { libraryReader, lyingOpen, OPENING_LETTERS, openChapters, shown } from './libraryWords'
+import { libraryReader, lyingOpen, OPENING_LETTERS, openChapters, openDays, SHEET_LETTERS, shown } from './libraryWords'
 import type { Block } from './markdown'
 import type { Kind, Piece } from './model'
-import { newPiece, putAway, rename, restore, savePages, savePlace, takeMoment, withChapter, write } from './pieces'
+import { newPiece, putAway, rename, restore, savePages, savePlace, takeMoment, withChapter, withDay, write } from './pieces'
 import type { Store } from './ports'
 
 /** A store that says which sections' texts were read, and can be made to fail them. */
@@ -164,6 +164,8 @@ describe("the library's words", () => {
   })
 })
 
+const TODAY = '2026-10-27'
+
 describe('the piece that lies open', () => {
   const place = (sectionId: string) => ({ sectionId, paragraph: 0, offset: 0, snippet: '', caret: false, at: 1 })
   /** A book of three chapters, left in the one at `index`. */
@@ -190,17 +192,10 @@ describe('the piece that lies open', () => {
     expect(lyingOpen(pieces, undefined)).toBeUndefined()
   })
 
-  it('is not a journal or an essay yet: they stay closed', async () => {
-    const { deps, add } = setup()
-    const essay = await add('essay', 'One.')
-    await savePlace(deps, essay.id, place(section(essay)))
-    expect(lyingOpen((await libraryReader(deps)()).pieces, essay.id)).toBeUndefined()
-  })
-
   it("comes with the whole chapter of the writer's place and the one before it, and no other", async () => {
     const { deps, book, reading } = await bookLeftIn(2)
     const [, second, third] = book.sections.map((s) => s.sectionId)
-    const { result, read } = await reading(() => libraryReader(deps)(shown(book.id)))
+    const { result, read } = await reading(() => libraryReader(deps)(shown(book.id, TODAY)))
     expect(read.sort()).toEqual([second, third].sort())
     expect(result.words.get(third!)).toEqual([plain('Third chapter.')])
     expect(result.words.get(second!)).toEqual([plain('Second chapter.')])
@@ -209,7 +204,7 @@ describe('the piece that lies open', () => {
 
   it('has no chapter before the first: the title page is', async () => {
     const { deps, book, reading } = await bookLeftIn(0)
-    const { result, read } = await reading(() => libraryReader(deps)(shown(book.id)))
+    const { result, read } = await reading(() => libraryReader(deps)(shown(book.id, TODAY)))
     expect(read).toEqual([section(book)])
     const chapters = openChapters(result.pieces[0]!)
     expect(chapters).toMatchObject({ at: { sectionId: section(book) }, first: true })
@@ -226,24 +221,88 @@ describe('the piece that lies open', () => {
   it('reads its chapters again only once the book changed, and not for a new place', async () => {
     const { deps, book, reading } = await bookLeftIn(2)
     const read = libraryReader(deps)
-    await read(shown(book.id))
+    await read(shown(book.id, TODAY))
     await savePlace(deps, book.id, { ...place(book.sections[2]!.sectionId), paragraph: 4 })
-    expect((await reading(() => read(shown(book.id)))).read).toEqual([])
+    expect((await reading(() => read(shown(book.id, TODAY)))).read).toEqual([])
   })
 
   it('writes nothing', async () => {
     const { deps, book } = await bookLeftIn(2)
     const all = () => deps.store.transaction(async (tx) => JSON.stringify([await tx.pieces(), await tx.working(book.sections[2]!.sectionId)]))
     const before = await all()
-    await libraryReader(deps)(shown(book.id))
+    await libraryReader(deps)(shown(book.id, TODAY))
     expect(await all()).toBe(before)
   })
 
   it('gives the pieces alone when its text cannot be read', async () => {
     const { deps, book, fail } = await bookLeftIn(1)
     fail(true)
-    const { pieces, words } = await libraryReader(deps)(shown(book.id))
+    const { pieces, words } = await libraryReader(deps)(shown(book.id, TODAY))
     expect(lyingOpen(pieces, book.id)?.id).toBe(book.id)
     expect(words.size).toBe(0)
+  })
+})
+
+describe('an open essay', () => {
+  it('comes with more of its opening than a closed one: a sheet full', async () => {
+    const { deps, add } = setup()
+    const long = 'word '.repeat(5_000).trim()
+    const [essay, other] = [await add('essay', long), await add('essay', long)]
+    await savePlace(deps, essay.id, { sectionId: section(essay), paragraph: 0, offset: 20_000, snippet: '', caret: false, at: 1 })
+    const { pieces, words } = await libraryReader(deps)(shown(essay.id, TODAY))
+    expect(lyingOpen(pieces, essay.id)?.id).toBe(essay.id)
+    // From its start, wherever the writer was in it.
+    expect(words.get(section(essay))).toEqual([plain(long.slice(0, SHEET_LETTERS))])
+    expect(words.get(section(other))).toEqual([plain(long.slice(0, OPENING_LETTERS))])
+  })
+})
+
+describe('an open journal', () => {
+  /** A journal with these days written, each with its date for text, left on its last one. */
+  async function journalOf(...days: string[]) {
+    const s = setup()
+    let journal = newPiece(s.deps, 'journal', 'en')
+    for (const day of days) {
+      const next = withDay(s.deps, journal, day)
+      await write(s.deps, next.piece, next.sectionId, `Written on ${day}.`)
+      journal = next.piece
+    }
+    const on = (day: string): string => journal.sections.find((x) => x.title === day)!.sectionId
+    await savePlace(s.deps, journal.id, { sectionId: on(days.at(-1)!), paragraph: 0, offset: 0, snippet: '', caret: false, at: 1 })
+    const stored = async (): Promise<Piece> => (await libraryReader(s.deps)()).pieces[0]!
+    return { ...s, journal, on, stored }
+  }
+
+  it('comes with the last written day before today, and today, and no other', async () => {
+    const { deps, journal, on, reading } = await journalOf('2026-10-12', '2026-10-26', TODAY)
+    const { result, read } = await reading(() => libraryReader(deps)(shown(journal.id, TODAY)))
+    expect(lyingOpen(result.pieces, journal.id)?.id).toBe(journal.id)
+    expect(read.sort()).toEqual([on('2026-10-26'), on(TODAY)].sort())
+    expect(result.words.get(on('2026-10-26'))).toEqual([plain('Written on 2026-10-26.')])
+    expect(openDays(result.pieces[0]!, TODAY)).toEqual({
+      today: { sectionId: on(TODAY), title: TODAY },
+      before: { sectionId: on('2026-10-26'), title: '2026-10-26' },
+    })
+  })
+
+  it('has no today while today is not begun', async () => {
+    const { on, stored } = await journalOf('2026-10-12', '2026-10-14')
+    expect(openDays(await stored(), TODAY)).toEqual({ before: { sectionId: on('2026-10-14'), title: '2026-10-14' } })
+  })
+
+  it('has no day before today when none was written: its title page is there', async () => {
+    const { on, stored } = await journalOf(TODAY)
+    expect(openDays(await stored(), TODAY)).toEqual({ today: { sectionId: on(TODAY), title: TODAY } })
+  })
+
+  it('passes over a day left empty, and one still to come', async () => {
+    const { deps, journal, on, stored } = await journalOf('2026-10-20', '2026-10-26', '2026-10-28')
+    await write(deps, journal, on('2026-10-26'), '')
+    expect(openDays(await stored(), TODAY)).toEqual({ before: { sectionId: on('2026-10-20'), title: '2026-10-20' } })
+  })
+
+  it('turns the page at midnight: today becomes the day before', async () => {
+    const { on, stored } = await journalOf('2026-10-26', TODAY)
+    expect(openDays(await stored(), '2026-10-28')).toEqual({ before: { sectionId: on(TODAY), title: TODAY } })
   })
 })

@@ -24,6 +24,7 @@ import { replayJournal } from './replay'
 import { settled, settledWithin } from './settled'
 import { thinningGate } from './thinningGate'
 import { useBookNumbers } from './useBookNumbers'
+import { useNewDay } from './useNewDay'
 import { useRoute } from './useRoute'
 import { useTimeMachine } from './useTimeMachine'
 import { useWriterLock } from './useWriterLock'
@@ -53,7 +54,8 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const [ready, setReady] = useState(false)
   const [pieces, setPieces] = useState<Piece[]>([])
   const [opened, setOpened] = useState<Opened | null>(null)
-  const today = isoDay(new Date())
+  // The day the library shows, which changes with what it has read, so its days and their words always go together.
+  const [today, setToday] = useState(() => isoDay(new Date()))
   // Thinning and the end of put-away pieces' 30 days, which wait while the Time Machine is open.
   const [thinning] = useState(() => thinningGate((held) => forgetPutAway(deps).then(() => thin(deps, held)), whenIdle))
 
@@ -62,7 +64,9 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const [readLibrary] = useState(() => libraryReader(deps))
   const refresh = useCallback(async () => {
     // With the words of the piece that will lie open: the one this device opened last.
-    const read = await readLibrary(shown(readLast()))
+    const day = isoDay(new Date())
+    const read = await readLibrary(shown(readLast(), day))
+    setToday(day)
     setPieces(read.pieces)
     setWords(read.words)
     setEverything(await deps.store.transaction((tx) => tx.pieces()))
@@ -330,10 +334,12 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     raiseKeyboard()
     let piece = newPiece(deps, kind, navigator.language || 'en')
     let sectionId = piece.sections[0]?.sectionId ?? ''
-    if (kind === 'journal') ({ piece, sectionId } = withDay(deps, piece, today))
+    if (kind === 'journal') ({ piece, sectionId } = withDay(deps, piece, isoDay(new Date())))
     setOpened({ piece, sectionId, content: '', fresh: true, readAt: ++reads })
     go(`/p/${piece.id}`)
   }
+
+  useNewDay(today, () => void refresh().catch(() => {}))
 
   if (!ready) return null
   const inSettings = route.startsWith('/settings')
@@ -467,7 +473,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           onOpen={(piece) => {
             // The piece behind the library is already laid out: opening it is instant. Not a journal left
             // on another day: opening one lands on today (DESIGN.md, The journal).
-            const elsewhere = piece.kind === 'journal' && opened?.piece.sections.find((s) => s.sectionId === opened.sectionId)?.title !== today
+            const elsewhere = piece.kind === 'journal' && opened?.piece.sections.find((s) => s.sectionId === opened.sectionId)?.title !== isoDay(new Date())
             if (opened?.piece.id === piece.id && !elsewhere) go(`/p/${piece.id}`)
             else
               void open(piece.id).then((next) => {
