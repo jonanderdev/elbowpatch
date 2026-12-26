@@ -1181,3 +1181,22 @@ test('a journal opened again lands on today, not its title page', async ({ page 
   await page.reload()
   await onPage(page, '2')
 })
+
+// The editor counts clicks more slowly than a phone counts taps: a tap and then a double tap was a
+// triple click to it, and took the whole paragraph. What taps select is the phone's to say.
+test('taps close together never make the editor select the whole paragraph', async ({ page }) => {
+  test.skip(!test.info().project.name.endsWith('phone'), 'touch only')
+  await newEssay(page)
+  await fill(page, 2)
+  const line = (await page.locator('.body p').first().boundingBox())!
+  const selected = await page.evaluate(() => {
+    const seen: string[] = []
+    document.addEventListener('selectionchange', () => seen.push(getSelection()!.toString()))
+    Object.assign(window, { seen })
+    return document.querySelector('.body p')!.textContent!
+  })
+  for (let i = 0; i < 3; i++) await page.touchscreen.tap(line.x + 60, line.y + 10)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seen: string[] }).seen.length)).toBeGreaterThan(0)
+  await page.waitForTimeout(100)
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).not.toContain(selected)
+})

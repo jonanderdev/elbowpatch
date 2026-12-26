@@ -86,6 +86,7 @@ export function createEditor(mount: HTMLElement, options: EditorOptions): Editor
       handleDOMEvents: {
         focus: () => void options.onFocusChange?.(true),
         blur: () => void options.onFocusChange?.(false),
+        ...tapsAreThePhones(),
       },
       dispatchTransaction(tr) {
         const next = view.state.apply(tr)
@@ -122,6 +123,31 @@ export function createEditor(mount: HTMLElement, options: EditorOptions): Editor
       held = on
     },
     destroy: () => view.destroy(),
+  }
+}
+
+/** How long the editor takes clicks in one place to belong together. */
+const CLICKS_TOGETHER = 500
+
+/**
+ * The phone decides what a double or a triple tap selects. The editor counts clicks too, more slowly
+ * than iOS does, so a tap and then a double tap was a triple click to it: it took the whole paragraph
+ * in place of the word. A tap soon after another never reaches its count.
+ */
+export function tapsAreThePhones(): { touchstart(view: EditorView, e: Event): void; mousedown(view: EditorView, e: Event): boolean } {
+  let touched = Number.NEGATIVE_INFINITY
+  let tapped = Number.NEGATIVE_INFINITY
+  return {
+    touchstart(_, e) {
+      touched = e.timeStamp
+    },
+    mousedown(_, e) {
+      // A mouse, on a screen that takes both, keeps the editor's clicks.
+      if (e.timeStamp - touched > 1000) return false
+      const again = e.timeStamp - tapped < CLICKS_TOGETHER
+      tapped = e.timeStamp
+      return again
+    },
   }
 }
 
