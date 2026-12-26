@@ -159,7 +159,7 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
         />
       </div>
       <input ref={picker} type="file" accept=".zip,.md,.markdown,.txt" multiple hidden onChange={(e) => void chosen((e.target as HTMLInputElement).files)} />
-      <p className="settings-note">To export one piece, use the export button on its page, or {phone ? 'press and hold' : 'right-click'} it in the library.</p>
+      <p className="settings-note">{`To export one piece, use the export button on its page, or ${phone ? 'press and hold' : 'right-click'} it in the library.`}</p>
       {loose && (
         <div ref={sheet} className="sheet surface import-sheet" role="dialog" aria-modal="true" aria-label="Import">
           <div className="sheet-title">
