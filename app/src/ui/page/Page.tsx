@@ -17,7 +17,7 @@ import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { download } from '../files/download'
 import { pdfNote, savedAs } from '../files/exportCopy'
-import { copyOfPage, markdownFile, pieceAsPageHolds } from '../files/markdownFile'
+import { copyOfPage, markdownFile, type PageTitles, pieceAsPageHolds } from '../files/markdownFile'
 import { savePdf } from '../files/pdfFile'
 import { names } from '../stores/names'
 import { useSettings } from '../stores/settings'
@@ -724,9 +724,16 @@ export function Page({
     return () => clearTimeout(t)
   }, [line])
 
+  /** The titles as the page holds them, for a file made from it. */
+  const titlesHeld = (): PageTitles => ({
+    title: titles.title.current?.textContent ?? undefined,
+    name: titles.bookTitle.current?.textContent ?? undefined,
+    subtitle: titles.subtitle.current?.textContent ?? undefined,
+  })
+
   async function saveMarkdown(made: typeof markdownFile): Promise<string | undefined> {
     if (!editor) return undefined
-    const file = await made(deps, piece, sectionId, editor.markdown(), titles.title.current?.textContent ?? '')
+    const file = await made(deps, piece, sectionId, editor.markdown(), titlesHeld())
     download(file.name, file.text)
     return file.name
   }
@@ -734,7 +741,7 @@ export function Page({
   /** The whole piece as a PDF, with the words as the page holds them now. Makes no moment, and writes nothing. */
   async function exportPdf(): Promise<string | undefined> {
     if (!editor) return undefined
-    const held = await pieceAsPageHolds(deps, piece, sectionId, editor.markdown(), titles.title.current?.textContent ?? '')
+    const held = await pieceAsPageHolds(deps, piece, sectionId, editor.markdown(), titlesHeld())
     return savePdf(held.piece, held.sections)
   }
 

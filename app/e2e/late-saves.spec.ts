@@ -257,6 +257,35 @@ test.describe('9. a save that hangs is said after 5 seconds', () => {
   const said = (page: Page) => page.getByRole('alert')
   const LINE = "Can't save right now. Your words are still here."
 
+  /** Presses *Save a copy* while storage hangs, with the page's clock held. */
+  async function copyWhileHung(page: Page): Promise<{ name: string; text: string }> {
+    const coming = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save a copy' }).click()
+    await page.clock.runFor(3000)
+    const file = await coming
+    const chunks: Uint8Array[] = []
+    for await (const chunk of (await file.createReadStream()) as unknown as AsyncIterable<Uint8Array>) chunks.push(chunk)
+    const decoder = new TextDecoder()
+    return { name: file.suggestedFilename(), text: chunks.map((c) => decoder.decode(c, { stream: true })).join('') + decoder.decode() }
+  }
+
+  test('and a copy of a book saved while it hangs holds the open chapter, with the names typed there, and is called so', async ({ page }) => {
+    await page.clock.install()
+    await firstWindow(page, 'book')
+    await typeAndHang(page, ' Not stored.')
+    await page.clock.runFor(6000)
+    await expect(said(page)).toContainText(LINE)
+    const type = (label: string, words: string) => page.getByLabel(label, { exact: true }).fill(words)
+    await type('Book title', 'The ice')
+    await type('Subtitle', 'A year')
+    await type('Title', 'Salt')
+    expect(await copyWhileHung(page)).toEqual({ name: 'The ice, Salt.md', text: `# The ice\n\n*A year*\n\n## Salt\n\n${START} Not stored.\n` })
+    await land(page)
+    await saved(page, 'Not stored.')
+    await page.clock.runFor(2000)
+    await expect(said(page)).toHaveCount(0)
+  })
+
   test('on the page, for as long as it hangs, and the line goes once the newest words are stored', async ({ page }) => {
     await page.clock.install()
     await firstWindow(page)
@@ -266,12 +295,7 @@ test.describe('9. a save that hangs is said after 5 seconds', () => {
     await expect(said(page)).toContainText(LINE)
     await expect(page.getByRole('button', { name: 'Save a copy' })).toBeVisible()
     // Pressed while everything hangs, it gives the words as the page holds them.
-    const copy = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Save a copy' }).click()
-    await page.clock.runFor(3000)
-    const chunks: string[] = []
-    for await (const chunk of (await (await copy).createReadStream()) as unknown as AsyncIterable<Uint8Array>) chunks.push(new TextDecoder().decode(chunk))
-    expect(chunks.join('')).toBe(`# The harbour\n\n${START} Not stored.\n`)
+    expect(await copyWhileHung(page)).toEqual({ name: 'The harbour.md', text: `# The harbour\n\n${START} Not stored.\n` })
     // The writer goes back to the text and on, and every try hangs with the first.
     await caretToEnd(page)
     await page.keyboard.type(' And on.')

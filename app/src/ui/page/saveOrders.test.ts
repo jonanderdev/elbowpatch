@@ -1200,7 +1200,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     readsNewest()
     saysSo()
     for (const page of writers()) if (page.says) wrong.push(`${page.name} still says it can't save`)
-    // Every save has landed, and storage has worked for half a minute: nothing waits for a page still open that writes, full or not.
+    // Every save has landed, and storage has worked for 90 seconds: nothing waits for a page still open that writes, full or not.
     for (const page of writers()) {
       for (const u of unsaved.of(page.sectionId)) {
         if (!unsaved.ofOpenPage(u) || d.pages.filter((p) => !p.closed && p.sectionId === u.sectionId).length !== 1) continue

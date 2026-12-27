@@ -29,8 +29,17 @@ export class PdfLoadError extends Error {}
 
 /** The name a piece's file has: its title without what a file name cannot hold, and the extension. */
 export function fileName(title: string, extension: 'md' | 'pdf'): string {
-  return `${title.replace(/[\\/:*?"<>|]/g, '').trim() || 'Untitled'}.${extension}`
+  return `${inFileName(title) || 'Untitled'}.${extension}`
 }
+
+/** The name of a file that holds one chapter or day of a piece that has others: "The harbour in winter, The ferry.md". */
+export function oneSectionName(piece: Piece, title: string): string {
+  const part = inFileName(piece.kind === 'journal' ? dayTitle(title, true) : title) || (piece.kind === 'journal' ? 'one day' : 'one chapter')
+  return `${inFileName(piece.title) || 'Untitled'}, ${part}.md`
+}
+
+/** A title without what a file name cannot hold. */
+const inFileName = (title: string): string => title.replace(/[\\/:*?"<>|]/g, '').trim()
 
 /** The subtitle as one italic line, with what would end it early escaped; nothing when there is none. */
 function subtitleLine(subtitle: string | undefined): string {
