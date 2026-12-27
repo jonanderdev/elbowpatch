@@ -4,7 +4,8 @@ import { copyOf, type Unsaved, unsaved, useUnsaved } from '../stores/unsaved'
 
 /**
  * Whether the library says "Can't save right now", and its *Save a copy* for the words that wait: those storage
- * refused, never the ones put aside for the ordinary second before their save lands, in this window or another.
+ * refused, those the version before left, and odd ones (0020). Never the ones put aside for the ordinary second
+ * before their save lands, in this window or another.
  */
 export function useCannotSave(): {
   said: boolean
