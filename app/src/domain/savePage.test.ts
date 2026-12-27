@@ -599,6 +599,55 @@ describe('a chapter that has left the book', () => {
     expect((await b.kept('new')).map((m) => m.content)).toEqual([GULLS, `${GULLS} Typed late.`])
   })
 
+  describe('rejoined with words', () => {
+    const FERRY = 'The ferry at seven.'
+    /** "Two" rejoined to "One" as storage has it, and a late save of its page, which read FERRY under "Two". */
+    async function rejoined() {
+      const s = setup()
+      const b = await book(s)
+      const rejoin = async () => {
+        const seam = { front: 'apart' as const, ending: await b.text(), raw: false, escaped: false }
+        await rejoinChapter(s.deps, b.piece.id, { sectionId: b.second, into: b.sectionId, whole: await b.text(b.second), seam })
+        s.clock.pass(MIN)
+      }
+      const late = (holds: PageWords) =>
+        savePage(s.deps, { draft: b.piece, sectionId: b.second, holds, from: [{ words: FERRY, title: 'Two' }], open: () => false })
+      await rejoin()
+      return { s, b, rejoin, late }
+    }
+
+    it('brought back, rejoined again unedited, then brought back by other words: what brought it back the first time is not kept twice', async () => {
+      const { b, rejoin, late } = await rejoined()
+      expect(await late({ words: 'Late, once.', title: 'Two' })).toMatchObject({ back: 'rejoined' })
+      await rejoin()
+      expect(await late({ words: 'Late, twice.', title: 'Two' })).toMatchObject({ back: 'rejoined' })
+      expect((await b.versions(b.second)).filter((v) => v.kept).map((v) => v.content)).toEqual([FERRY, 'Late, once.', 'Late, twice.'])
+    })
+
+    it('brought back under another title: what it left with keeps the title it left with, 800 days on, after thinning', async () => {
+      const { s, b, rejoin, late } = await rejoined()
+      // Back, written on, renamed and rejoined again: the title it leaves with is in one outline only, with others before and after it.
+      await late({ words: 'Back.', title: 'Two, for a while' })
+      s.clock.pass(MIN)
+      const piece = (await storedPiece(s.deps, b.piece.id))!
+      await write(s.deps, piece, b.second, 'Back. And on.')
+      await renameSection(s.deps, piece, b.second, 'Two, again')
+      await rejoin()
+      await late({ words: 'Late.', title: 'Two, typed late' })
+      const kept = [
+        { content: FERRY, title: 'Two' },
+        { content: 'Back.', title: 'Two, for a while' },
+        { content: 'Back. And on.', title: 'Two, again' },
+        { content: 'Late.', title: 'Two, typed late' },
+      ]
+      expect(await b.kept(b.second)).toEqual(kept)
+      s.clock.pass(800 * DAY)
+      await takeMoment(s.deps, b.piece.id)
+      await thin(s.deps)
+      expect(await b.kept(b.second)).toEqual(kept)
+    })
+  })
+
   it('comes back, is emptied and removed again: the same words do not bring it back, run twice or after thinning; different words do', async () => {
     const { s, b, chapters } = await removed()
     const late = () => b.late({ words: MINE, title: 'One' }, read)

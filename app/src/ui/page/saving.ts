@@ -105,6 +105,15 @@ export function createSaving(o: SavingOptions): Saving {
   let tries = 0
   let landed = 0
 
+  /** A subtitle typed here that the book did not take, having a newer one than it was written from (0020). */
+  let notTaken: string | null = null
+  /** What the page holds. A subtitle the book did not take is not this page's to store, as if it had no field, until another is typed. */
+  const reads = (): Held => {
+    const held = o.read()
+    if (held.subtitle !== notTaken) notTaken = null
+    return notTaken === null ? held : { ...held, subtitle: null }
+  }
+
   const essay = o.piece.kind === 'essay'
   const titleChanged = (h: Held): boolean => h.title !== null && (h.title !== stored.title || (essay && doubts > settledDoubts))
   const bookTitleChanged = (h: Held): boolean => h.bookTitle !== null && (h.bookTitle !== stored.bookTitle || (!essay && doubts > settledDoubts))
@@ -136,7 +145,7 @@ export function createSaving(o: SavingOptions): Saving {
     const { deps, sectionId } = o
     // Read everything before the first await: the page may close while this runs.
     const since = Date.now()
-    const held = o.read()
+    const held = reads()
     const pages = o.pages()
     const doubtsThen = doubts
     const typedThen = typed
@@ -170,7 +179,11 @@ export function createSaving(o: SavingOptions): Saving {
         // A journal day's title is its date, never written here. A name only when this save wrote it: one given elsewhere meanwhile is believed already.
         if (holds.title !== undefined) stored.title = holds.title
         if (name !== null) believe(name)
-        if (held.subtitle !== null) stored.subtitle = held.subtitle
+        if (held.subtitle !== null) {
+          // The book's own, where a chapter that had left kept it over this page's.
+          stored.subtitle = saved.piece?.subtitle ?? ''
+          if (stored.subtitle !== held.subtitle) notTaken = held.subtitle
+        }
         settledDoubts = doubtsThen
         tried = []
       }
@@ -226,7 +239,7 @@ export function createSaving(o: SavingOptions): Saving {
   async function storeName(title: string, closing: Promise<void>): Promise<void> {
     await Promise.all([save.flush().catch(() => {}), settledWithin(closing, SPLIT_WAIT)])
     // Another came since, given or typed here: that one is stored in its turn.
-    const held = o.read()
+    const held = reads()
     const shown = essay ? held.title : held.bookTitle
     if (givenLast !== title || (shown !== null && shown !== title)) return
     believe(title)
@@ -246,7 +259,7 @@ export function createSaving(o: SavingOptions): Saving {
 
   const journal = (): void => {
     if (closed || sealed || o.readOnly()) return
-    const held = o.read()
+    const held = reads()
     if (changed(held)) unsaved.keep(entry(held))
   }
 
@@ -294,7 +307,7 @@ export function createSaving(o: SavingOptions): Saving {
     async reshape(change): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
       // Text read differently from how it is stored counts as a change too: it is stored first.
-      if (changed(o.read())) save.touch()
+      if (changed(reads())) save.touch()
       const [closedBehind, stored] = await Promise.all([
         settledWithin(o.closing(), SPLIT_WAIT),
         Promise.race([
@@ -305,7 +318,7 @@ export function createSaving(o: SavingOptions): Saving {
           new Promise<boolean>((r) => setTimeout(() => r(false), SPLIT_WAIT)),
         ]),
       ])
-      const held = o.read()
+      const held = reads()
       // `sealed`: another reshaping got here first, while this one waited.
       if (!closedBehind || !stored || closed || sealed || o.readOnly() || changed(held)) return false
       // No await between the check above and this: nothing can be typed or saved in between.
