@@ -227,7 +227,7 @@ spacing.days.row.y: 9
 
 // A choice in a sheet (the export sheet's Markdown and PDF): its corners.
 radius.option: 12
-// A choice's top and bottom.
+// A 10px space: a choice's top and bottom in the export sheet, the moment bar's when it holds one line, between a phone library's two icons, and before the sidebar's toggle in the desktop's head.
 spacing.option: 10
 // Between a choice's word and its line.
 spacing.option.gap: 3
@@ -236,7 +236,7 @@ spacing.launch: 33
 
 // A piece's title in a library row on a phone: 1.12 × the phone's body.
 font.size.piece.phone: 20.16
-// A piece's title in a library row on desktop.
+// A name at 1.12 × the 19px body around the page: a row's name in Settings on desktop, and the open piece's name under it in the library, on a phone too. The earlier library's desktop rows used it first.
 font.size.piece.desktop: 21.28
 // The two lines from where you stopped, in the Continue card on a phone.
 font.size.excerpt.phone: 16

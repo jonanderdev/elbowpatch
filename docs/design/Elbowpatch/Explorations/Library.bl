@@ -195,9 +195,9 @@ d8e1b8353e42e7ae al(h) p(0,944) s(1440,900) f[(21df909c15fc5068,tok(color.page,#
       84bb008412c48104 t("¶",Elbowpatch Text:$font.family.text,19:$font.size.mark,r:$font.weight.regular,align(l),lh(auto,1.47)) p(9,4) s(hug:10.99,hug:28) f[(48c0bcdf6138a841,tok(color.title,#1F1F1F))] "Mark"
       0f055fe746d6d5a1 t("Essay",Elbowpatch Text:$font.family.text,14:$font.size.sheet,r:$font.weight.regular,align(l),lh(auto,1.5)) p(25.99,7.5) s(hug:36.39,hug:21) f[(981b7ab178210b78,tok(color.title,#1F1F1F))] "Label"
     6cdca150f1ce7108 inst("Bar separator",canvas(Components)) p(281.42,13) ext(13,18) "Separator"
-    9497fbb1b7b9fe03 inst("Icon button",canvas(Components)) at(state(rest)) p(296.42,4) ext(36,36) "Close"
-      override(cc013b46099186ed) slot ov[slotFollow_894ad4c0]
-        8541e1cc46652924 inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(0df54f01f4418781) "Icon/close"
+    f3bdf9f163632688 inst("Icon button",canvas(Components)) at(state(rest)) mid(3a89eff8cf6b9786) p(296.42,4) ext(36,36) "Close"
+      override(cc013b46099186ed) slot
+        c6028ee49fa09d77 inst(Icon/close,canvas(Components)) mid(97fed62234ac21b6) p(0,0) ext(20,20) "Icon/close"
 d8a3f6317f3ec489 fr p(860,0) s(390,844) f[(e931ffebbe332969,tok(color.page,#F3F3F0))] clip "Library · A piece put away · 390"
   3d1b40e69a7eb45b al(v,pad(64:$spacing.page.top,12:$spacing.library,0:$spacing.none,12:$spacing.library)) p(0,0) s(390,hug:828.98) f[] "Library"
     2ac07113a91a520d al(h,pad(0:$spacing.none,0:$spacing.none,14:$spacing.library.head,12:$spacing.library)) p(12,64) s(fill,hug:55.33) ext(366,) f[] "Head"
