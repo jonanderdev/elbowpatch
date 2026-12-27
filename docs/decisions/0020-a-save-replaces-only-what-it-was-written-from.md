@@ -1,6 +1,6 @@
 # 20. A save replaces only the words it was written from
 
-Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside. A stuck save is said, and the page says with the calm line that both were kept
+Date: 2026-12-27 · Status: accepted, built. A page's save goes by the rule, and so do words put aside and the piece's name. A stuck save is said, and the page says with the calm line that both were kept
 
 ## Context
 One window at a time writes a piece (0010), but the lock is asked before a save starts, not as it lands. A save that gets stuck can land after another window, or a later page of the same window, has stored newer words. Comparing dates did not settle it: a date says when something was typed or failed, never what it was typed over, and each fix by date opened another gap.
@@ -23,6 +23,14 @@ When both are kept, the page the writer has open, in the window that holds the p
 - A chapter that has left the book comes back when something new arrives for it: see below.
 - The page says so once, with a calm line: "Other words from this chapter are kept in the Time Machine."
 
+### The piece's name
+*Added 2026-12-27.* A name typed on a page goes by the first two rows, on its own: it replaces only a name it was written from, whatever becomes of the words saved with it, and whoever saves it. Over any other name it is not written, and no moment is kept for it: names are stored letter by letter, and from two places, so keeping both would make a moment for each race.
+
+- **What a name was written from:** the one its page read or last found stored, and that page's own names that may be stored since: tried in a save, or typed there, which the library may store at any step of the typing (0010). What is put aside says the same. An entry of an earlier version does not: its name is stored over any, as those versions did.
+- **One given in the library** reaches every page of the piece, closed ones too while a save of theirs is under way, and an open page shows it. From then on such a page has no name of its own until one is typed there: no save of it writes the older one, not even one under way, and nothing it puts aside has it. Only the library stores it: a page never does.
+- **An open page that finds a name it had not heard of** leaves it for the moment. If a name was typed there, it is written from the found one now, and goes over it with the next save, about a second later, unless the page hears of the other meanwhile. A page that has closed, or lost the piece, does not: its name was the late one.
+- **When words are kept beside others,** the kept moment stands under the name typed on its page, and the piece still takes that name if it was written from the one stored.
+
 ### A chapter that has left the book
 *Changed 2026-12-27.* It was to stay out, with late words kept in its history. But the Time Machine reaches a removed chapter only from another chapter's moments, and sometimes from none, so those words could be stored where the writer cannot find them.
 
@@ -41,7 +49,7 @@ What follows from it:
 - **Removing a chapter on its own page never brings it back by itself.** The page stores what it holds, waits for pages still closing, and is then sealed. It is not removed while words not stored yet are known to wait for it. Only words from another page that removing could not see can bring it back.
 - **The same words bring a chapter back once.** They are in its history from then on, never thinned, so if the writer removes it again they are nothing new. Different words the other window still has are new, and bring it back again.
 - **A rejoined chapter that comes back stands in the book twice:** in the chapter it was joined to, and by itself. Nothing is lost, and the writer removes the one they do not want.
-- **The book's name and subtitle are the book's,** and never bring a chapter back. The name is stored as from any page. The subtitle is stored only over the one it was written from. Otherwise the book's stays, and the late one is not kept.
+- **The book's name and subtitle are the book's,** and never bring a chapter back. Each is stored only over the one it was written from. Otherwise the book's stays, and the late one is not kept.
 
 The page says it once, with a calm line instead of the one above: "A chapter you removed is back. It had words that weren't saved yet." After a rejoin it begins "A chapter that had left the book is back."
 
@@ -55,7 +63,7 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 - **A page starts from an entry** only when it was written from what is stored. Any other is settled first, and is then a kept moment.
 - **The library says so** only for entries storage refused or has taken 5 seconds over, left by the version before, or odd (below). *Save a copy* hands the words over and leaves the entry.
 - **An entry read a while ago** is asked for again inside the transaction that settles it: one its page settled or wrote again meanwhile writes nothing.
-- **When `localStorage` takes no more,** a page's newer words wait in memory, over the older ones it could not replace there, which stay for a window that dies. Both go once the newer are stored.
+- **When `localStorage` takes no more,** a page's newer words wait in memory, over the older ones it could not replace there, which stay for a window that dies. Both go once the newer are stored. A name put aside there stays the same way when a newer one is given, so if the window dies, and the piece has its earlier name back, the older one can be stored.
 - **An odd entry,** whose draft is not a piece that could be stored with its section in it, is never written from: it would break the library, or leave words where no chapter lists them. It stays where it is, stops nothing, and the library offers its words with *Save a copy*.
 - **A split** settles what other pages put aside for the chapter first, then stores what its own page holds once more, so the page's words are the text it splits and the others are kept.
 - **A journal's day not stored yet** opens again as the day its waiting words were put aside for, not as a second day of that date, in a journal never stored too.
@@ -76,6 +84,7 @@ After 5 seconds a save not finished counts as refused: the page says so, and tri
 - **A save takes the page's words only when the store gets to it,** inside its transaction, not when it is asked. So however many wait, none holds an older text. The first to get through stores the newest words, and the others find nothing left to store and write nothing. They can land in any order.
 - **The page does not wait for the stuck save.** It tries again beside it, 5 seconds later, then 10, 20, 40, and every minute from then on, whatever is typed meanwhile. More tries would not get through sooner. An hour of it is about 60 tries, and none holds a copy of the text. Leaving the page, hiding the tab or keeping a moment tries at once. Once one lands, the next is as soon as ever.
 - **When every save is slow but none is stuck,** they do not pile up: the one that waits its turn takes all that was typed until then.
+- **The piece's name is taken in the same instant as the words,** with every name it was written from, by whichever save gets through. A save asked before the page found a name it had not heard of leaves the name alone: the page may hear of that one yet.
 - **An answer can come late.** The page goes by the newest save it knows has landed. An older one's answer changes nothing it believes, though the calm line still says what that save kept.
 - **The line stays until the newest words are stored.** What waits is then tried at once. A window that slept while a save was under way gives its answer one more second before the line shows.
 - **A closed page has finished closing** when none of its saves can write any more, so a split or a removal waits for those that can, and refuses if they take too long. One that never got through can write nothing once the page's words are stored by another. The page does not know when somebody else settled its words, so there it still waits.
@@ -94,5 +103,7 @@ The database and the export stay as they are. A kept moment is a version like an
 - The rule needs no lock to protect words. The lock still decides which words stay on the page.
 - Now and then the Time Machine has one more moment, which is never thinned.
 - A window that wakes up can believe for an instant that it still holds the piece. Its words can then become the text, and the other window's the moment. Both are kept.
-- Names given in the library keep their own way (0010). Two given to one piece at almost the same instant can still end on the older one: closing that would take a date stored with every name.
+- Names given in the library keep their own way (0010). Two given to one piece in two windows, before either hears of the other, can still end on the older one: closing that would take a date stored with every name. An open page can go over a given name it has not heard of; hearing normally takes an instant. One stored that the page's name was not written from is safe for about a second after the page's save finds it. One that the page's name was written from, being the earlier name given back, is gone over at once. Then the name typed there stays, though once the page hears, it shows the given one until it is opened again or a name is typed there. An older name can also stay when it is typed on a page, when that page closes, or loses the piece, before a save of its own finds the older one stored.
+- In a browser without window locks, two pages can both write, and neither hears of a name typed on the other. As with words, the page still open stays, so a name typed there earlier can go over a newer one typed on the other.
+- What is compared is the text or the name itself, not when it was there. So a late save can still go over one brought back, by typing, to exactly what that save was written from: words deleted back to the earlier text, or a name typed back to the earlier one. Then the later try stands, though the writer had undone it.
 - It cannot help where nothing can be stored: a crash in the second before a save, a browser that clears its storage, or a device that refuses both the database and `localStorage` until the tab closes.

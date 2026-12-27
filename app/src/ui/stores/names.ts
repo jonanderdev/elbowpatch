@@ -144,11 +144,10 @@ export const names = {
   keep(piece: Piece, title: string): void {
     put(piece, title)
   },
-  /** The writer names the piece on its page, which stores that itself: a name still waiting here gives way to it. True if one was. */
-  typed(id: string, title: string): boolean {
+  /** The writer names the piece on its page, which stores that itself: a name still waiting here gives way to it. */
+  typed(id: string, title: string): void {
     const now = get(id)
     if (now && now.title !== title) put(now.piece, title)
-    return now !== undefined
   },
   /** The database has it: it goes, and the older ones read with it. False when a newer name came meanwhile, which stays, or when it was gone already. */
   stored(kept: KeptName): boolean {

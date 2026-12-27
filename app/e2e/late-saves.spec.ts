@@ -253,6 +253,40 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
   })
 })
 
+for (const [how, end] of [
+  ['lands late', land],
+  ['fails late', refuse],
+] as const)
+  test(`8. an older name typed on a page since closed, whose save ${how}, does not go over a newer one from the library`, async ({ page }) => {
+    await firstWindow(page)
+    await page.locator('.title').click()
+    await page.keyboard.press('ControlOrMeta+a')
+    // Leaving the text saves by itself: that is done before the save that hangs.
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => {
+      ;(window as unknown as WithLate).late.drop = { what: 'alone', words: 'Older name' }
+    })
+    await page.keyboard.type('Older name')
+    await page.waitForFunction(() => (window as unknown as WithLate).late.hung !== undefined)
+    await page.locator('.head .home').click()
+    await expect(library(page)).toBeVisible()
+    // Another piece opens, so the page is closed, with its save still under way.
+    await write(page, 'Essay')
+    await expect(page.locator('.title')).toBeFocused()
+    await page.locator('.head .home').click()
+    await pieceNamed(page, 'The harbour').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
+    await page.keyboard.type('Newer name')
+    await page.keyboard.press('Enter')
+    await expect(pieceNamed(page, 'Newer name')).toBeVisible()
+    await end(page)
+    await page.waitForTimeout(1000)
+    await page.reload()
+    await expect(pieceNamed(page, 'Newer name')).toBeVisible()
+    await expect(pieceNamed(page, 'Older name')).toHaveCount(0)
+  })
+
 test.describe('9. a save that hangs is said after 5 seconds', () => {
   const said = (page: Page) => page.getByRole('alert')
   const LINE = "Can't save right now. Your words are still here."

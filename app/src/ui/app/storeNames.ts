@@ -1,6 +1,5 @@
 import { type Deps, renameStored } from '../../domain/pieces'
 import { type KeptName, names } from '../stores/names'
-import { unsaved } from '../stores/unsaved'
 
 /**
  * Puts the name kept for a piece into the database, and lets go of it once it is there. Refused, it stays kept and the
@@ -15,8 +14,7 @@ export async function storeName(deps: Deps, kept: KeptName): Promise<boolean> {
       now = names.get(kept.piece.id)
       return now?.title
     })
-    // An older name a closing page left with its words would come back with them.
-    if (now && names.stored(now)) unsaved.renamed(kept.piece)
+    if (now) names.stored(now)
     return true
   } catch {
     names.failed(kept)
