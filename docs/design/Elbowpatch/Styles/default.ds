@@ -462,3 +462,6 @@ spacing.pieces.start: 21
 
 // The far end of the fade under a head: the page colour, fully clear.
 color.page.clear { $default: #f3f3f000, theme.night: #0e0e0e00 }
+
+// The outer corners of the open journal's pages: its board's 14px less the 7px edge, so the edge doesn't thin round the bend.
+radius.page.journal: 7
