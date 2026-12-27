@@ -828,6 +828,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     const readsNewest = (): void => {
       const last = new Map(puts.mock.calls.map(([page, u]) => [page, u.markdown]))
       for (const u of unsaved.all()) {
+        // Every entry the app writes has a draft that could be stored.
+        if (u.odd && !wrong.includes(`an odd entry for ${u.sectionId}`)) wrong.push(`an odd entry for ${u.sectionId}`)
         if (!u.page || !last.has(u.page) || last.get(u.page) === u.markdown) continue
         const says = `what waits for ${u.page} reads "${u.markdown}", and it last put aside "${last.get(u.page)}"`
         if (!wrong.includes(says)) wrong.push(says)

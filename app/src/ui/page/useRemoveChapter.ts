@@ -31,7 +31,7 @@ export async function removeSettled(
   all = false,
 ): Promise<Removed | undefined> {
   await settle(all ? undefined : [sectionId])
-  return removeChapter(deps, pieceId, { sectionId, held: [...held, ...unsaved.of(sectionId).flatMap(heldIn)] })
+  return removeChapter(deps, pieceId, { sectionId, held: [...held, ...unsaved.toSettle(sectionId).flatMap(heldIn)] })
 }
 
 interface Options {

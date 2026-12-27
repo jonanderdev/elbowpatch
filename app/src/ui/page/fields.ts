@@ -88,7 +88,7 @@ export function startsFrom(read: Pick<Opened, 'sectionId' | 'content' | 'updated
   const stored = printOf(read.content)
   return unsaved
     .of(read.sectionId)
-    .filter((u) => !u.page || !openElsewhere.has(u.page))
+    .filter((u) => !u.odd && (!u.page || !openElsewhere.has(u.page)))
     .find((u) => (u.from ? u.from.some((from) => 'print' in from && from.print === stored) : u.at > (read.updatedAt ?? 0)))
 }
 

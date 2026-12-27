@@ -9,7 +9,7 @@ import { thin } from '../../domain/thinning'
 import { startsFrom } from '../page/fields'
 import { removeSettled } from '../page/useRemoveChapter'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
-import { type PutAside, unsaved } from '../stores/unsaved'
+import { copyOf, type PutAside, unsaved } from '../stores/unsaved'
 import { settleAside } from './settle'
 
 // Words put aside are settled through the rule of 0020, as a page's save is: at launch and later. What is checked is
@@ -355,6 +355,67 @@ describe('words put aside for a chapter that has left the book (0020)', () => {
     b.aside('a', '', '')
     await b.settle()
     expect(await b.chapters()).not.toContain(b.third)
+  })
+})
+
+describe('an entry whose draft could not be stored safely (F2)', () => {
+  const full = (id: string, sectionId: string) => ({
+    id,
+    kind: 'book',
+    lang: 'en',
+    createdAt: 1,
+    updatedAt: 1,
+    title: 'A book',
+    outlineId: null,
+    sections: [{ sectionId, title: '' }],
+  })
+  /** Each as someone else left it, for a piece and a section storage has never had. */
+  const odd: [string, (sectionId: string) => unknown][] = [
+    ['with no title', (id) => ({ ...full('odd', id), title: undefined })],
+    ['that does not list the section', (id) => ({ ...full('odd', id), sections: [{ sectionId: 'another', title: '' }] })],
+    ['with no chapters', (id) => ({ ...full('odd', id), sections: undefined })],
+    ['of no kind', (id) => ({ ...full('odd', id), kind: undefined })],
+    ['that is no piece', () => 'odd'],
+  ]
+
+  it.each(odd)('a draft %s: it stays where it is, nothing of it is stored, the library says so, and Save a copy gives its words', async (_, draft) => {
+    const b = await book()
+    const everything = () => b.deps.store.transaction(async (tx) => JSON.stringify([(await tx.pieces()).map((p) => p.id), await tx.working('never stored')]))
+    const before = await everything()
+    const raw = JSON.stringify({
+      piece: draft('never stored'),
+      pieceId: 'odd',
+      sectionId: 'never stored',
+      name: 'Odd.md',
+      markdown: 'Words of an odd entry.',
+      title: null,
+      at: 5,
+    })
+    localStorage.setItem('elbowpatch.unsaved.never stored', raw)
+    b.aside('a', `${START} Typed.`, START)
+
+    await b.settle()
+    await b.settle()
+
+    expect(await everything()).toBe(before)
+    expect(localStorage.getItem('elbowpatch.unsaved.never stored')).toBe(raw)
+    // It hides no other, and stops none.
+    expect(await b.text()).toBe(`${START} Typed.`)
+    const [waits] = unsaved.all()
+    expect(unsaved.all()).toHaveLength(1)
+    expect(unsaved.said(waits!)).toBe(true)
+    expect(copyOf(waits!)).toEqual({ name: 'Odd.md', text: 'Words of an odd entry.\n' })
+    // No page starts from it either.
+    expect(startsFrom({ sectionId: 'never stored', content: '', updatedAt: 0 }, new Set())).toBeUndefined()
+    localStorage.removeItem('elbowpatch.unsaved.never stored')
+  })
+
+  it('a draft that lists the section, for a piece never stored, is stored as before', async () => {
+    const b = await book()
+    leftByVersionBefore({ piece: full('new', 'its chapter') as unknown as Piece, sectionId: 'its chapter', markdown: 'First words.' }, 5)
+    await b.settle()
+    expect((await openPiece(b.deps, 'new'))!.sections.map((c) => c.content)).toEqual(['First words.'])
+    expect(unsaved.all()).toEqual([])
   })
 })
 

@@ -24,7 +24,8 @@ const under = new Set<string>()
  * section opens, and again while any wait, the newest first: dates decide that order and nothing else.
  *
  * Left alone: an entry of a page still open, in this window or another, which settles it by saving; one whose
- * piece another window holds; and one that went, or was written again, since it was read here. A closed page's last save and this do the same by the rule, in either order, and
+ * piece another window holds; one that went, or was written again, since it was read here; and an odd one, whose
+ * draft could not be stored safely (unsaved.ts), which stays for *Save a copy*. A closed page's last save and this do the same by the rule, in either order, and
  * neither keeps the words twice.
  *
  * Refused by storage, an entry stays and the library says so. Never throws. `only`: the entries of these sections.
@@ -35,7 +36,7 @@ export async function settleAside(seams: SettleSeams, only?: string[]): Promise<
   const openElsewhere = await unsaved.openElsewhere()
   for (const u of waiting) {
     // Read a while ago by now: one that went since, or holds other words, is not this copy's to settle.
-    if (!unsaved.still(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
+    if (u.odd || !unsaved.still(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
     under.add(u.key)
     const settling = settle(seams, u).finally(() => under.delete(u.key))
     await settledWithin(settling, WAIT)

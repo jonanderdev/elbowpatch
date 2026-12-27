@@ -48,6 +48,11 @@ export interface Unsaved extends PutAside {
   key: string
   /** The entry as it was read: it is removed only while it still reads so. */
   raw: string
+  /**
+   * Its draft is not a piece that could be stored with this section in it: nothing writes from it, no page starts
+   * from it, and it stays where it is. Its words can still be saved as a copy.
+   */
+  odd?: true
 }
 
 const PREFIX = 'elbowpatch.unsaved.'
@@ -69,15 +74,46 @@ const copied = new Set<string>()
 const listeners = new Set<() => void>()
 let snapshot = read()
 
-/** What an entry says, or nothing when it cannot be read: it is then left where it is, and hides no other. */
+const KINDS: unknown[] = ['book', 'journal', 'essay'] satisfies Piece['kind'][]
+
+/**
+ * Whether a draft could be stored as it is, with the section in it: a piece never stored is written from its entry's
+ * draft alone (0020), and one without a title, or that does not list the section, would break the library or leave
+ * the words where no chapter lists them.
+ */
+function storable(piece: unknown, sectionId: string): piece is Piece {
+  const p = piece as Partial<Piece> | null
+  if (typeof p !== 'object' || p === null || typeof p.id !== 'string' || !KINDS.includes(p.kind) || typeof p.title !== 'string') return false
+  if (typeof p.lang !== 'string' || typeof p.createdAt !== 'number' || typeof p.updatedAt !== 'number' || !Array.isArray(p.sections)) return false
+  const chapters: unknown[] = p.sections
+  const listed = (c: unknown): c is Piece['sections'][number] =>
+    typeof c === 'object' && c !== null && typeof (c as { sectionId?: unknown }).sectionId === 'string' && typeof (c as { title?: unknown }).title === 'string'
+  return chapters.every(listed) && chapters.some((c) => listed(c) && c.sectionId === sectionId)
+}
+
+/**
+ * What an entry says, or nothing when its words cannot be read: it is then left where it is, and hides no other.
+ * One whose words can be read and whose draft could not be stored is `odd`, the one place that is decided.
+ */
 function entryIn(key: string, raw: string | null): Unsaved | undefined {
   if (raw === null) return undefined
   const known = parsed.get(key)
   if (known?.raw === raw) return known
   try {
     const entry = JSON.parse(raw) as Partial<Unsaved> | null
-    if (typeof entry?.piece?.id !== 'string' || typeof entry.sectionId !== 'string' || typeof entry.markdown !== 'string') return undefined
-    const read = { ...entry, pieceId: entry.piece.id, title: entry.title ?? null, at: typeof entry.at === 'number' ? entry.at : 0, key, raw } as Unsaved
+    if (typeof entry?.sectionId !== 'string' || typeof entry.markdown !== 'string') return undefined
+    const draft: unknown = entry.piece
+    const sound = storable(draft, entry.sectionId)
+    const pieceId = sound ? draft.id : typeof entry.pieceId === 'string' ? entry.pieceId : ''
+    const read = {
+      ...entry,
+      pieceId,
+      title: entry.title ?? null,
+      at: typeof entry.at === 'number' ? entry.at : 0,
+      key,
+      raw,
+      ...(sound ? {} : { odd: true }),
+    } as Unsaved
     parsed.set(key, read)
     return read
   } catch {
@@ -200,11 +236,11 @@ export const unsaved = {
    * Whether the library says these words cannot be saved: their page was told so, or settling them was refused
    * here, or the version before left them. Never an entry in the ordinary second before its save lands.
    */
-  said: (u: Unsaved): boolean => (u.refused === true || u.from === undefined || failed.has(markOf(u))) && !copied.has(markOf(u)),
+  said: (u: Unsaved): boolean => (u.refused === true || u.from === undefined || u.odd === true || failed.has(markOf(u))) && !copied.has(markOf(u)),
   /** The piece has a newer name than any typed on its page and waiting here: only the words, and its chapters' titles, still wait. */
   renamed(piece: Pick<Piece, 'id' | 'kind'>): void {
     for (const u of read()) {
-      if (u.pieceId !== piece.id || (piece.kind === 'essay' ? u.title === null : !u.bookTitle)) continue
+      if (u.odd || u.pieceId !== piece.id || (piece.kind === 'essay' ? u.title === null : !u.bookTitle)) continue
       const { key, raw: _, ...entry } = u
       write(key, JSON.stringify(piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
     }
@@ -221,6 +257,8 @@ export const unsaved = {
   },
   /** What every page, in any window, has put aside for a section: the newest first. */
   of: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId),
+  /** Those that may still be written to the section: all but the odd ones, which nothing writes from. */
+  toSettle: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId && !u.odd),
   all: (): Unsaved[] => read(),
 }
 
@@ -232,6 +270,8 @@ export function memoryLost(): void {
 
 /** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. */
 export function copyOf(u: Unsaved): { name: string; text: string } {
+  // An odd entry has no draft to go by: its words alone, under the file name it says, if it says one.
+  if (u.odd) return { name: typeof u.name === 'string' && u.name.trim() ? u.name : 'Words.md', text: `${u.markdown.trimEnd()}\n` }
   const { piece } = u
   const title = (piece.kind === 'essay' ? u.title : u.bookTitle) ?? piece.title
   const chapter = u.titles?.title ?? (piece.kind === 'book' ? u.title : null) ?? piece.sections.find((s) => s.sectionId === u.sectionId)?.title ?? ''

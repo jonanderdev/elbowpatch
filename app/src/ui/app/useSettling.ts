@@ -36,9 +36,9 @@ export function useSettling(o: {
     async (pieceId: string, wanted?: string) => {
       const { deps } = now.current
       let found = await openAt(deps, pieceId, wanted)
-      if (!found || unsaved.of(found.sectionId).length === 0) return found
+      if (!found || unsaved.toSettle(found.sectionId).length === 0) return found
       // Only what someone else left: a page open here settles its own by saving.
-      if (unsaved.of(found.sectionId).some((u) => !unsaved.ofOpenPage(u))) {
+      if (unsaved.toSettle(found.sectionId).some((u) => !unsaved.ofOpenPage(u))) {
         await settle([found.sectionId])
         found = await openAt(deps, pieceId, wanted)
       }
@@ -50,7 +50,7 @@ export function useSettling(o: {
   )
 
   const aside = useUnsaved()
-  const waiting = o.ready && aside.length > 0
+  const waiting = o.ready && aside.some((u) => !u.odd)
   useEffect(() => {
     if (!waiting) return
     let going = false

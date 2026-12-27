@@ -46,7 +46,7 @@ export async function bringSectionBack(seams: BringBackSeams, moment: MomentOf):
     try {
       // Here, past the waits: a closing save that failed leaves its words put aside as it ends.
       await seams.settle([moment.sectionId])
-      if (unsaved.of(moment.sectionId).length > 0) return undefined
+      if (unsaved.toSettle(moment.sectionId).length > 0) return undefined
       const done = await bringBack(seams.deps, seams.pieceId, { ...moment, writes: seams.writes })
       if (!done.changed) unchanged = true
       else result = done

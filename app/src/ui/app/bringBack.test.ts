@@ -328,6 +328,20 @@ describe('words put aside, and what came back', () => {
     expect((await momentsOf(s.deps, s.piece.id, s.sectionId)).map((m) => m.content)).toContain('two, and words a failed save kept')
   })
 
+  it('an odd entry, which nothing will ever write from, does not refuse it, and stays (F2)', async () => {
+    const s = await setup()
+    const { seams } = await s.pageOpen()
+    const raw = JSON.stringify({ piece: { id: s.piece.id }, sectionId: s.sectionId, name: 'Odd.md', markdown: 'Odd words.', title: null, at: Date.now() })
+    localStorage.setItem(`elbowpatch.unsaved.${s.sectionId}`, raw)
+
+    const done = await bringSectionBack(seams, await s.at('one'))
+
+    expect(done?.content).toBe('one')
+    expect(await s.stored()).toBe('one')
+    expect(localStorage.getItem(`elbowpatch.unsaved.${s.sectionId}`)).toBe(raw)
+    localStorage.removeItem(`elbowpatch.unsaved.${s.sectionId}`)
+  })
+
   it('while they cannot be settled, it is refused, and they stay for the page to open with', async () => {
     const s = await setup()
     const { page, seams } = await s.pageOpen()
