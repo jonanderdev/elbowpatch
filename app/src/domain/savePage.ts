@@ -3,7 +3,7 @@
 
 import { countWords } from './markdown'
 import type { Outline, OutlineSection, Piece, Screen, Working } from './model'
-import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt, withoutCounts } from './pieces'
+import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt, sectionIn, withoutCounts } from './pieces'
 import type { Tx } from './ports'
 
 /** What a page holds of its section: its words, and the titles it has a field for. */
@@ -96,6 +96,8 @@ export interface PageSaved {
   kept?: 'words' | 'titles'
   /** The kept moment was there before this save, which wrote none: another save, or the writer, had kept the same words under the same titles. */
   already?: true
+  /** The journal's day this was a save for, when it lists the date under another id than the save's. */
+  day?: string
   /** The chapter had left the book, and this save brought it back: it had been removed, with no words and no title, or rejoined to the one before. */
   back?: 'removed' | 'rejoined'
 }
@@ -117,17 +119,25 @@ export interface PageSaved {
  * A page is compared only on the titles it has a field for. A chapter that has left the book, by being removed or
  * rejoined, comes back when the save holds something new for it, with a kept moment of what it left with and one of
  * what brought it back; otherwise nothing of it is written. Safe to run twice.
+ *
+ * A day is its date: a save for a journal's day not listed, whose date is listed under another id, is a save for the
+ * day listed, by the same rule. A day left empty was never here, and is not.
  */
-export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
+export function savePage(deps: Deps, asked: PageSave): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
-    const { draft, sectionId, holds } = save
+    const { draft, holds } = asked
     const pieceId = draft.id
+    const found = await tx.piece(pieceId)
+    // One left empty was never here (`store`): it is no save for the day listed either.
+    const neverWritten = holds.words === '' && asked.from.every((from) => wordsAre(from, ''))
+    const sectionId = found && !neverWritten ? sectionIn(found, draft, asked.sectionId) : asked.sectionId
+    const save = { ...asked, sectionId }
     const now = async (stored: boolean, both: Pick<PageSaved, 'kept' | 'already'> = {}): Promise<PageSaved> => ({
       piece: await tx.piece(pieceId),
       stored,
       ...both,
+      ...(sectionId === asked.sectionId ? {} : { day: sectionId }),
     })
-    const found = await tx.piece(pieceId)
     if (save.replaced?.()) return now(false)
 
     const listed = found?.sections.find((s) => s.sectionId === sectionId)

@@ -14,6 +14,7 @@ import {
   storedPiece,
   takeMoment,
   withChapter,
+  withDay,
   write,
 } from '../../domain/pieces'
 import type { Store, Tx, WriterLock } from '../../domain/ports'
@@ -24,6 +25,7 @@ import { settleLastSession } from '../app/settleLastSession'
 import { storeName } from '../app/storeNames'
 import { type KeptName, names, named as underName } from '../stores/names'
 import { forgetAside, ownStorage, windowGone } from '../stores/testAside'
+import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
 import { createSaving, type Held, type Saving } from './saving'
 
@@ -81,11 +83,15 @@ interface Landed {
   knew: boolean
   /** What the save answered. */
   answer: { stored: boolean; kept?: string; back?: string }
+  /** Its page never heard this answer: it was run again after, as when the connection drops, or was reported refused. */
+  unheard: boolean
 }
 
 interface DeskPage {
   name: string
   sectionId: string
+  /** In a journal, the day it was opened on. */
+  date?: string | undefined
   openedAt: number
   /** One of its transactions has waited, or was refused: what it holds can be stored late. */
   late: boolean
@@ -127,9 +133,9 @@ let stopHearing: () => void = () => {}
 
 /**
  * A stored book with a moment behind it, and no page open: "One" holding START, with the title page; "Two"; and two
- * chapters with no words and no title, which can be removed.
+ * chapters with no words and no title, which can be removed. Or a stored journal, with two days.
  */
-async function desk() {
+async function desk(kind: 'book' | 'journal' = 'book') {
   let n = 0
   const inner = memoryStore()
   /** Each version written under a book the Time Machine shows otherwise than it stood. */
@@ -199,16 +205,24 @@ async function desk() {
       }),
   }
   const deps: Deps = { store, clock: { now: () => Date.now() }, ids: { next: () => `id${++n}` } }
-  let draft = newPiece(deps, 'book', 'en')
+  let draft = newPiece(deps, kind, 'en')
+  if (kind === 'journal') draft = withDay(deps, draft, '2026-10-04').piece
   const sectionId = draft.sections[0]!.sectionId
   await write(deps, draft, sectionId, START)
-  await renameSection(deps, draft, sectionId, 'One')
+  if (kind === 'book') await renameSection(deps, draft, sectionId, 'One')
   const sectionIds = [sectionId]
-  for (const [words, title] of [
+  if (kind === 'journal') {
+    const second = withDay(deps, (await storedPiece(deps, draft.id))!, '2026-10-05')
+    draft = second.piece
+    await write(deps, draft, second.sectionId, 'The ferry at seven.')
+    sectionIds.push(second.sectionId)
+  }
+  const chapters = [
     ['The ferry at seven.', 'Two'],
     ['', ''],
     ['', ''],
-  ] as const) {
+  ] as const
+  for (const [words, title] of kind === 'book' ? chapters : []) {
     const added = withChapter(deps, (await storedPiece(deps, draft.id))!)
     draft = added.piece
     // An empty chapter is stored by a title, which then goes.
@@ -233,9 +247,11 @@ async function desk() {
       .find((o) => o.createdAt <= at && o.sections.some((c) => c.sectionId === id))
       ?.sections.find((c) => c.sectionId === id)?.title
 
-  async function there(tx: Tx, id: string): Promise<There> {
+  /** `date`: of a journal's page. Its day is the one listed under that date, whatever its id (0020). */
+  async function there(tx: Tx, asked: string, date?: string): Promise<There> {
     const piece = (await tx.piece(draft.id))!
-    const listed = piece.sections.find((c) => c.sectionId === id)
+    const listed = piece.sections.find((c) => c.sectionId === asked) ?? piece.sections.find((c) => date !== undefined && c.title === date)
+    const id = listed?.sectionId ?? asked
     const outlines = await tx.outlinesOf(draft.id)
     return {
       history: (await tx.versionsOf(id)).map((v) => v.content),
@@ -312,18 +328,18 @@ async function desk() {
           const runs = again ? 2 : 1
           again = false
           let result!: Awaited<ReturnType<typeof fn>>
-          let seen: Omit<Landed, 'page' | 'held'> | undefined
+          let seen: Omit<Landed, 'page' | 'held' | 'unheard'> | undefined
           for (let run = 0; run < runs; run++) {
             result = await store.transaction(async (tx) => {
               const openThen = isOpen()
-              const before = await there(tx, me.sectionId)
+              const before = await there(tx, me.sectionId, me.date)
               const answer = await fn(tx)
               // A page's save answers whether its words are stored: nothing else the page asks does.
               const saves = typeof answer === 'object' && answer !== null && 'stored' in answer
               seen = saves
                 ? {
                     before,
-                    after: await there(tx, me.sectionId),
+                    after: await there(tx, me.sectionId, me.date),
                     // Closed while this ran, it may have asked before or after: then its answer says which.
                     open: openThen === isOpen() ? openThen : (answer as Landed['answer']).stored,
                     from,
@@ -333,7 +349,7 @@ async function desk() {
                 : undefined
               return answer
             })
-            if (seen) landed.push({ page: me, held: holds, ...seen })
+            if (seen) landed.push({ page: me, held: holds, unheard: run < runs - 1 || lie, ...seen })
           }
           if (lie) {
             lie = false
@@ -388,9 +404,11 @@ async function desk() {
     const page: DeskPage = {
       name: `page ${pages.length + 1}`,
       sectionId: id,
+      date: kind === 'journal' ? (added ?? found.piece).sections.find((c) => c.sectionId === id)?.title : undefined,
       openedAt: Date.now(),
       late: false,
-      held: { markdown: starts ?? markdown, title, bookTitle, subtitle },
+      // A day's title is its date, which its page has no field for.
+      held: { markdown: starts ?? markdown, title: kind === 'journal' ? null : title, bookTitle, subtitle },
       readOnly: false,
       closed: false,
       dead: false,
@@ -1490,4 +1508,223 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     // And the piece is named, on its pages and in the library.
     expect(named).toBeGreaterThan(1000)
   }, 240_000)
+})
+
+describe('a journal in several windows, whatever the order of typing, saving, hanging, landing late, taking over, closing, settling and relaunching', () => {
+  const TWIN = '2026-10-06'
+  const DATES = ['2026-10-04', '2026-10-05', TWIN, '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10']
+
+  /**
+   * Plays one order of events. A window can open on a day the journal does not have yet, under an id of its own, while
+   * others do the same. `imported`: the journal came with two days of one date, which stay as they are.
+   */
+  async function play(seed: number, steps: number) {
+    const d = await desk('journal')
+    const pick = seeded(seed)
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => pick(1_000_000) / 1_000_000)
+    const puts = vi.spyOn(unsaved, 'put')
+    const anyOf = <T>(all: T[]): T => all[pick(all.length)]!
+    const locks = seed % 3 !== 0
+    const imported = seed % 4 === 0
+    const told: string[] = [locks ? 'one window at a time holds the piece' : 'no window locks: every window writes']
+    const wrong: string[] = []
+    const wrongly = (what: string): void => void (wrong.includes(what) || wrong.push(what))
+    const journal = async (): Promise<Piece> => (await storedPiece(d.deps, d.pieceId))!
+    if (imported) {
+      const piece = await journal()
+      await d.deps.store.transaction(async (tx) => {
+        for (const id of ['twin-1', 'twin-2'])
+          await tx.putWorking({ sectionId: id, pieceId: piece.id, content: `${id}, as it came.`, baseVersionId: null, updatedAt: Date.now() })
+        await tx.putPiece({ ...piece, sections: [...piece.sections, ...['twin-1', 'twin-2'].map((sectionId) => ({ sectionId, title: TWIN }))] })
+      })
+      d.sectionIds.push('twin-1', 'twin-2')
+      await takeMoment(d.deps, d.pieceId)
+      told.push(`the journal came with ${TWIN} twice`)
+    }
+
+    /** Every text each date has had. */
+    const ever = new Map<string, Set<string>>()
+    const { transaction } = d.deps.store
+    d.deps.store.transaction = (fn) =>
+      transaction(async (tx) => {
+        const answer = await fn(tx)
+        const { sections } = (await tx.piece(d.pieceId))!
+        const dates = sections.map((c) => c.title)
+        for (const date of new Set(dates))
+          if (dates.filter((other) => other === date).length > (imported && date === TWIN ? 2 : 1)) wrongly(`the journal has ${date} more than once`)
+        if (dates.join() !== [...dates].sort().join()) wrongly('its days are out of order')
+        if (imported) {
+          // The app opens the first of the two, so nothing ever writes to the other.
+          if (
+            !sections
+              .map((c) => c.sectionId)
+              .join()
+              .includes('twin-1,twin-2')
+          )
+            wrongly('the two days that came with one date moved')
+          if ((await tx.working('twin-2'))?.content !== 'twin-2, as it came.' || (await tx.versionsOf('twin-2')).length !== 1)
+            wrongly('the second of the two days that came with one date was written')
+        }
+        for (const id of d.sectionIds)
+          if (!sections.some((c) => c.sectionId === id) && (await tx.working(id))) wrongly(`words were stored under ${id}, which the journal does not list`)
+        for (const c of sections) ever.set(c.title, (ever.get(c.title) ?? new Set()).add((await tx.working(c.sectionId))?.content ?? ''))
+        return answer
+      })
+
+    let typed = 0
+    let newDays = 0
+    /** A window opens on a day, as openAt does; not always knowing of words that wait for it, as when the small storage did not take them. */
+    const opens = async (): Promise<DeskPage> => {
+      // Often the day another page is on, so two windows have it.
+      const date = d.pages.length > 0 && pick(2) ? anyOf(d.pages.slice(-3)).date! : anyOf(DATES)
+      const waiting = pick(2) ? unsaved.all().find((u) => u.piece.sections.some((c) => c.sectionId === u.sectionId && c.title === date))?.sectionId : undefined
+      const stored = await journal()
+      const { piece, sectionId } = withDay(d.deps, stored, date, waiting)
+      if (!d.sectionIds.includes(sectionId)) d.sectionIds.push(sectionId)
+      const isNew = !stored.sections.some((c) => c.sectionId === sectionId)
+      if (isNew) newDays++
+      const page = await d.open(undefined, sectionId, undefined, piece)
+      told.push(`${page.name} opens on ${date}, ${sectionId}${isNew ? ', new in its draft' : ''}`)
+      return page
+    }
+    const writers = (): DeskPage[] => d.pages.filter((p) => !p.closed && !p.readOnly)
+    await opens()
+    for (let step = 0; step < steps; step++) {
+      const event = pick(20)
+      const writer = anyOf(writers())
+      const any = anyOf(d.pages)
+      if (event < 5) {
+        d.type(writer, { markdown: `${writer.held.markdown} ${writer.name}.${++typed}`.trim() })
+        told.push(`${writer.name} types ${typed}`)
+      } else if (event === 5) {
+        d.type(writer, { markdown: '' })
+        told.push(`${writer.name} empties its page`)
+      } else if (event === 6) {
+        if (writer.held.bookTitle === null) continue
+        d.typeName(writer, `Name ${++typed}`)
+        told.push(`${writer.name} names the journal`)
+      } else if (event < 10) {
+        const ms = anyOf([0, 300, 1000, 3000, 6000, 400_000])
+        await d.later(ms)
+        told.push(`${ms} ms pass`)
+      } else if (event === 10) {
+        any.hold()
+        told.push(`${any.name}'s saves hang`)
+      } else if (event === 11) {
+        any.land()
+        await d.later(0)
+        told.push(`${any.name}'s saves land`)
+      } else if (event === 12) {
+        const how = anyOf(['refuseOnceLanded', 'refuseNext', 'twice'] as const)
+        any[how]()
+        told.push(`${any.name}: ${how}`)
+      } else if (event < 16) {
+        // Another window opens the journal, and with locks takes it.
+        if (locks) {
+          if (pick(2)) void writer.saving.flush().catch(() => {})
+          if (pick(2)) await d.later(0)
+          writer.readOnly = true
+        }
+        await opens()
+      } else if (event === 16) {
+        d.close(writer)
+        told.push(`${writer.name} is closed`)
+        if (pick(2)) await d.later(anyOf([0, 1500]))
+        await opens()
+      } else if (event < 19) {
+        await d.settle()
+        told.push('what is put aside is settled')
+      } else if (pick(2)) {
+        await d.relaunch()
+        told.push('every window is gone, unheard, and the app is launched again')
+        await opens()
+      }
+    }
+    for (const page of d.pages) page.land()
+    await d.later(30_000)
+    for (const page of writers()) d.close(page)
+    await d.later(30_000)
+    await d.relaunch()
+    for (const u of unsaved.all()) wrong.push(`still put aside after the last launch: "${u.markdown}"`)
+
+    // What each save should have done to its day, by the table in 0020: the day is the one of its page's date.
+    const owed: { date: string; words: string; why: string }[] = []
+    let met = 0
+    /** Days where a save kept words and its page never heard the answer: it then finds its own words, and may say nothing. */
+    const unheard = new Set<string>()
+    for (const [i, { page, held, before, after, open, from, answer, unheard: never }] of d.landed.entries()) {
+      const say = (what: string): void => void wrong.push(`save ${i}, of ${page.name} on ${page.date}: ${what}`)
+      const mine = held.markdown
+      const knew = from.some((f) => f.words === before.words) || mine === before.words
+      // Left empty, a day the journal has under another id was never here: that one is not its page's to change.
+      const neverHere = !before.chapters.split(' ').includes(page.sectionId) && mine === '' && from.every((f) => f.words === '')
+      const both = before.listed && !knew && !neverHere
+      const text = !before.listed || (knew && !neverHere) || (both && open) ? mine : before.words
+      if (after.listed !== (before.listed || mine !== '')) say(after.listed ? 'made a day with no words' : 'did not join its day')
+      if (after.words !== text) say(`left "${after.words}", not "${text}"`)
+      if (!both && (after.kept !== before.kept || answer.kept)) say(`kept a moment with nothing to keep apart: found "${before.words}", held "${mine}"`)
+      if (both && after.kept > before.kept + 1) say('kept more than one moment')
+      if (both) {
+        met++
+        if (never) unheard.add(page.date!)
+        owed.push({ date: page.date!, words: open ? before.words : mine, why: `save ${i}, of ${page.name}` })
+      }
+    }
+    // Settling goes over a day's text only with words written from it.
+    const asides = puts.mock.calls.map(([page, u]) => ({ page, ...u, date: u.piece.sections.find((c) => c.sectionId === u.sectionId)!.title }))
+    for (const { from, to, listed } of d.settledOver)
+      if (listed && !asides.some((a) => a.markdown === to && a.from?.some((f) => 'print' in f && f.print === printOf(from))))
+        wrong.push(`settling went over "${from}" with "${to}", which was not written from it`)
+
+    /** Which days hold words kept beside others: each has a line to say, and no other day does. */
+    const { sections } = await journal()
+    const said = new Set(toSay.all().map((t) => t.sectionId))
+    for (const { sectionId, title } of sections) {
+      const kept = (await d.versions(sectionId)).filter((v) => v.kept && !blank(v.content))
+      const says = said.delete(sectionId)
+      if (kept.length === 0 && says) wrong.push(`a line says ${title} has other words kept, and it has none`)
+      if (kept.length > 0 && !says && !unheard.has(title)) wrong.push(`${title} has ${kept.length} kept moments, and nothing says so`)
+    }
+    for (const id of said) wrong.push(`a line waits for ${id}, which the journal does not list`)
+
+    // What each page last put aside was its day's text at some time, or is a moment kept for good.
+    for (const a of new Map(asides.map((a) => [a.page, a])).values())
+      if (!blank(a.markdown) && !ever.get(a.date)?.has(a.markdown)) owed.push({ date: a.date, words: a.markdown, why: `put aside by ${a.page}` })
+    random.mockRestore()
+    puts.mockRestore()
+    vi.setSystemTime(Date.now() + 800 * DAY)
+    await takeMoment(d.deps, d.pieceId)
+    await thin(d.deps)
+    const lost: string[] = []
+    for (const o of owed) {
+      const day = withDay(d.deps, await journal(), o.date).sectionId
+      if (o.words !== (await d.text(day)) && !(await d.kept(day)).includes(o.words)) lost.push(`"${o.words}" of ${o.date}, ${o.why}`)
+    }
+    return {
+      told,
+      wrong,
+      lost,
+      met,
+      newDays,
+      saves: d.landed.length,
+      elsewhere: d.landed.filter((l) => l.before.listed && !l.before.chapters.split(' ').includes(l.page.sectionId)).length,
+    }
+  }
+
+  it('it never has a date twice, and no day’s words are lost, or said to be kept where they are not', async () => {
+    const total = { saves: 0, met: 0, newDays: 0, elsewhere: 0 }
+    for (let seed = 1; seed <= 400; seed++) {
+      const run = await play(seed, 50)
+      const failed = run.wrong.length + run.lost.length > 0
+      expect({ seed, wrong: run.wrong, lost: run.lost, ...(failed ? { told: run.told } : {}) }).toEqual({ seed, wrong: [], lost: [] })
+      for (const what of ['saves', 'met', 'newDays', 'elsewhere'] as const) total[what] += run[what]
+      forgetAside()
+      for (const kept of names.all()) names.stored(kept)
+    }
+    // The orders played do reach the rule: two windows have a new day of one date, and what they wrote meets there.
+    expect(total.saves).toBeGreaterThan(2000)
+    expect(total.newDays).toBeGreaterThan(400)
+    expect(total.elsewhere).toBeGreaterThan(100)
+    expect(total.met).toBeGreaterThan(100)
+  }, 120_000)
 })

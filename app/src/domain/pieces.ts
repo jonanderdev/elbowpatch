@@ -132,6 +132,17 @@ export function neverStored(draft: Piece): Piece {
   return { ...draft, sections: draft.sections.slice(0, 1) }
 }
 
+/**
+ * The section a page's or a draft's section is in the piece as stored: itself, but for a journal's day not listed
+ * whose date is listed under another id. A day is its date (0020), so it is the day listed: with two of one date, as an
+ * imported journal can have, the one `withDay` opens.
+ */
+export function sectionIn(stored: Piece, draft: Piece, sectionId: string): string {
+  if (stored.kind !== 'journal' || stored.sections.some((s) => s.sectionId === sectionId)) return sectionId
+  const date = draft.sections.find((s) => s.sectionId === sectionId)?.title
+  return stored.sections.find((s) => s.title === date)?.sectionId ?? sectionId
+}
+
 /** The piece as stored, with the page's open section where it will join: what Contents lists. */
 export function withOpenSection(stored: Piece, draft: Piece, sectionId: string): Piece {
   return { ...stored, sections: joined(stored, draft, sectionId) }

@@ -893,3 +893,159 @@ describe('the open page of the window that holds the piece, finding other words 
     expect((await b.versions()).length).toBe(before)
   })
 })
+
+describe('a journal’s day it does not list, whose date it has under another id (#179)', () => {
+  const TODAY = '2026-10-05'
+  const LISTED = 'Rain on the quay.'
+  const LATE = 'Fog, and no ferry.'
+
+  /** A journal of two days, the later one holding `listed`, and a page that was opened on that date before the journal had it. */
+  async function journal(s: Setup, listed = LISTED) {
+    const first = withDay(s.deps, newPiece(s.deps, 'journal', 'en'), '2026-10-04')
+    await write(s.deps, first.piece, first.sectionId, START)
+    const before = (await storedPiece(s.deps, first.piece.id))!
+    const mine = withDay(s.deps, before, TODAY)
+    const theirs = withDay(s.deps, before, TODAY)
+    await write(s.deps, theirs.piece, theirs.sectionId, 'x')
+    if (listed !== 'x') await write(s.deps, theirs.piece, theirs.sectionId, listed)
+    await takeMoment(s.deps, before.id)
+    s.clock.pass(MIN)
+    const day = theirs.sectionId
+    const piece = async () => (await storedPiece(s.deps, before.id))!
+    const text = async (id = day) => (await openPiece(s.deps, before.id))!.sections.find((c) => c.sectionId === id)?.content
+    const kept = async (id = day) => (await momentsOf(s.deps, before.id, id)).filter((m) => m.kept).map((m) => m.content)
+    const save = (words: string, more: Partial<PageSave> = {}) =>
+      savePage(s.deps, { draft: mine.piece, sectionId: mine.sectionId, holds: { words }, from: [{ words: '' }], open: () => true, ...more })
+    const late = (words: string, more: Partial<PageSave> = {}) => save(words, { open: () => false, ...more })
+    return { first: first.sectionId, mine: mine.sectionId, draft: mine.piece, day, piece, text, kept, save, late }
+  }
+  const dates = (piece: Piece): string[] => piece.sections.map((c) => c.title)
+
+  it('put aside, or landing late, are a kept moment of the day listed: its text stays, and the date is there once', async () => {
+    const s = setup()
+    const j = await journal(s)
+    expect(await j.late(LATE)).toMatchObject({ stored: false, kept: 'words', day: j.day })
+    expect(await j.text()).toBe(LISTED)
+    expect(await j.kept()).toEqual([LATE])
+    expect(dates(await j.piece())).toEqual(['2026-10-04', TODAY])
+    // Run twice, it changes nothing more.
+    const once = await dump(s.store)
+    expect(await j.late(LATE)).toMatchObject({ stored: false, kept: 'words', already: true, day: j.day })
+    expect(await dump(s.store)).toEqual(once)
+    // Nothing is left under the other id.
+    expect(await s.store.transaction((tx) => tx.working(j.mine))).toBeUndefined()
+  })
+
+  it('are its text when that day is empty, and nothing is written when it has the same words', async () => {
+    const s = setup()
+    const j = await journal(s, '')
+    expect(await j.late(LATE)).toMatchObject({ stored: true, day: j.day })
+    expect(await j.text()).toBe(LATE)
+    expect(await j.kept()).toEqual([])
+    const once = await dump(s.store)
+    expect(await j.late(LATE)).toMatchObject({ stored: true, day: j.day })
+    expect(await dump(s.store)).toEqual(once)
+    expect(dates(await j.piece())).toEqual(['2026-10-04', TODAY])
+  })
+
+  it('from the open page stay the text, what was stored is a kept moment, and the page goes on saving there', async () => {
+    const s = setup()
+    const j = await journal(s)
+    expect(await j.save(LATE)).toMatchObject({ stored: true, kept: 'words', day: j.day })
+    expect(await j.text()).toBe(LATE)
+    expect(await j.kept()).toEqual([LISTED])
+    for (const [words, from] of [
+      [`${LATE} Then it came.`, LATE],
+      ['', `${LATE} Then it came.`],
+      ['Again.', ''],
+    ] as const) {
+      s.clock.pass(MIN)
+      const saved = await j.save(words, { from: [{ words: from }] })
+      expect(saved).toMatchObject({ stored: true, day: j.day })
+      expect(saved.kept).toBeUndefined()
+      expect(await j.text()).toBe(words)
+    }
+    expect(await j.kept()).toEqual([LISTED])
+    expect(dates(await j.piece())).toEqual(['2026-10-04', TODAY])
+  })
+
+  it.each([true, false])(
+    'a day left empty was never here: its page stores the journal’s name alone, and nothing of the day listed (open: %s)',
+    async (open) => {
+      const s = setup()
+      const j = await journal(s)
+      const saved = await j.save('', { open: () => open, name: named('Dream journal', 'Journal'), pages: { screen: 'phone', count: 1 } })
+      expect(saved).toMatchObject({ stored: true, piece: { title: 'Dream journal' } })
+      expect(saved.kept).toBeUndefined()
+      expect(await j.text()).toBe(LISTED)
+      expect(await j.kept()).toEqual([])
+      expect((await j.piece()).pages).toBeUndefined()
+    },
+  )
+
+  it('a try reported as refused that landed there is no other words, also once its page is emptied', async () => {
+    const s = setup()
+    const j = await journal(s, '')
+    await j.save(LATE)
+    await j.save('', { from: [{ words: '' }, { words: LATE }] })
+    expect(await j.text()).toBe('')
+    expect(await j.kept()).toEqual([])
+  })
+
+  it('leaves an imported journal’s two days of one date as they are, and each is saved as before', async () => {
+    const s = setup()
+    const j = await journal(s)
+    const twin = 'twin'
+    const before = await j.piece()
+    await s.store.transaction(async (tx) => {
+      await tx.putPiece({ ...before, sections: [...before.sections, { sectionId: twin, title: TODAY }] })
+      await tx.putWorking({ sectionId: twin, pieceId: before.id, content: 'The other one.', baseVersionId: null, updatedAt: 0 })
+    })
+    const listed = (await j.piece()).sections
+    // Each under its own id.
+    const own = await savePage(s.deps, {
+      draft: await j.piece(),
+      sectionId: twin,
+      holds: { words: 'The other one. And on.' },
+      from: [{ words: 'The other one.' }],
+      open: () => false,
+    })
+    expect(own.stored).toBe(true)
+    expect(own.day).toBeUndefined()
+    expect(await j.text(twin)).toBe('The other one. And on.')
+    expect(await j.text()).toBe(LISTED)
+    // Words for a third go to the one the app opens for that date.
+    const opens = withDay(s.deps, await j.piece(), TODAY).sectionId
+    expect((await j.late(LATE)).day).toBe(opens)
+    expect(await j.kept(opens)).toEqual([LATE])
+    expect(await j.kept(twin)).toEqual([])
+    expect(await j.text(twin)).toBe('The other one. And on.')
+    expect(await j.text()).toBe(LISTED)
+    expect((await j.piece()).sections).toEqual(listed)
+  })
+
+  it('a date the journal does not have joins it in its place, as before', async () => {
+    const s = setup()
+    const j = await journal(s)
+    const other = withDay(s.deps, await j.piece(), '2026-10-01')
+    const saved = await savePage(s.deps, { draft: other.piece, sectionId: other.sectionId, holds: { words: LATE }, from: [{ words: '' }], open: () => false })
+    expect(saved).toMatchObject({ stored: true })
+    expect(saved.day).toBeUndefined()
+    expect(dates(await j.piece())).toEqual(['2026-10-01', '2026-10-04', TODAY])
+  })
+
+  it('two chapters of one title are two chapters', async () => {
+    const s = setup()
+    const b = await book(s)
+    const added = withChapter(s.deps, b.piece)
+    const saved = await savePage(s.deps, {
+      draft: added.piece,
+      sectionId: added.sectionId,
+      holds: { words: 'New.', title: 'One' },
+      from: [{ words: '', title: '' }],
+      open: () => true,
+    })
+    expect(saved.piece!.sections).toHaveLength(3)
+    expect(await b.text()).toBe(START)
+  })
+})

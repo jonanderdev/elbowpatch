@@ -54,10 +54,11 @@ export function useSettling(o: {
     async (pieceId: string, wanted?: string) => {
       const { deps } = now.current
       let found = await openAt(deps, pieceId, wanted)
-      if (!found || unsaved.toSettle(found.sectionId).length === 0) return found
+      const waiting = found ? unsaved.waitingIn(found.piece, found.sectionId) : []
+      if (waiting.length === 0) return found
       // Only what someone else left: a page open here settles its own by saving.
-      if (unsaved.toSettle(found.sectionId).some((u) => !unsaved.ofOpenPage(u))) {
-        await settle([found.sectionId])
+      if (waiting.some((u) => !unsaved.ofOpenPage(u))) {
+        await settle([...new Set(waiting.map((u) => u.sectionId))])
         found = await openAt(deps, pieceId, wanted)
       }
       // What could not be settled, or is this window's own, starts the page if it was written from what is stored.

@@ -309,7 +309,7 @@ describe('words put aside, and what came back', () => {
     expect(done?.content).toBe('one')
     expect(unsaved.all()).toEqual([])
     expect(await kept(s)).toEqual(['two, and words a failed save kept'])
-    expect(startsFrom({ sectionId: s.sectionId, content: 'one', updatedAt: done!.updatedAt }, new Set())).toBeUndefined()
+    expect(startsFrom({ piece: s.piece, sectionId: s.sectionId, content: 'one', updatedAt: done!.updatedAt }, new Set())).toBeUndefined()
     expect(await s.stored()).toBe('one')
   })
 

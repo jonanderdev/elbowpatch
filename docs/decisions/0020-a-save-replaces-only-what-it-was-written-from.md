@@ -23,6 +23,14 @@ When both are kept, the page the writer has open, in the window that holds the p
 - A chapter that has left the book comes back when something new arrives for it: see below.
 - The page says so once, with a calm line: "Other words from this chapter are kept in the Time Machine."
 
+### A day is its date
+*Added 2026-12-27.* Two windows can each open a journal on a day it does not have yet, each under an id of its own. A save for a day the journal does not list, whose date it lists under another id, is a save for the day listed, from an open page, a closed one or words put aside. The table then decides: the words were written from an empty day, so they become the text if that day is empty, and otherwise both are kept. The date is never there twice.
+
+- **The open page is that day from then on.** It goes on saving there, keeps no moment at each save, and shows and looks back at the day listed. The line about other words is said there.
+- **A day left empty was never here,** as before: its page, or a name typed on it, changes nothing of the day listed.
+- **A day listed under its own id** is saved as ever, also in an imported journal with two days of one date. Those two stay as they are, and words for a third go to the one the app opens for that date.
+- **A lost day** (0010) is another case: nothing says what its words were written from, so they go to the end of that day's text.
+
 ### The piece's name
 *Added 2026-12-27.* A name typed on a page goes by the first two rows, on its own: it replaces only a name it was written from, whatever becomes of the words saved with it, and whoever saves it. Over any other name it is not written, and no moment is kept for it: names are stored letter by letter, and from two places, so keeping both would make a moment for each race.
 

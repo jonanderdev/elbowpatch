@@ -242,6 +242,48 @@ test('a letter typed on a new day and taken back, then a pause: what is written 
   expect(await storedDays(page)).toEqual([...Object.keys(DAYS), '2026-10-30'])
 })
 
+test('a day the journal has got under another id since the page opened: the page is that day, listed once, and what was there is kept', async ({ page }) => {
+  await openJournal(page)
+  // Stored by something this window does not hear of.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction(['pieces', 'working'], 'readwrite')
+          const pieces = tx.objectStore('pieces')
+          pieces.get('journal').onsuccess = (e) => {
+            const piece = (e.target as IDBRequest).result
+            pieces.put({ ...piece, sections: [...piece.sections, { sectionId: 'theirs', title: '2026-10-30' }], words: { ...piece.words, theirs: 4 } })
+          }
+          tx.objectStore('working').put({ sectionId: 'theirs', pieceId: 'journal', content: 'Rain on the quay.', baseVersionId: null, updatedAt: 1 })
+          tx.oncomplete = () => {
+            db.close()
+            done()
+          }
+        }
+      }),
+  )
+  await page.locator('.body').click()
+  await page.keyboard.type('Fog, and no')
+  await saved(page, 'Fog, and no')
+  await expect(page.getByText('Other words from this day are kept in the Time Machine.')).toBeVisible()
+  // The page is the same one: the caret is where it was.
+  await page.keyboard.type(' ferry.')
+  await saved(page, 'Fog, and no ferry.')
+  await expect(page.locator('.body')).toHaveText('Fog, and no ferry.')
+  await expect(page.locator('.title')).toHaveText('Friday 30 October')
+  expect(await storedDays(page)).toEqual([...Object.keys(DAYS), '2026-10-30'])
+  if (!phone(page)) {
+    await expect(rail(page).getByRole('button', { name: /^Today/ })).toHaveCount(1)
+    await expect(rail(page).locator('[aria-current="true"]')).toHaveCount(1)
+  }
+  // The Time Machine opens on that day, at the newest moment that differs from now: the other words.
+  await page.keyboard.press('ControlOrMeta+Alt+z')
+  await expect(page.locator('.time-machine .body')).toHaveText('Rain on the quay.')
+})
+
 test('days still to come cannot be opened; today can', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)

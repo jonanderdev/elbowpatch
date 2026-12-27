@@ -666,8 +666,10 @@ describe('reshaping behind a page still closing', () => {
     expect(await here.saving.reshape(b.rejoin(AFTER))).toBe(false)
     expect(await b.texts()).toEqual([BEFORE, AFTER])
 
-    const { sections } = (await openPiece(b.deps, b.piece.id))!
-    expect(startsFrom({ sectionId: b.first, content: sections[0]!.content, updatedAt: sections[0]!.updatedAt }, new Set())?.markdown).toBe(`${BEFORE} Typed.`)
+    const { piece, sections } = (await openPiece(b.deps, b.piece.id))!
+    expect(startsFrom({ piece, sectionId: b.first, content: sections[0]!.content, updatedAt: sections[0]!.updatedAt }, new Set())?.markdown).toBe(
+      `${BEFORE} Typed.`,
+    )
   })
 
   it('every closing page counts, not only the last', async () => {
