@@ -18,7 +18,7 @@ import {
   write,
 } from '../../domain/pieces'
 import type { Store, Tx, WriterLock } from '../../domain/ports'
-import { printOf } from '../../domain/savePage'
+import { printOf, type WrittenFrom } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
 import { settleAside } from '../app/settle'
 import { STUCK } from '../app/settled'
@@ -27,11 +27,11 @@ import { storeName } from '../app/storeNames'
 import { type KeptName, names, named as underName } from '../stores/names'
 import { forgetAside, ownStorage, windowGone } from '../stores/testAside'
 import { toSay } from '../stores/toSay'
-import { unsaved } from '../stores/unsaved'
+import { type PutAside, unsaved } from '../stores/unsaved'
 import { createSaving, type Held, type Saving } from './saving'
 
 /** What the check is told of a page's saves: that one is asked, and what it takes once the store gets to it. */
-const asks = vi.hoisted(() => ({ asking: false, takes: undefined as ((words: string | undefined) => void) | undefined }))
+const asks = vi.hoisted(() => ({ asking: false, takes: undefined as ((words: string | undefined, named: boolean) => void) | undefined }))
 vi.mock('../../domain/savePage', async (original) => {
   const real = await original<typeof import('../../domain/savePage')>()
   const savePage: typeof real.savePage = (deps, asked) => {
@@ -41,7 +41,7 @@ vi.mock('../../domain/savePage', async (original) => {
       ...asked,
       reached() {
         const takes = asked.reached()
-        asks.takes?.(takes?.holds.words)
+        asks.takes?.(takes?.holds.words, takes?.name !== undefined)
         return takes
       },
     })
@@ -126,6 +126,10 @@ interface DeskPage {
   late: boolean
   held: Held
   readOnly: boolean
+  /** The names it has put words aside under: a new one each time it let go of some. */
+  asides: string[]
+  /** What it let go of as it last lost the piece: anyone's to settle, its own late saves too. */
+  letGo: { held: Held; name: string } | null
   closed: boolean
   /** It has closed and finished, so it hears of no name given from then on. */
   gone: boolean
@@ -192,7 +196,21 @@ const isHeld = (page: DeskPage, held: Held | null): boolean => held !== null && 
 const seenBy = (page: { held: Held }, t: Compared): string => JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
 const compared = (held: Held): Compared => ({ words: held.markdown, title: held.title, subtitle: held.subtitle })
 const heldBy = (page: { held: Held }, held: Held): string => seenBy(page, compared(held))
+const asCompared = (f: WrittenFrom): Compared => ({
+  words: 'print' in f ? (texts.get(f.print) ?? f.print) : f.words,
+  title: f.title ?? null,
+  subtitle: f.subtitle ?? null,
+})
 const blank = (text: string): boolean => text.trim() === ''
+
+/** What a page put aside last under a name, from the calls to `unsaved.put`. */
+const lastPut = new Map<string, PutAside>()
+/** Every text a page has held or the store has had, by its fingerprint: what is put aside says no more of what it was written from. */
+const texts = new Map<string, string>()
+const seenText = (words: string): string => {
+  texts.set(printOf(words), words)
+  return words
+}
 
 /** The desk before no longer hears of names given. */
 let stopHearing: () => void = () => {}
@@ -277,6 +295,24 @@ async function desk(kind: 'book' | 'journal' = 'book') {
   await write(deps, draft, sectionId, START)
   if (kind === 'book') await renameSection(deps, draft, sectionId, 'One')
   const sectionIds = [sectionId]
+  // Every name words are put aside under, by the page that has it, and what was put there last.
+  const namesPages: { now: string[] } = { now: [] }
+  lastPut.clear()
+  texts.clear()
+  // The desk before may have left its own.
+  vi.mocked(unsaved.opened).mockRestore?.()
+  vi.mocked(unsaved.put).mockRestore?.()
+  const { opened, put } = unsaved
+  vi.spyOn(unsaved, 'opened').mockImplementation((as) => {
+    const name = opened(as)
+    namesPages.now.push(name)
+    return name
+  })
+  vi.spyOn(unsaved, 'put').mockImplementation((page, u, at) => {
+    lastPut.set(page, u)
+    seenText(u.markdown)
+    put(page, u, at)
+  })
   if (kind === 'journal') {
     const second = withDay(deps, (await storedPiece(deps, draft.id))!, '2026-10-05')
     draft = second.piece
@@ -322,7 +358,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
     return {
       history: (await tx.versionsOf(id)).map((v) => v.content),
       titles: outlines.flatMap((o) => o.sections.filter((c) => c.sectionId === id).map((c) => c.title)),
-      words: (await tx.working(id))?.content ?? '',
+      words: seenText((await tx.working(id))?.content ?? ''),
       title: listed?.title ?? titleIn(outlines, id) ?? '',
       subtitle: piece.subtitle ?? '',
       listed: !!listed,
@@ -412,12 +448,16 @@ async function desk(kind: 'book' | 'journal' = 'book') {
           let seen: Omit<Landed, 'page' | 'held' | 'unheard'> | undefined
           /** What the page held as the store got to it, as it compares. */
           interface Took {
+            /** It had the page's name too, if one waited. */
+            named: boolean
             raw: Held
             holds: Held
             from: Compared[]
             turn: number
             /** How many names it had heard given. */
             given: number
+            /** It settles what its page let go of. */
+            settles?: true
           }
           let took: Took | undefined
           const mine: DeskPage['tried'] = []
@@ -434,11 +474,31 @@ async function desk(kind: 'book' | 'journal' = 'book') {
               const openThen = isOpen()
               const before = await there(tx, me.sectionId, me.date)
               took = undefined as Took | undefined
-              asks.takes = (words) => {
+              asks.takes = (words, itsNameToo) => {
                 if (me.held.subtitle !== me.notTaken) me.notTaken = null
                 const holds = me.notTaken === null ? me.held : { ...me.held, subtitle: null }
                 const turn = ++me.turns
                 const isStored = seenBy({ held: holds }, me.read) === heldBy({ held: holds }, holds)
+                const gone = me.readOnly ? me.letGo : null
+                if (gone) {
+                  // It settles what it let go of, if that still waits, by what that says it was written from.
+                  if (words === undefined) {
+                    if (unsaved.of(me.sectionId).some((u) => u.page === gone.name))
+                      misstamped.push(`${me.name} left "${gone.held.markdown}" waiting, and could store it`)
+                    return
+                  }
+                  if (words !== gone.held.markdown) misstamped.push(`${me.name} stored "${words}", and had let go of "${gone.held.markdown}"`)
+                  took = {
+                    named: itsNameToo,
+                    raw: gone.held,
+                    holds: gone.held,
+                    from: lastPut.get(gone.name)!.from!.map(asCompared),
+                    turn,
+                    given: me.given,
+                    settles: true,
+                  }
+                  return
+                }
                 if (words === undefined) {
                   // Typed back to what is stored in a window that has lost the piece since: nothing waits there.
                   if (!isHeld(me, me.kept) && ((me.typedNow && !me.readOnly) || !isStored))
@@ -448,7 +508,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
                 }
                 if (words !== me.held.markdown) misstamped.push(`${me.name} stored "${words}" while it held "${me.held.markdown}"`)
                 if (isHeld(me, me.kept)) misstamped.push(`${me.name} stored again what was kept already`)
-                took = { raw: me.held, holds, from: [me.read, ...me.tried.map((t) => t.holds)], turn, given: me.given }
+                took = { named: itsNameToo, raw: me.held, holds, from: [me.read, ...me.tried.map((t) => t.holds)], turn, given: me.given }
                 const given = { turn, holds: compared(holds), refused: false }
                 mine.push(given)
                 me.tried.push(given)
@@ -500,7 +560,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
           const last = landed.findLast((l) => l.page === me && l.held === took?.holds && l.answer === seen?.answer)
           if (last) last.unheard = false
           // One before the newest it knows to have landed tells it nothing.
-          if (!seen || !took || took.turn < me.landed) return result
+          if (!seen || !took || took.settles || took.turn < me.landed) return result
           me.landed = took.turn
           const { turn, holds } = took
           // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
@@ -513,7 +573,9 @@ async function desk(kind: 'book' | 'journal' = 'book') {
             // Another name was there, which the page had not heard of: the one typed on it waits, for a next save.
             const nameWaits = isOpen() && !me.closed && me.itsName && took.given === me.given && took.raw.bookTitle !== seen.named
             if (last && nameWaits) last.owes = true
-            me.kept = seen.answer.stored || nameWaits ? null : took.raw
+            // One asked before the page found that name leaves its own alone: it waits, though the page has closed since.
+            const nameLeft = !took.named && me.itsName && took.raw.bookTitle !== null
+            me.kept = seen.answer.stored || nameWaits || nameLeft ? null : took.raw
             // Told that its name is stored, it has none that waits.
             if (me.held.bookTitle === seen.named) me.itsName = false
             if (!nameWaits && me.typedNow && typedOf(me.typedNow) === typedOf(took.raw)) me.typedNow = null
@@ -577,6 +639,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
     const bookTitle = titlePage ? found.piece.title : null
     const subtitle = titlePage ? (found.piece.subtitle ?? '') : null
     const g = gate(() => page)
+    namesPages.now = []
     const page: DeskPage = {
       name: `page ${pages.length + 1}`,
       sectionId: id,
@@ -586,6 +649,8 @@ async function desk(kind: 'book' | 'journal' = 'book') {
       // A day's title is its date, which its page has no field for.
       held: { markdown: starts ?? markdown, title: kind === 'journal' ? null : title, bookTitle, subtitle },
       readOnly: false,
+      asides: [],
+      letGo: null,
       closed: false,
       gone: false,
       dead: false,
@@ -625,6 +690,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
         closing,
       }),
     }
+    page.asides = namesPages.now
     pages.push(page)
     // As the page takes a name given elsewhere (Page, takeName). Closed, its saving hears of it by itself.
     names.onGiven((k) => {
@@ -650,6 +716,26 @@ async function desk(kind: 'book' | 'journal' = 'book') {
     page.heldAt = Date.now()
     page.typedNow = page.held
     page.saving.touch()
+  }
+  /** Another window has taken the piece, and the page hears of it: it stays open, and lets go of what it put aside. */
+  const lose = (page: DeskPage): void => {
+    if (page.readOnly || page.closed) return
+    page.readOnly = true
+    const name = page.asides.at(-1)!
+    namesPages.now = page.asides
+    page.saving.lost()
+    // Whatever was typed last is put aside by now, or is what is stored.
+    page.typedNow = null
+    if (page.asides.at(-1) === name) return
+    page.letGo = { held: page.held, name }
+    // Whoever settles it may make it the text, and nothing of it waits for the page any more.
+    page.tried = [...page.tried, { turn: ++page.turns, holds: compared(page.held), refused: false }].map((t) => ({ ...t, refused: false }))
+    page.kept = page.held
+    page.itsName = false
+  }
+  /** It writes the piece again, in place. */
+  const regain = (page: DeskPage): void => {
+    page.readOnly = false
   }
   /** The page is closed, as when the writer leaves it: its last save is started, and not waited for. */
   const close = (page: DeskPage): Promise<void> => {
@@ -745,7 +831,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
   const settledOver: { sectionId: string; from: string; to: string; listed: boolean; waited: boolean }[] = []
   /** What settling wrote from an entry that no longer waited as it wrote. */
   const stale: string[] = []
-  const texts = async (tx: Tx): Promise<Map<string, string>> => {
+  const textsNow = async (tx: Tx): Promise<Map<string, string>> => {
     const now = new Map<string, string>()
     for (const id of sectionIds) now.set(id, (await tx.working(id))?.content ?? '')
     return now
@@ -757,7 +843,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
       const answer = await fn(tx)
       const name = (await tx.piece(draft.id))?.title
       if (name !== undefined && name !== everNamed.at(-1)?.name) everNamed.push({ name, at: Date.now(), givenBefore, givenBy: given.length })
-      for (const [id, words] of await texts(tx)) everText.set(id, (everText.get(id) ?? new Set()).add(words))
+      for (const [id, words] of await textsNow(tx)) everText.set(id, (everText.get(id) ?? new Set()).add(words))
       everSubtitle.add((await tx.piece(draft.id))?.subtitle ?? '')
       for (const c of (await tx.piece(draft.id))?.sections ?? []) everTitle.set(c.sectionId, (everTitle.get(c.sectionId) ?? new Set()).add(c.title))
       return answer
@@ -769,7 +855,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
     transaction: async (fn) => {
       if (slow.held) await new Promise<void>((go) => slow.waiting.push(go))
       return store.transaction(async (tx) => {
-        const before = await texts(tx)
+        const before = await textsNow(tx)
         const listed = new Set((await tx.piece(draft.id))?.sections.map((c) => c.sectionId))
         const keptBefore = new Map<string, number>()
         for (const id of sectionIds) keptBefore.set(id, (await tx.versionsOf(id)).filter((v) => v.kept).length)
@@ -777,7 +863,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
         const waits = (id: string, words: string): boolean => unsaved.of(id).some((u) => u.markdown === words)
         const aside = new Map(sectionIds.map((id) => [id, unsaved.of(id).map((u) => u.markdown)]))
         const answer = await fn(tx)
-        for (const [id, to] of await texts(tx)) {
+        for (const [id, to] of await textsNow(tx)) {
           if (before.get(id) !== to)
             settledOver.push({ sectionId: id, from: before.get(id) ?? '', to, listed: listed.has(id), waited: aside.get(id)?.includes(to) ?? waits(id, to) })
           if (!listed.has(id)) continue
@@ -835,6 +921,8 @@ async function desk(kind: 'book' | 'journal' = 'book') {
     open,
     add,
     type,
+    lose,
+    regain,
     close,
     later,
     text,
@@ -1142,7 +1230,7 @@ function seeded(seed: number): (below: number) => number {
 // How many orders, how long, and from which one on: VITE_MANY=30000 VITE_LONG=140 VITE_FROM=1.
 const many = (what: 'MANY' | 'LONG' | 'FROM', usual: number): number => Number((import.meta.env as Record<string, string | undefined>)[`VITE_${what}`] ?? usual)
 
-describe('whatever the order of typing, emptying, saving, hanging, trying again beside a stuck save, landing late in any order, taking over, hiding, closing, relaunching, settling slowly, a full localStorage, and adding or removing a chapter', () => {
+describe('whatever the order of typing, emptying, saving, hanging, trying again beside a stuck save, landing late in any order, taking over, writing again in place, hiding, closing, relaunching, settling slowly, a full localStorage, and adding or removing a chapter', () => {
   /**
    * Plays one order of events over a book of four chapters, in windows that hold the piece in turn, or, every third
    * time, in a browser without window locks, where each of them writes. The piece is named on its title page and in the library.
@@ -1154,8 +1242,6 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     const random = vi.spyOn(Math, 'random').mockImplementation(() => pick(1_000_000) / 1_000_000)
     /** Everything any page put aside, in order: each page's last is what it had not replaced. */
     const puts = vi.spyOn(unsaved, 'put')
-    /** The name each page puts words aside under, in the order they opened. */
-    const asideNames = vi.spyOn(unsaved, 'opened')
     /** How many times anything had been put aside as each name was given. */
     const putsThen: number[] = [0]
     let relaunched = 0
@@ -1259,12 +1345,13 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     }
     let several = 0
     let disordered = 0
+    let regained = 0
 
     for (let step = 0; step < steps; step++) {
       readsNewest()
       saysSo()
       if (d.pages.some((p) => !p.dead && p.under > 1)) several++
-      const event = pick(44)
+      const event = pick(47)
       const writer = anyOf(writers())
       if (event === 27 || event === 28) {
         const page = anyOf(d.pages.filter((p) => p.waiting() > 0))
@@ -1332,6 +1419,23 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       } else if (event === 43) {
         await d.storeNames()
         told.push('the names that wait are stored')
+      } else if (event === 44 || event === 45) {
+        // A window that lost the piece takes it again, and its page goes on in place, without opening anew.
+        const page = anyOf(d.pages.filter((p) => p.readOnly && !p.closed))
+        if (!page) continue
+        for (const other of writers()) d.lose(other)
+        d.regain(page)
+        regained++
+        told.push(`${page.name} writes again, in place`)
+        if (pick(4)) {
+          d.type(page, { markdown: `${page.held.markdown} ${page.name}.${++typed}`.trim() })
+          told.push(`${page.name} types`)
+        }
+      } else if (event === 46) {
+        const page = anyOf(d.pages.filter((p) => p.readOnly && !p.closed))
+        if (!page) continue
+        d.close(page)
+        told.push(`${page.name}, which only reads, is closed`)
       } else if (event === 25) {
         if (slowly) continue
         // Without window locks, it is another window's: the pages open here are not its own to leave alone.
@@ -1405,7 +1509,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         if (locks) {
           if (pick(2)) void writer.saving.flush().catch(() => {})
           if (pick(2)) await d.later(0)
-          writer.readOnly = true
+          d.lose(writer)
         }
         told.push('another window opens the piece')
         await opens()
@@ -1428,7 +1532,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         rejoined++
         told.push(`another window rejoins ${chapter(id)} to ${chapter(into)}`)
         if (locks) {
-          for (const page of was) page.readOnly = true
+          for (const page of was) d.lose(page)
           await opens()
         }
       } else if (event === 16) {
@@ -1449,7 +1553,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         if (id === first) firstRemoved++
         told.push(`another window removes ${chapter(id)}`)
         if (locks) {
-          for (const page of was) page.readOnly = true
+          for (const page of was) d.lose(page)
           await opens()
         }
       } else {
@@ -1483,6 +1587,12 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         wrong.push(`"${u.markdown}" still waits for ${page.name}, open and saved`)
       }
     }
+    // Nor for one that lost the piece and is open still: the window that writes settles it, in one round.
+    await d.settle()
+    const open = d.pages.filter((p) => p.readOnly && !p.closed)
+    for (const u of unsaved.all())
+      for (const page of open) if (page.asides.includes(u.page!)) wrong.push(`"${u.markdown}" still waits for ${page.name}, open, which lost the piece`)
+    const stillOpen = d.pages.filter((p) => p.letGo && p.readOnly && !p.closed).length
     const stillWriting = writers()
     for (const page of writers()) d.close(page)
     await d.later(30_000)
@@ -1597,8 +1707,6 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
     // A name never goes over a newer one. Without window locks, two pages can each be typed a name neither hears of, and
     // the one still open stays: there it is asked of the names given in the library alone, which every page hears.
-    /** The name a page puts words aside under. */
-    const asideOf = (page: DeskPage): string => asideNames.mock.results[d.pages.indexOf(page)]!.value as string
     /** The last time a name had been given, among so many. */
     const age = (name: string, among = given.length): number => given.slice(0, among).findLastIndex((g) => g.name === name)
     /**
@@ -1609,7 +1717,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     const typedBack = (older: number, newer: number): boolean => {
       const { name, page } = given[newer]!
       const its = given[older]!.page
-      const late = !!its && its !== page && (its.late || its.readOnly || died.has(its))
+      const late = !!its && its !== page && (its.late || its.readOnly || its.letGo !== null || died.has(its))
       return !!page && late && age(name, older) >= 0 && given.slice(older + 1, newer + 1).every((g) => !g.announced)
     }
     /**
@@ -1629,7 +1737,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     const closedBefore = (older: number, newer: number): boolean => {
       const [its, page] = [given[older]!.page, given[newer]!.page]
       if (!its || !page || its === page) return false
-      const left = puts.mock.calls.findLast(([by]) => by === asideOf(its))?.[1]
+      const left = puts.mock.calls.findLast(([by]) => its.asides.includes(by))?.[1]
       return (
         given.slice(older + 1, newer + 1).every((g) => !g.announced || g.heard.gone.includes(its)) &&
         !!left?.nameFrom?.includes(given[newer]!.name) &&
@@ -1665,7 +1773,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     const putAside = (g: (typeof given)[number]): boolean[] =>
       puts.mock.calls
         .slice(putsThen[given.indexOf(g)])
-        .flatMap(([page, u]) => (page === asideOf(g.page!) && u.bookTitle === g.name ? [!neverTaken.has(`${page} ${u.markdown}`)] : []))
+        .flatMap(([page, u]) => (g.page!.asides.includes(page) && u.bookTitle === g.name ? [!neverTaken.has(`${page} ${u.markdown}`)] : []))
     const newest = given.findLastIndex(
       (g) =>
         !g.page ||
@@ -1675,11 +1783,18 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     )
     // One case can end on an older name (0020, Consequences): both typed on pages, the older stored once the newer's page
     // had read the piece, and that page closed or without the piece before a save of its own found it. Once one did,
-    // while it still wrote, the newer goes over it, whatever becomes of the page.
+    // while it still wrote, the newer goes over it, whatever becomes of the page. Unless its window died, and the small
+    // storage, being full, had not taken that the newer is written from the one found.
     const ended = d.everNamed.at(-1)!
     const last = age(ended.name)
     const its = given[newest]?.page
-    const found = d.landed.some((l) => l.owes && l.page === its && l.named === ended.name && l.held.bookTitle === given[newest]?.name)
+    const tookFound = (): boolean =>
+      puts.mock.calls.some(
+        ([page, u]) =>
+          its!.asides.includes(page) && u.bookTitle === given[newest]!.name && !!u.nameFrom?.includes(ended.name) && !neverTaken.has(`${page} ${u.markdown}`),
+      )
+    const found =
+      d.landed.some((l) => l.owes && l.page === its && l.named === ended.name && l.held.bookTitle === given[newest]?.name) && (!died.has(its!) || tookFound())
     const unheard = !!given[last]?.page && !!its && !wrote.has(its) && !found && ended.at >= its.openedAt
     if (locks && !unheard && last < newest && !mayReturn(ended.name, newest, d.everNamed.length - 1))
       wrong.push(`the name is "${ended.name}", not "${given[newest]!.name}"`)
@@ -1703,7 +1818,6 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     }
     random.mockRestore()
     puts.mockRestore()
-    asideNames.mockRestore()
     localStorage.setItem = setItem
     // Years on, thinned: only what is kept for good is still there.
     vi.setSystemTime(Date.now() + 800 * DAY)
@@ -1733,6 +1847,8 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       several,
       disordered,
       late: d.landed.filter((l) => l.late).length,
+      regained,
+      stillOpen,
       kept: owed.length,
       back: back.length,
       firstRemoved,
@@ -1770,6 +1886,8 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       let several = 0
       let late = 0
       let disordered = 0
+      let regained = 0
+      let stillOpen = 0
       for (let seed = many('FROM', 1); seed < many('FROM', 1) + many('MANY', 1000); seed++) {
         const run = await play(seed, many('LONG', 70))
         const failed = run.wrong.length + run.lost.length > 0
@@ -1790,6 +1908,8 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         several += run.several
         late += run.late
         disordered += run.disordered
+        regained += run.regained
+        stillOpen += run.stillOpen
         named += run.named
       }
 
@@ -1816,6 +1936,9 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       expect(several).toBeGreaterThan(1000)
       expect(late).toBeGreaterThan(300)
       expect(disordered).toBeGreaterThan(20)
+      // And pages that lost the piece stay open, with their words settled, and some write again in place.
+      expect(stillOpen).toBeGreaterThan(300)
+      expect(regained).toBeGreaterThan(500)
       // And the piece is named, on its pages and in the library.
       expect(named).toBeGreaterThan(1000)
     },
@@ -1887,6 +2010,7 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
     let typed = 0
     let newDays = 0
     let several = 0
+    let regained = 0
     /** A window opens on a day, as openAt does; not always knowing of words that wait for it, as when the small storage did not take them. */
     const opens = async (): Promise<DeskPage> => {
       // Often the day another page is on, so two windows have it.
@@ -1905,7 +2029,7 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
     await opens()
     for (let step = 0; step < steps; step++) {
       if (d.pages.some((p) => !p.dead && p.under > 1)) several++
-      const event = pick(26)
+      const event = pick(28)
       const writer = anyOf(writers())
       const any = anyOf(d.pages)
       if (event < 5) {
@@ -1938,7 +2062,7 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
         if (locks) {
           if (pick(2)) void writer.saving.flush().catch(() => {})
           if (pick(2)) await d.later(0)
-          writer.readOnly = true
+          d.lose(writer)
         }
         await opens()
       } else if (event === 16) {
@@ -1968,6 +2092,15 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
         page.answerOne(pick(page.answers()))
         await d.later(0)
         told.push(`one answer that waits for ${page.name} comes`)
+      } else if (event === 26 || event === 27) {
+        // A window that lost the journal takes it again, and its page goes on in place.
+        const page = anyOf(d.pages.filter((p) => p.readOnly && !p.closed))
+        if (!page) continue
+        for (const other of writers()) d.lose(other)
+        d.regain(page)
+        regained++
+        d.type(page, { markdown: `${page.held.markdown} ${page.name}.${++typed}`.trim() })
+        told.push(`${page.name} writes again, in place, and types ${typed}`)
       } else if (event === 25) {
         writer.slow = writer.slow ? 0 : 7000
         told.push(`each of ${writer.name}'s saves takes ${writer.slow} ms`)
@@ -2050,6 +2183,7 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
       met,
       newDays,
       several,
+      regained,
       saves: d.landed.length,
       elsewhere: d.landed.filter((l) => l.before.listed && !l.before.chapters.split(' ').includes(l.page.sectionId)).length,
     }
@@ -2058,12 +2192,12 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
   it(
     'it never has a date twice, and no day’s words are lost, or said to be kept where they are not',
     async () => {
-      const total = { saves: 0, met: 0, newDays: 0, elsewhere: 0, several: 0 }
+      const total = { saves: 0, met: 0, newDays: 0, elsewhere: 0, several: 0, regained: 0 }
       for (let seed = many('FROM', 1); seed < many('FROM', 1) + many('MANY', 600); seed++) {
         const run = await play(seed, many('LONG', 60))
         const failed = run.wrong.length + run.lost.length > 0
         expect({ seed, wrong: run.wrong, lost: run.lost, ...(failed ? { told: run.told } : {}) }).toEqual({ seed, wrong: [], lost: [] })
-        for (const what of ['saves', 'met', 'newDays', 'elsewhere', 'several'] as const) total[what] += run[what]
+        for (const what of ['saves', 'met', 'newDays', 'elsewhere', 'several', 'regained'] as const) total[what] += run[what]
         forgetAside()
         for (const kept of names.all()) names.stored(kept)
       }
@@ -2074,6 +2208,8 @@ describe('a journal in several windows, whatever the order of typing, saving, ha
       expect(total.met).toBeGreaterThan(100)
       // And a page has several saves under way at once.
       expect(total.several).toBeGreaterThan(500)
+      // And pages that lost the journal write again in place.
+      expect(total.regained).toBeGreaterThan(300)
     },
     many('MANY', 600) * 240,
   )

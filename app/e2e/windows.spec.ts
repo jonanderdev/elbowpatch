@@ -167,3 +167,125 @@ const bookTitles = (page: Page): Promise<string[]> =>
         }
       }),
   )
+
+test.describe('the first window stays open, and lets go of words it could not store as the second takes the piece', () => {
+  /** The first window's storage refuses everything from now on, and only there. */
+  const refuses = (page: Page): Promise<void> =>
+    page.evaluate(() => {
+      IDBDatabase.prototype.transaction = () => {
+        throw new DOMException('The disk is full.', 'QuotaExceededError')
+      }
+    })
+  /** What waits outside the database, in any window. */
+  const aside = (page: Page): Promise<number> => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('elbowpatch.unsaved.')).length)
+  const chapters = (page: Page): Promise<string[]> =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((done) => {
+          const open = indexedDB.open('elbowpatch')
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['pieces', 'working'])
+            const piece = tx.objectStore('pieces').get('book')
+            const working = tx.objectStore('working').getAll()
+            tx.oncomplete = () => {
+              open.result.close()
+              const texts = new Map((working.result as { sectionId: string; content: string }[]).map((w) => [w.sectionId, w.content]))
+              done((piece.result.sections as { sectionId: string }[]).map((s) => texts.get(s.sectionId) ?? ''))
+            }
+          }
+        }),
+    )
+
+  test('the second stores them, then splits that chapter and rejoins it', async ({ page, context }) => {
+    await seedBook(page, {
+      chapters: [
+        { title: 'Salt', text: 'Salt on the windows.' },
+        { title: 'The ferry', text: 'Eleven boats went out.' },
+      ],
+      place: { chapter: 0, paragraph: 0 },
+    })
+    await page.goto('./#/p/book')
+    await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    const second = await context.newPage()
+    await second.goto('./#/p/book')
+    await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+
+    await refuses(page)
+    await caretToEnd(page)
+    await page.keyboard.type(' From the first.')
+    await expect(page.getByRole('alert')).toContainText("Can't save right now", { timeout: 10_000 })
+    expect(await aside(page)).toBe(1)
+
+    await second.getByRole('button', { name: 'Write here' }).click()
+    await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    // The first window is open still, and only reads.
+    await expect(page.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+    await expect(page.locator('.body')).toHaveText('Salt on the windows. From the first.')
+    // Within one round of settling, whichever window's page they started.
+    await expect.poll(() => chapters(second), { timeout: 15_000 }).toEqual(['Salt on the windows. From the first.', 'Eleven boats went out.'])
+    await expect.poll(() => aside(second), { timeout: 15_000 }).toBe(0)
+    await second.reload()
+    await expect(second.locator('.body')).toHaveText('Salt on the windows. From the first.')
+    await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'true')
+
+    // Split: the words after the point go along into a new chapter.
+    await caretToEnd(second)
+    await second.evaluate(() => {
+      const text = document.querySelector('.body')!.lastElementChild!.firstChild!
+      getSelection()!.collapse(text, text.textContent!.indexOf('From the first.'))
+      // Reported at once, so the editor reads it now.
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+    await second.keyboard.press('Enter')
+    await second.keyboard.type('# ')
+    await expect(second.locator('.title')).toHaveText('From the first.')
+    await expect.poll(async () => (await chapters(second)).length).toBe(3)
+
+    // And back onto the one before.
+    await second.keyboard.press('ControlOrMeta+z')
+    await expect.poll(async () => (await chapters(second)).length).toBe(2)
+    await expect(second.locator('.body')).toContainText('From the first.')
+    expect(await aside(second)).toBe(0)
+  })
+})
+
+test('a chapter that became the first since shows the book’s subtitle in the Time Machine, in a window that only reads', async ({ page, context }) => {
+  await seedBook(page, {
+    subtitle: 'A year',
+    chapters: [
+      { title: '', text: '' },
+      { title: 'The ferry', text: 'Eleven boats went out.' },
+    ],
+    place: { chapter: 1, paragraph: 0 },
+  })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  const second = await context.newPage()
+  await second.goto('./#/p/book')
+  await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+  await expect(second.locator('.subtitle')).toHaveCount(0)
+
+  // Removed in the first window, as it is stored: the second is not told.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['pieces', 'versions', 'outlines'], 'readwrite')
+          const pieces = tx.objectStore('pieces')
+          const found = pieces.get('book')
+          found.onsuccess = () => pieces.put({ ...found.result, outlineId: null, sections: found.result.sections.slice(1) })
+          tx.objectStore('versions').clear()
+          tx.objectStore('outlines').clear()
+          tx.oncomplete = () => {
+            open.result.close()
+            done()
+          }
+        }
+      }),
+  )
+  await openTools(second)
+  await second.getByRole('button', { name: 'Time Machine' }).click()
+  await expect(machine(second).locator('.book-title')).toHaveText('The harbour in winter')
+  await expect(machine(second).locator('.subtitle')).toHaveText('A year')
+})

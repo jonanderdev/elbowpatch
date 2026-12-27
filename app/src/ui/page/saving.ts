@@ -14,7 +14,7 @@ import { type PageSave, type PageSaved, type PageWords, printOf, savePage, type 
 import { inTime, STUCK, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { toSay } from '../stores/toSay'
-import { unsaved } from '../stores/unsaved'
+import { nameIn as nameAside, saveOf, type Unsaved, unsaved } from '../stores/unsaved'
 import { type NameTry, pageName } from './pageName'
 
 /** What the page holds now. A title is null when the page has no such field. */
@@ -75,6 +75,12 @@ export interface Saving {
    * so what the page holds is then stored once more, by the rule: it stays the text, and the other words are kept.
    */
   reshape(change: (whole: string) => Promise<Piece | undefined>, settle?: () => Promise<void>): Promise<boolean>
+  /**
+   * Another window writes the piece now, and this page knows it. Its last words are put aside, and it lets go of them
+   * for good: the window that writes settles them, as it does a closed page's (0020). Writing again in place, it goes
+   * on as a new page would, and never takes them back. Nothing happens on a page with nothing put aside.
+   */
+  lost(): void
   /** A split is running or has run: what this page holds and counts is no longer the section's. */
   sealed(): boolean
   /** Another window writes the piece now. */
@@ -102,6 +108,8 @@ interface Try {
   turn: number
   /** What it stores: what the page held then. Nothing, when nothing waited. */
   took: { held: Held; holds: PageWords; name: NameTry | undefined; typed: { at: number } | null } | null
+  /** It settled what the page had let go of, as anyone may: the name that was put aside under. */
+  settles: string | null
   /** Settles once it has ended, however it did. */
   gone: Promise<void>
 }
@@ -137,9 +145,13 @@ export function createSaving(o: SavingOptions): Saving {
   /** What another page put aside may have become the text under this one: what this page holds is stored once more, changed or not. */
   let again = false
   /** This page, among all that put words aside: its entry is its own, and no other page's is ever touched from here. */
-  const page = unsaved.opened()
+  let page = unsaved.opened()
   /** What this page's entry holds, while it has one. */
   let aside: { held: Held; at: number } | null = null
+  /** What the page had put aside as it lost the piece, and the name it did so under: that entry is anyone's to settle. */
+  let left: { page: string; held: Held } | null = null
+  /** The name that went with it, until the page writes again: from then on it is no longer this page's own. */
+  let leftName: string | null = null
   /** What the page held as it closed, and its page count: its fields are gone by the time its last save reads them. */
   let atClose: { held: Held; pages: ReturnType<SavingOptions['pages']> } | null = null
 
@@ -208,13 +220,29 @@ export function createSaving(o: SavingOptions): Saving {
     aside = { held: h, at }
   }
 
-  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. True if it went by this. */
-  function settled(h: Held): boolean {
-    if (!aside || !sameHeld(aside.held, h)) return false
-    let went = false
-    for (const u of unsaved.of(o.sectionId)) if (u.page === page && unsaved.settled(u)) went = true
-    aside = null
-    return went
+  const entryOf = (name: string): Unsaved | undefined => unsaved.of(o.sectionId).find((u) => u.page === name)
+
+  /**
+   * These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. True if it went
+   * by this. `withName`: the save had their name too. One let go of that has a name still waits for it otherwise.
+   */
+  function settled(h: Held, withName: boolean): boolean {
+    if (aside && sameHeld(aside.held, h)) {
+      const u = entryOf(page)
+      aside = null
+      return !!u && unsaved.settled(u)
+    }
+    const u = left && sameHeld(left.held, h) ? entryOf(left.page) : undefined
+    return !!u && (withName || nameAside(u) === undefined) && unsaved.settled(u)
+  }
+
+  /** What this page let go of, while it is without the piece: its saves still under way settle that, or, once it has gone, write nothing. */
+  const letGo = (): { waits: Unsaved | undefined } | null => (left && o.readOnly() ? { waits: entryOf(left.page) } : null)
+
+  /** The writer changes something here, in the window that writes the piece: a name let go of is not this page's own any more. */
+  function writesAgain(): void {
+    if (leftName !== null) name.given(leftName)
+    leftName = null
   }
 
   /** A name was given elsewhere: it stands in place of this page's own in all the page still holds. */
@@ -223,11 +251,16 @@ export function createSaving(o: SavingOptions): Saving {
     if (atClose) atClose = { ...atClose, held: named(atClose.held, title) }
     if (aside) aside = { ...aside, held: named(aside.held, title) }
     if (done) done = named(done, title)
+    leftName = null
     name.given(title)
   }
 
   /** Whether a save may still write: the store has not got to it, and something waits, or it has, and no later one is known to have landed. */
-  const canWrite = (t: Try): boolean => (t.turn === 0 ? !sealed && waits(reads()) : t.turn > landed)
+  const canWrite = (t: Try): boolean => {
+    if (t.turn > 0) return t.turn > landed
+    const gone = letGo()
+    return !sealed && (gone ? !!gone.waits : waits(reads()))
+  }
   /** Settles once no save here can write any more. */
   async function writesNoMore(): Promise<void> {
     for (let still = [...under].filter(canWrite); still.length > 0; still = [...under].filter(canWrite)) await Promise.race(still.map((t) => t.gone))
@@ -237,7 +270,14 @@ export function createSaving(o: SavingOptions): Saving {
   function take(t: Try): PageSave | undefined {
     t.turn = ++reached
     t.took = null
+    t.settles = null
     if (sealed) return undefined
+    const gone = letGo()
+    if (gone) {
+      if (!gone.waits) return undefined
+      t.settles = left!.page
+      return saveOf(gone.waits)
+    }
     const held = reads()
     if (!waits(held)) return undefined
     // Typed since it was last put aside, and stored now: what is put aside must not be older than what is stored.
@@ -268,6 +308,13 @@ export function createSaving(o: SavingOptions): Saving {
   /** A save has landed, in time or long after. */
   function answered(mine: Try, saved: PageSaved, late: boolean): void {
     const { turn, took } = mine
+    if (mine.settles) {
+      landed = Math.max(landed, turn)
+      const u = entryOf(mine.settles)
+      toSay.add(piece.id, o.sectionId, saved, !!u && (saved.stored || saved.kept !== undefined) && unsaved.settled(u))
+      if (saved.piece) o.onStored(saved.piece, saved.stored ? saved.day : undefined)
+      return
+    }
     // A later one is known to have landed: this says what was stored before that, and only what it kept is still news,
     // unless a later one found these same words of its own kept, and said so.
     if (turn < landed) {
@@ -315,7 +362,7 @@ export function createSaving(o: SavingOptions): Saving {
           done = now
           if (typed === took.typed) typed = null
           // Only these words: newer ones put aside meanwhile stay.
-          went = settled(now)
+          went = settled(now, !!took.name)
         }
         // Said by whichever page shows the section, or the book, next.
         if (toSay.add(piece.id, o.sectionId, saved, went) && !saved.stored) saidKept = held
@@ -357,8 +404,7 @@ export function createSaving(o: SavingOptions): Saving {
     if (o.readOnly()) {
       // Another window writes this piece now, and nothing is saved here, whatever asked for it. Words typed before
       // it took over are put aside: whoever holds the piece settles them, as the text or a kept moment (0020).
-      if (typed && changed(held)) putAside(held, typed.at)
-      typed = null
+      putLastAside(held)
       return
     }
     if (!waits(held)) {
@@ -375,7 +421,7 @@ export function createSaving(o: SavingOptions): Saving {
     }
 
     let late = false
-    const mine: Try = { asked: ++asked, turn: 0, took: null, gone: Promise.resolve() }
+    const mine: Try = { asked: ++asked, turn: 0, took: null, settles: null, gone: Promise.resolve() }
     // One transaction, which holds the rule: these words replace only what they were written from (0020).
     const landing = savePage(o.deps, { pieceId: o.piece.id, reached: () => take(mine) }).then((saved) => answered(mine, saved, late))
     under.add(mine)
@@ -396,6 +442,12 @@ export function createSaving(o: SavingOptions): Saving {
       }
       throw error
     }
+  }
+
+  /** What was typed before another window took over. Typed back to what is stored, it still replaces older words put aside. */
+  function putLastAside(held: Held): void {
+    if (typed && (changed(held) || aside)) putAside(held, typed.at)
+    typed = null
   }
 
   /** The page says that it can't save, or no longer. */
@@ -437,7 +489,10 @@ export function createSaving(o: SavingOptions): Saving {
 
   return {
     touch(): void {
-      if (!o.readOnly()) typed = { at: Date.now() }
+      if (!o.readOnly()) {
+        writesAgain()
+        typed = { at: Date.now() }
+      }
       soon.touch()
       save.touch()
       moment.touch()
@@ -475,6 +530,25 @@ export function createSaving(o: SavingOptions): Saving {
       closed = true
       return last
     },
+    lost(): void {
+      if (closed || sealed || !o.readOnly()) return
+      putLastAside(reads())
+      if (!aside || !entryOf(page)) return
+      const { held } = aside
+      left = { page, held }
+      leftName = nameChanged(held) ? nameIn(held) : null
+      // Nothing waits for this page any more. Whoever settles these words may make them the text: they are its own.
+      done = held
+      tried = [...tried, { turn: ++reached, words: printed(wordsOf(held)) }]
+      aside = null
+      clearTimeout(retry)
+      // Should it write again, it does not wait for the saves stuck until now.
+      nextAt = 0
+      gap = STUCK
+      unsaved.closed(page)
+      page = unsaved.opened()
+      said(false)
+    },
     sealed: () => sealed,
     readOnly: () => o.readOnly(),
     named(title): void {
@@ -482,7 +556,10 @@ export function createSaving(o: SavingOptions): Saving {
       // What is put aside has the older one.
       if (aside) putAside(aside.held, aside.at)
     },
-    nameTyped: name.typed,
+    nameTyped(title): void {
+      writesAgain()
+      name.typed(title)
+    },
     async reshape(change, settle): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
       const others = unsaved.toSettle(o.sectionId).some((u) => u.page !== page)
@@ -490,8 +567,8 @@ export function createSaving(o: SavingOptions): Saving {
       if (closed || sealed || o.readOnly()) return false
       // Text read differently from how it is stored counts as a change too: it is stored first. So is the page's
       // text when words settled just now may have taken its place.
-      if (others && settle) again = true
-      if (changed(reads()) || again) save.touch()
+      if ((others && settle) || changed(reads())) again = true
+      if (again) save.touch()
       nextAt = 0
       const [closedBehind, stored] = await Promise.all([
         settledWithin(o.closing(), SPLIT_WAIT),
@@ -520,7 +597,7 @@ export function createSaving(o: SavingOptions): Saving {
           return false
         }
         // These words are stored.
-        settled(held)
+        settled(held, true)
         o.onStored(piece)
         // The closing moment. A crash before it is recovered from the working copies.
         void takeMoment(o.deps, o.piece.id).catch(() => {})

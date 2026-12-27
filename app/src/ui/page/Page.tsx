@@ -258,6 +258,7 @@ export function Page({
     titles,
     givenName: () => givenMeanwhile.current,
     readOnly,
+    elsewhere: writer === 'elsewhere',
     place: () => {
       const e = editorNow.current
       const place =
@@ -537,7 +538,7 @@ export function Page({
       content: editor.markdown(),
       title: titles.title.current?.textContent ?? '',
       name,
-      subtitle: titles.subtitle.current?.textContent ?? '',
+      ...(titles.subtitle.current && { subtitle: titles.subtitle.current.textContent ?? '' }),
       ...(book && { contents: { chapters, ...(pages !== undefined && { pages }) } }),
     })
   }

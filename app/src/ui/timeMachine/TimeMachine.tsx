@@ -35,7 +35,7 @@ export interface Today {
   title: string
   /** A book's or journal's name. */
   name: string
-  /** A book's subtitle. */
+  /** A book's subtitle, on the page with a field for it. Without one it is as stored: the chapter may be the first by now. */
   subtitle?: string
   /** A book's Contents as the page showed it: what stands in the rail and the sheet until moments are read. */
   contents?: { chapters: ContentsChapter[]; pages?: number }
@@ -151,7 +151,7 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
   /** A book or a journal opens on a title page, as on the writing page: its name, then the first chapter or day on the next. */
   const titlePage = !essay && (asItWas ? sectionList?.[0]?.sectionId === sectionId : sections.piece.sections[0]?.sectionId === sectionId)
   const bookName = asItWas ? shape.title : today.name
-  const subtitle = (asItWas ? shape.subtitle : today.subtitle) ?? ''
+  const subtitle = (asItWas ? shape.subtitle : (today.subtitle ?? sections.piece.subtitle)) ?? ''
 
   const screen = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
