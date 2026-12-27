@@ -401,17 +401,28 @@ test('words waiting to be stored for a chapter keep it: no Remove, and they come
   await storedTitles(page).toEqual(['One', '', 'Three'])
 })
 
-test('a press on a chapter whose words reached the journal only just now is refused, and the words come back when it opens', async ({ page }) => {
+test('a press on a chapter whose words were put aside only just now is refused: they are stored in it first, and are there when it opens', async ({ page }) => {
   await bookWithEmptied(page)
   await expect(removes(page)).toHaveCount(1)
   // Written straight in, so the page has not heard of it, and Remove is still there to press.
   await page.evaluate(
-    async (at) => {
-      localStorage.setItem(
-        `elbowpatch.unsaved.${at}`,
-        JSON.stringify({ piece: {}, pieceId: '', sectionId: at, name: 'harbour', markdown: 'Kept.', title: null, at: Date.now() }),
-      )
-    },
+    (at) =>
+      new Promise<void>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const db = open.result
+          const pieces = db.transaction('pieces').objectStore('pieces').getAll()
+          pieces.onsuccess = () => {
+            db.close()
+            const piece = pieces.result[0]
+            localStorage.setItem(
+              `elbowpatch.unsaved.${at}`,
+              JSON.stringify({ piece, pieceId: piece.id, sectionId: at, name: 'harbour', markdown: 'Kept.', title: null, at: Date.now() }),
+            )
+            done()
+          }
+        }
+      }),
     (await stored(page)).ids[1]!,
   )
   await removes(page).click()
