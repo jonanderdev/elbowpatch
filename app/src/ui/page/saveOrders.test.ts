@@ -114,47 +114,61 @@ async function desk() {
   const inner = memoryStore()
   /** Each version written under a book the Time Machine shows otherwise than it stood. */
   const misstamped: string[] = []
+  type Row = [sectionId: string, title: string, words: string]
   /** The book as it stands: each chapter, its title and its words. */
-  const bookNow = async (tx: Tx): Promise<string> => {
+  const bookNow = async (tx: Tx): Promise<Row[]> => {
     const piece = await tx.piece(draft.id)
-    const rows = []
+    const rows: Row[] = []
     for (const c of piece?.sections ?? []) rows.push([c.sectionId, c.title, (await tx.working(c.sectionId))?.content ?? ''])
-    return JSON.stringify(rows)
+    return rows
   }
   /** The book as the Time Machine shows it at a time: the outline in force then, and each chapter's newest version up to then. */
-  const bookAt = async (tx: Tx, at: number): Promise<string> => {
-    const rows = []
+  const bookAt = async (tx: Tx, at: number): Promise<Row[]> => {
+    const rows: Row[] = []
     for (const c of outlineAt(await tx.outlinesOf(draft.id), at)?.sections ?? []) {
       const versions = (await tx.versionsOf(c.sectionId)).filter((v) => v.createdAt <= at).sort((a, b) => b.seq - a.seq)
       rows.push([c.sectionId, c.title, versions[0]?.content ?? ''])
     }
-    return JSON.stringify(rows)
+    return rows
   }
+  /** A book, but for some chapters. */
+  const without = (rows: Row[], but: Set<string>): string => JSON.stringify(rows.filter(([id]) => !but.has(id)))
   /**
-   * Every transaction, whoever runs it: at each tick it writes, of any chapter, the Time Machine shows the chapters,
-   * titles and words the book had as the transaction began, or as it ended. Only a version kept for good may stand
-   * under titles of its own (0020).
+   * Every transaction, whoever runs it: at each tick it writes, a version of any chapter or an outline of the book,
+   * the Time Machine shows the chapters, titles and words the book had as the transaction began, or as it ended. A
+   * version kept for good may stand under a title of its own (0020), which an outline of that tick gives it: at its
+   * tick every chapter but its own is compared.
    */
   const store: Store = {
     transaction: (fn) =>
       inner.transaction(async (tx) => {
         const before = await bookNow(tx)
-        const written: { sectionId: string; createdAt: number }[] = []
+        const ticks: { at: number; of: string; kept?: string }[] = []
         const answer = await fn(
           new Proxy(tx, {
             get(target, key, receiver) {
-              if (key !== 'putVersion') return Reflect.get(target, key, receiver)
-              return (v: Parameters<Tx['putVersion']>[0]) => {
-                if (!v.kept) written.push(v)
-                return target.putVersion(v)
-              }
+              if (key === 'putVersion')
+                return (v: Parameters<Tx['putVersion']>[0]) => {
+                  ticks.push({ at: v.createdAt, of: `a tick of ${v.sectionId}`, ...(v.kept ? { kept: v.sectionId } : {}) })
+                  return target.putVersion(v)
+                }
+              if (key === 'putOutline')
+                return (o: Parameters<Tx['putOutline']>[0]) => {
+                  if (o.pieceId === draft.id) ticks.push({ at: o.createdAt, of: 'a tick of the outline' })
+                  return target.putOutline(o)
+                }
+              return Reflect.get(target, key, receiver)
             },
           }),
         )
         const after = await bookNow(tx)
-        for (const v of written) {
-          const shown = await bookAt(tx, v.createdAt)
-          if (shown !== before && shown !== after) misstamped.push(`a tick of ${v.sectionId} shows ${shown}; the book was ${before}, then ${after}`)
+        for (const tick of ticks) {
+          const but = new Set(ticks.flatMap((t) => (t.kept && t.at === tick.at ? [t.kept] : [])))
+          const shown = without(await bookAt(tx, tick.at), but)
+          if (shown !== without(before, but) && shown !== without(after, but))
+            misstamped.push(
+              `${tick.of}${but.size ? `, but for ${[...but]} kept then,` : ''} shows ${shown}; the book was ${without(before, but)}, then ${without(after, but)}`,
+            )
         }
         return answer
       }),
