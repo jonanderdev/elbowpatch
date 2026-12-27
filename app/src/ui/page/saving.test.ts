@@ -878,7 +878,13 @@ describe('what a page types', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect((await openPiece({ store: save.through }, b.piece.id))!.sections.map((c) => c.content)).toEqual([WHOLE])
     expect(unsaved.all()).toMatchObject([
-      { sectionId: b.sectionId, markdown: `${WHOLE} Typed.`, title: 'One, renamed', titles: { title: 'One, renamed' }, from: [{ print: printOf(WHOLE), title: 'One' }] },
+      {
+        sectionId: b.sectionId,
+        markdown: `${WHOLE} Typed.`,
+        title: 'One, renamed',
+        titles: { title: 'One, renamed' },
+        from: [{ print: printOf(WHOLE), title: 'One' }],
+      },
     ])
     expect(unsaved.all().map(unsaved.said)).toEqual([false])
     save.land()
@@ -924,7 +930,12 @@ describe('what a page types', () => {
     typed(other, `${WHOLE} From another.`)
     other.store.failNext(new Error('The disk is full.'))
     await vi.advanceTimersByTimeAsync(1000)
-    expect(unsaved.of(b.sectionId).map((u) => u.markdown).sort()).toEqual([`${WHOLE} From another.`, `${WHOLE} From one page.`])
+    expect(
+      unsaved
+        .of(b.sectionId)
+        .map((u) => u.markdown)
+        .sort(),
+    ).toEqual([`${WHOLE} From another.`, `${WHOLE} From one page.`])
     // The first page's save lands: its own words go, and the other page's stay, said as refused.
     save.land()
     await vi.advanceTimersByTimeAsync(100)

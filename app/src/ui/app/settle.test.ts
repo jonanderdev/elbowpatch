@@ -6,9 +6,9 @@ import { newPiece, openPiece, removeChapter, renameSection, storedPiece, takeMom
 import type { Store, WriterLock } from '../../domain/ports'
 import { printOf } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
+import { removeSettled } from '../page/useRemoveChapter'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { type PutAside, unsaved } from '../stores/unsaved'
-import { removeSettled } from '../page/useRemoveChapter'
 import { settleAside } from './settle'
 
 // Words put aside are settled through the rule of 0020, as a page's save is: at launch and later. What is checked is

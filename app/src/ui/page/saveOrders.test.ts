@@ -15,15 +15,19 @@ import {
   withChapter,
   write,
 } from '../../domain/pieces'
-import type { Store, Tx } from '../../domain/ports'
+import type { Store, Tx, WriterLock } from '../../domain/ports'
+import { printOf } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
-import { forgetAside } from '../stores/testAside'
+import { settleAside } from '../app/settle'
+import { settleLastSession } from '../app/settleLastSession'
+import { forgetAside, ownStorage } from '../stores/testAside'
 import { unsaved } from '../stores/unsaved'
 import { createSaving, type Held, type Saving } from './saving'
 
 // A save replaces only the words it was written from (docs/decisions/0020), as the page's own saving goes by it:
 // several pages over one store, each reaching it through a gate of its own, where a save can be held and land late,
-// land and be reported as refused, or run twice. Putting words aside, and what a launch does with them, is not played.
+// land and be reported as refused, or run twice. Words are put aside as the pages do it, and settled as the app does:
+// while it runs, and at a launch after every window has gone unheard.
 
 const START = 'Salt on the windows.'
 const DAY = 86_400_000
@@ -75,6 +79,8 @@ interface DeskPage {
   held: Held
   readOnly: boolean
   closed: boolean
+  /** Its window is gone, unheard: it stores nothing more, and puts nothing more aside. */
+  dead: boolean
   saving: Saving
   /** Its transactions wait from now on, until `land`. */
   hold(): void
@@ -199,6 +205,7 @@ async function desk() {
           const as = { held: holds }
           const from = [me.read, ...me.tried]
           if (held) await new Promise<void>((go) => waiting.push(go))
+          if (me.dead) return new Promise(() => {})
           const runs = again ? 2 : 1
           again = false
           let result!: Awaited<ReturnType<typeof fn>>
@@ -273,6 +280,7 @@ async function desk() {
       held: { markdown: starts ?? markdown, title, bookTitle, subtitle },
       readOnly: false,
       closed: false,
+      dead: false,
       transactions: 0,
       read: { words: markdown, title, subtitle: found.piece.subtitle ?? '' },
       tried: [],
@@ -283,7 +291,10 @@ async function desk() {
         piece: added ?? found.piece,
         sectionId: id,
         stored: { markdown, title, bookTitle: found.piece.title, subtitle: found.piece.subtitle ?? '' },
-        read: () => page.held,
+        read: () => {
+          if (page.dead) throw new Error('Its window is gone.')
+          return page.held
+        },
         readOnly: () => page.readOnly,
         place: () => undefined,
         pages: () => ({ screen: 'phone', count: 1 }),
@@ -316,9 +327,87 @@ async function desk() {
     return open(undefined, added.sectionId, undefined, added.piece)
   }
 
-  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, add, type, close, later, text, versions, kept, has, keptAs }
+  /** Every text each section has had as its stored text, and every title the book has given it, whoever stored it. */
+  const everText = new Map<string, Set<string>>()
+  const everTitle = new Map<string, Set<string>>()
+  /** How many entries of words put aside went by being settled. */
+  const went = { settled: 0 }
+  /** What settling words put aside did, seen from inside each of its transactions: the sections whose text it changed. */
+  const settledOver: { sectionId: string; from: string; to: string; listed: boolean }[] = []
+  const texts = async (tx: Tx): Promise<Map<string, string>> => {
+    const now = new Map<string, string>()
+    for (const id of sectionIds) now.set(id, (await tx.working(id))?.content ?? '')
+    return now
+  }
+  const { transaction } = store
+  store.transaction = (fn) =>
+    transaction(async (tx) => {
+      const answer = await fn(tx)
+      for (const [id, words] of await texts(tx)) everText.set(id, (everText.get(id) ?? new Set()).add(words))
+      for (const c of (await tx.piece(draft.id))?.sections ?? []) everTitle.set(c.sectionId, (everTitle.get(c.sectionId) ?? new Set()).add(c.title))
+      return answer
+    })
+  /** The store as settling reaches it. */
+  const settling: Store = {
+    transaction: (fn) =>
+      store.transaction(async (tx) => {
+        const before = await texts(tx)
+        const listed = new Set((await tx.piece(draft.id))?.sections.map((c) => c.sectionId))
+        const answer = await fn(tx)
+        for (const [id, to] of await texts(tx))
+          if (before.get(id) !== to) settledOver.push({ sectionId: id, from: before.get(id) ?? '', to, listed: listed.has(id) })
+        return answer
+      }),
+  }
+  const free: WriterLock = {
+    hold: async () => ({ release() {}, lost: new Promise(() => {}) }),
+    take: async () => ({ release() {}, lost: new Promise(() => {}) }),
+  }
+  /** What is put aside is settled, as the app does while it runs: all but what the pages open here will settle themselves. */
+  async function settle(): Promise<void> {
+    const waiting = unsaved.all().length
+    await settleAside({ deps: { ...deps, store: settling }, lock: free, holds: () => true })
+    went.settled += waiting - unsaved.all().length
+  }
+  /** Every window is gone, unheard, whatever it was doing: nothing of theirs lands or is put aside after this. Then the app is launched again. */
+  async function relaunch(): Promise<void> {
+    for (const page of pages) {
+      page.dead = true
+      page.closed = true
+    }
+    for (const u of unsaved.all()) if (u.page) unsaved.closed(u.page)
+    const waiting = unsaved.all().length
+    await settleLastSession({ ...deps, store: settling }, free)
+    went.settled += waiting - unsaved.all().length
+  }
+
+  return {
+    deps,
+    pieceId: draft.id,
+    sectionId,
+    sectionIds,
+    pages,
+    landed,
+    open,
+    add,
+    type,
+    close,
+    later,
+    text,
+    versions,
+    kept,
+    has,
+    keptAs,
+    everText,
+    everTitle,
+    settledOver,
+    went,
+    settle,
+    relaunch,
+  }
 }
 
+ownStorage()
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
   forgetAside()
@@ -591,7 +680,7 @@ function seeded(seed: number): (below: number) => number {
   }
 }
 
-describe('whatever the order of typing, emptying, saving, hanging, landing late, taking over, closing, and adding or removing a chapter', () => {
+describe('whatever the order of typing, emptying, saving, hanging, landing late, taking over, hiding, closing, relaunching, and adding or removing a chapter', () => {
   /**
    * Plays one order of events over a book of four chapters, in windows that hold the piece in turn, or, every third
    * time, in a browser without window locks, where each of them writes. A page's name is not typed: it keeps its own way.
@@ -599,6 +688,12 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
   async function play(seed: number, steps: number) {
     const d = await desk()
     const pick = seeded(seed)
+    // The pages' names for what they put aside come from the seed too, so the same seed settles in the same order.
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => pick(1_000_000) / 1_000_000)
+    /** Everything any page put aside, in order: each page's last is what it had not replaced. */
+    const puts = vi.spyOn(unsaved, 'put')
+    let relaunched = 0
+    let settledAside = 0
     const locks = seed % 3 !== 0
     const told: string[] = [locks ? 'one window at a time holds the piece' : 'no window locks: every window writes']
     let typed = 0
@@ -619,9 +714,25 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     await opens()
 
     for (let step = 0; step < steps; step++) {
-      const event = pick(19)
+      const event = pick(23)
       const writer = anyOf(writers())
-      if (event < 4) {
+      if (event === 19) {
+        // The tab goes to the background: what was typed is put aside at once, and a save is asked for.
+        writer.saving.journal()
+        void writer.saving.flush().catch(() => {})
+        told.push(`${writer.name}'s tab is hidden`)
+      } else if (event === 20 || event === 21) {
+        // What is put aside is settled while the app runs: every few seconds while any waits, and before a section opens.
+        await d.settle()
+        settledAside++
+        told.push('what is put aside is settled')
+      } else if (event === 22) {
+        if (pick(3)) continue
+        await d.relaunch()
+        relaunched++
+        told.push('every window is gone, unheard, and the app is launched again')
+        await opens()
+      } else if (event < 4) {
         // No two texts are ever the same, so each can be followed.
         d.type(writer, { markdown: `${writer.held.markdown} ${writer.name}.${++typed}`.trim() })
         told.push(`${writer.name} types`)
@@ -818,6 +929,28 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       const kept = await d.keptAs(id)
       if (new Set(kept).size !== kept.length) wrong.push(`${chapter(id)} has the same words kept twice: ${kept.filter((k, i) => kept.indexOf(k) !== i)}`)
     }
+    // The last launch: every window is gone, storage works, and all that was put aside is settled. None is left waiting.
+    await d.relaunch()
+    for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
+    // Settling replaces only the words an entry was written from, as a page's save does: anything else is kept beside.
+    const asides = puts.mock.calls.map(([page, u]) => ({ page, ...u }))
+    for (const over of d.settledOver) {
+      // A chapter back in the book, or new to it, has its own check above and in the domain.
+      if (!over.listed) continue
+      const from = printOf(over.from)
+      if (!asides.some((a) => a.sectionId === over.sectionId && a.markdown === over.to && a.from?.some((f) => 'print' in f && f.print === from)))
+        wrong.push(`settling went over "${over.from}" of ${chapter(over.sectionId)} with "${over.to}", which was not written from it`)
+    }
+    // What each page last put aside, which it never replaced: its title is one the book has given the chapter, or a kept moment stands under it.
+    const lastAside = new Map(asides.map((a) => [a.page, a]))
+    const outlinesNow = await d.deps.store.transaction((tx) => tx.outlinesOf(d.pieceId))
+    for (const a of lastAside.values()) {
+      if (a.title === null || blank(a.title) || d.everTitle.get(a.sectionId)?.has(a.title)) continue
+      if (outlinesNow.some((o) => o.sections.some((c) => c.sectionId === a.sectionId && c.title === a.title))) continue
+      wrong.push(`the title "${a.title}" was put aside for ${chapter(a.sectionId)}, and the book never had it`)
+    }
+    random.mockRestore()
+    puts.mockRestore()
     // Years on, thinned: only what is kept for good is still there.
     vi.setSystemTime(Date.now() + 800 * DAY)
     await takeMoment(d.deps, d.pieceId)
@@ -831,10 +964,32 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       else if (book.includes(o.sectionId) && o.words !== (await d.text(o.sectionId)) && !(await d.kept(o.sectionId)).includes(o.words))
         lost.push(`no tick for ${says}`)
     }
-    return { told, wrong, lost, saves: d.landed.length, kept: owed.length, back: back.length, firstRemoved, rejoined, backRejoined, added, joined }
+    // And its words were the chapter's text at some time, where the checks above follow them, or are a moment kept for good.
+    for (const a of lastAside.values()) {
+      if (blank(a.markdown) || d.everText.get(a.sectionId)?.has(a.markdown)) continue
+      if (!(await d.versions(a.sectionId)).some((v) => v.kept && v.content === a.markdown))
+        lost.push(`put aside for ${chapter(a.sectionId)}, and nowhere now: "${a.markdown}"`)
+    }
+    return {
+      told,
+      wrong,
+      lost,
+      saves: d.landed.length,
+      kept: owed.length,
+      back: back.length,
+      firstRemoved,
+      rejoined,
+      backRejoined,
+      added,
+      joined,
+      relaunched,
+      settledAside,
+      aside: asides.length,
+      settled: d.went.settled,
+    }
   }
 
-  it(`every text and title storage took is in the book or a moment kept for good, unless a page that knew it wrote over it; nothing else is kept; and a chapter that left comes back only for something new, once`, async () => {
+  it(`every text and title storage took, and every one put aside, is in the book or a moment kept for good, unless a page that knew it wrote over it; nothing else is kept; and a chapter that left comes back only for something new, once`, async () => {
     let saves = 0
     let kept = 0
     let back = 0
@@ -843,6 +998,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     let backRejoined = 0
     let added = 0
     let joined = 0
+    let relaunched = 0
+    let aside = 0
+    let settled = 0
     for (let seed = 1; seed <= 600; seed++) {
       const run = await play(seed, 40)
       const failed = run.wrong.length + run.lost.length > 0
@@ -855,7 +1013,11 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       backRejoined += run.backRejoined
       added += run.added
       joined += run.joined
+      relaunched += run.relaunched
+      aside += run.aside
+      settled += run.settled
     }
+
     // The orders played do reach the rule: saves land, and some find other words.
     expect(saves).toBeGreaterThan(2000)
     expect(kept).toBeGreaterThan(200)
@@ -868,5 +1030,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     // And chapters are started, new in a draft, and join it.
     expect(added).toBeGreaterThan(500)
     expect(joined).toBeGreaterThan(200)
+    // And words are put aside, windows go unheard, the app is launched again, and what was put aside is settled.
+    expect(aside).toBeGreaterThan(3000)
+    expect(relaunched).toBeGreaterThan(200)
+    expect(settled).toBeGreaterThan(400)
   }, 240_000)
 })
