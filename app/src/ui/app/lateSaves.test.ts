@@ -176,6 +176,39 @@ describe('with nothing held, windows and pages take turns', () => {
     expect(window.libraryReadAgain()).toBe(before + 1)
   })
 
+  it.each([
+    ['storage still refuses', true],
+    ['storage works again', false],
+  ])('and a journal day never stored, whose words wait, is the day that opens again while %s: never a second day of that date (F6)', async (_, broken) => {
+    app = await startApp('journal')
+    const window = await app.window()
+    // Today, which nothing stores until it has words.
+    const page = await window.open()
+    expect(page.holds().markdown).toBe('')
+    const save = page.hold()
+    page.type({ markdown: 'Written today.' })
+    await app.later(1000)
+    const left = window.leave()
+    await app.later(2000)
+    await left
+    await save.refuse(broken ? 'for good' : undefined)
+    await app.later(100)
+    const days = async () => (await app.piece()).sections.length
+    const before = await days()
+
+    // Opened again at once, before any round comes by.
+    const again = await window.open()
+    expect(again.holds().markdown).toBe('Written today.')
+    again.type({ markdown: 'Written today. And more.' })
+    await app.later(8000)
+    await app.launch()
+    await app.later(8000)
+    expect(await days()).toBe(before + 1)
+    const { sections, words } = await app.piece()
+    expect(new Set(sections.map((d) => d.title)).size).toBe(sections.length)
+    expect(Object.values(words ?? {}).filter((n) => n > 0)).toHaveLength(before + 1)
+  })
+
   it('and a new name from the library is there in the other window', async () => {
     app = await startApp()
     const window = await app.window()

@@ -2,6 +2,7 @@ import { type Deps, openPiece, withDay } from '../../domain/pieces'
 import { isoDay } from '../../domain/words'
 import type { Opened } from '../page/fields'
 import { named, names } from '../stores/names'
+import { unsaved } from '../stores/unsaved'
 
 /** A journal's day not stored yet is asked for by its date. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -24,7 +25,10 @@ export async function openAt(deps: Deps, pieceId: string, wanted?: string): Prom
   let sectionId: string
   if (piece.kind === 'journal') {
     const day = piece.sections.find((s) => s.sectionId === wanted)?.title ?? (wanted && DATE.test(wanted) ? wanted : isoDay(new Date()))
-    ;({ piece, sectionId } = withDay(deps, piece, day))
+    // A day not stored yet that words wait for, put aside by a page that had it in its draft, is that day again:
+    // under an id of its own it would open empty, and be a second day of that date once both are stored.
+    const waits = unsaved.all().find((u) => !u.odd && u.pieceId === pieceId && u.piece.sections.some((s) => s.sectionId === u.sectionId && s.title === day))
+    ;({ piece, sectionId } = withDay(deps, piece, day, waits?.sectionId))
   } else {
     const sections = piece.sections
     const there = (id: string | undefined): boolean => sections.some((s) => s.sectionId === id)

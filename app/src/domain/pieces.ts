@@ -104,11 +104,14 @@ export function renameSection(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece,
   })
 }
 
-/** Opening a journal lands on today: a new day joins the draft, and is stored by its first words. */
-export function withDay(deps: Pick<Deps, 'ids'>, piece: Piece, isoDay: string): { piece: Piece; sectionId: string } {
+/**
+ * Opening a journal lands on today: a new day joins the draft, and is stored by its first words. `as`: the section
+ * a new day is, when words already wait for that day under it.
+ */
+export function withDay(deps: Pick<Deps, 'ids'>, piece: Piece, isoDay: string, as?: string): { piece: Piece; sectionId: string } {
   const day = piece.sections.find((s) => s.title === isoDay)
   if (day) return { piece, sectionId: day.sectionId }
-  const sectionId = deps.ids.next()
+  const sectionId = as ?? deps.ids.next()
   const sections = [...piece.sections, { sectionId, title: isoDay }].sort((a, b) => a.title.localeCompare(b.title))
   return { piece: { ...piece, sections }, sectionId }
 }
