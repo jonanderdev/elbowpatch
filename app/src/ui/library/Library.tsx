@@ -8,9 +8,7 @@ import { ThemeButton } from '../components/ThemeButton'
 import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { pdfNote, savedAs } from '../files/exportCopy'
-import { useKeptNames } from '../stores/names'
 import { useSettings } from '../stores/settings'
-import { useUnsaved } from '../stores/unsaved'
 import { useUpdateWaiting } from '../stores/updates'
 import { ClosedPiece } from './ClosedPiece'
 import { FootLinks } from './Colophon'
@@ -20,6 +18,7 @@ import { WriteFoot, WriteMenu } from './NewPiece'
 import { ExportReminder, exportDue, PutAwayLine, SafariNote, UnsavedLine, UpdateLine } from './Notes'
 import { OpenPiece } from './OpenPiece'
 import { PieceMenu } from './PieceMenu'
+import { useCannotSave } from './useCannotSave'
 import { useLong } from './useLong'
 import { useRoom } from './useRoom'
 import { type View, Words } from './Words'
@@ -159,13 +158,12 @@ export function Library({
     return () => clearTimeout(t)
   }, [line, awayNow])
 
-  const waiting = useUnsaved()
-  const refused = useKeptNames().some((k) => k.failed && !k.copied)
+  const cannotSave = useCannotSave()
   const restart = useUpdateWaiting()
   const emptyKind = view !== 'all' && shown.length === 0
   // One line at a time beside Write, the most important first (spec #127, decision 14).
   let said: ReactNode = null
-  if (waiting.length > 0 || refused) said = <UnsavedLine waiting={waiting} onSaveNames={onSaveNames} />
+  if (cannotSave.said) said = <UnsavedLine waiting={cannotSave.waiting} onSaveNames={onSaveNames} />
   else if (awayNow) said = <PutAwayLine onUndo={() => void undoPutAway()} />
   else if (line)
     said = (

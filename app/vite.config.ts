@@ -130,6 +130,8 @@ const config: UserConfig = defineConfig({
     include: ['src/**/*.test.ts'],
     // Each file gets its own fake IndexedDB.
     isolate: true,
+    // Loaded with the app's own modules, so each window of a test can have a copy of its own (src/ui/app/testWindows.ts).
+    server: { deps: { inline: ['preact'] } },
   },
 })
 
