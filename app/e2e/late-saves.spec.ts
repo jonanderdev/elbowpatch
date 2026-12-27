@@ -272,7 +272,8 @@ test.describe('9. a save that hangs is said after 5 seconds', () => {
     const chunks: string[] = []
     for await (const chunk of (await (await copy).createReadStream()) as unknown as AsyncIterable<Uint8Array>) chunks.push(new TextDecoder().decode(chunk))
     expect(chunks.join('')).toBe(`# The harbour\n\n${START} Not stored.\n`)
-    // The writer goes on, and every try hangs with the first.
+    // The writer goes back to the text and on, and every try hangs with the first.
+    await caretToEnd(page)
     await page.keyboard.type(' And on.')
     await page.clock.runFor(60_000)
     await expect(said(page)).toContainText(LINE)
