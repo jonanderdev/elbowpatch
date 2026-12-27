@@ -2,7 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Outline, Piece } from '../../domain/model'
-import { type Deps, newPiece, openPiece, outlineAt, removeChapter, renameSection, storedPiece, takeMoment, withChapter, write } from '../../domain/pieces'
+import {
+  type Deps,
+  newPiece,
+  openPiece,
+  outlineAt,
+  rejoinChapter,
+  removeChapter,
+  renameSection,
+  storedPiece,
+  takeMoment,
+  withChapter,
+  write,
+} from '../../domain/pieces'
 import type { Store, Tx } from '../../domain/ports'
 import { thin } from '../../domain/thinning'
 import { unsaved } from '../stores/unsaved'
@@ -74,14 +86,16 @@ interface DeskPage {
   transactions: number
   /** What it opened on, or was last told is stored. */
   read: Compared
+  /** A subtitle it typed that the book did not take: not its to store, as if it had no field, until another is typed. */
+  notTaken: string | null
   /** Each try since that it was told was refused: storage may have taken it all the same. */
   tried: Compared[]
 }
 
 /** What a page compares: its words and chapter title, and the subtitle where it has a field for it. */
-const seenBy = (page: DeskPage, t: Compared): string => JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
+const seenBy = (page: { held: Held }, t: Compared): string => JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
 const compared = (held: Held): Compared => ({ words: held.markdown, title: held.title, subtitle: held.subtitle })
-const heldBy = (page: DeskPage, held: Held): string => seenBy(page, compared(held))
+const heldBy = (page: { held: Held }, held: Held): string => seenBy(page, compared(held))
 const blank = (text: string): boolean => text.trim() === ''
 
 /**
@@ -90,7 +104,54 @@ const blank = (text: string): boolean => text.trim() === ''
  */
 async function desk() {
   let n = 0
-  const store = memoryStore()
+  const inner = memoryStore()
+  /** Each version written under a book the Time Machine shows otherwise than it stood. */
+  const misstamped: string[] = []
+  /** The book as it stands: each chapter, its title and its words. */
+  const bookNow = async (tx: Tx): Promise<string> => {
+    const piece = await tx.piece(draft.id)
+    const rows = []
+    for (const c of piece?.sections ?? []) rows.push([c.sectionId, c.title, (await tx.working(c.sectionId))?.content ?? ''])
+    return JSON.stringify(rows)
+  }
+  /** The book as the Time Machine shows it at a time: the outline in force then, and each chapter's newest version up to then. */
+  const bookAt = async (tx: Tx, at: number): Promise<string> => {
+    const rows = []
+    for (const c of outlineAt(await tx.outlinesOf(draft.id), at)?.sections ?? []) {
+      const versions = (await tx.versionsOf(c.sectionId)).filter((v) => v.createdAt <= at).sort((a, b) => b.seq - a.seq)
+      rows.push([c.sectionId, c.title, versions[0]?.content ?? ''])
+    }
+    return JSON.stringify(rows)
+  }
+  /**
+   * Every transaction, whoever runs it: at each tick it writes, of any chapter, the Time Machine shows the chapters,
+   * titles and words the book had as the transaction began, or as it ended. Only a version kept for good may stand
+   * under titles of its own (0020).
+   */
+  const store: Store = {
+    transaction: (fn) =>
+      inner.transaction(async (tx) => {
+        const before = await bookNow(tx)
+        const written: { sectionId: string; createdAt: number }[] = []
+        const answer = await fn(
+          new Proxy(tx, {
+            get(target, key, receiver) {
+              if (key !== 'putVersion') return Reflect.get(target, key, receiver)
+              return (v: Parameters<Tx['putVersion']>[0]) => {
+                if (!v.kept) written.push(v)
+                return target.putVersion(v)
+              }
+            },
+          }),
+        )
+        const after = await bookNow(tx)
+        for (const v of written) {
+          const shown = await bookAt(tx, v.createdAt)
+          if (shown !== before && shown !== after) misstamped.push(`a tick of ${v.sectionId} shows ${shown}; the book was ${before}, then ${after}`)
+        }
+        return answer
+      }),
+  }
   const deps: Deps = { store, clock: { now: () => Date.now() }, ids: { next: () => `id${++n}` } }
   let draft = newPiece(deps, 'book', 'en')
   const sectionId = draft.sections[0]!.sectionId
@@ -179,7 +240,9 @@ async function desk() {
         async transaction(fn) {
           const me = page()
           me.transactions++
-          const holds = me.held
+          if (me.held.subtitle !== me.notTaken) me.notTaken = null
+          const holds = me.notTaken === null ? me.held : { ...me.held, subtitle: null }
+          const as = { held: holds }
           const from = [me.read, ...me.tried]
           if (held) await new Promise<void>((go) => waiting.push(go))
           const runs = again ? 2 : 1
@@ -198,7 +261,7 @@ async function desk() {
                     after: await there(tx, me.sectionId),
                     open: !me.closed && !me.readOnly,
                     from,
-                    knew: from.some((f) => seenBy(me, f) === seenBy(me, before)),
+                    knew: from.some((f) => seenBy(as, f) === seenBy(as, before)),
                     answer: answer as Landed['answer'],
                   }
                 : undefined
@@ -213,7 +276,8 @@ async function desk() {
           }
           // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
           if (seen?.answer.stored) {
-            me.read = compared(holds)
+            me.read = { ...compared(holds), subtitle: seen.after.subtitle }
+            if (holds.subtitle !== null && holds.subtitle !== seen.after.subtitle) me.notTaken = holds.subtitle
             me.tried = []
           }
           return result
@@ -258,6 +322,7 @@ async function desk() {
       transactions: 0,
       read: { words: markdown, title, subtitle: found.piece.subtitle ?? '' },
       tried: [],
+      notTaken: null,
       ...g,
       saving: createSaving({
         deps: { ...deps, store: g.store },
@@ -297,7 +362,7 @@ async function desk() {
     return open(undefined, added.sectionId, undefined, added.piece)
   }
 
-  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, add, type, close, later, text, versions, kept, has, keptAs }
+  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, misstamped, open, add, type, close, later, text, versions, kept, has, keptAs }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -530,6 +595,36 @@ describe('a page whose draft still lists a chapter that left the book', () => {
   })
 })
 
+describe('a subtitle typed on the page of a first chapter that left the book, over an older one than the book has now', () => {
+  it('is not stored, and stays so when the chapter is back and the page writes on', async () => {
+    const d = await desk()
+    // No window locks: both pages write. This one read the subtitle as it was, and types one.
+    const page = await d.open()
+    const other = await d.open()
+    d.type(other, { markdown: '', title: '' })
+    await d.later(1000)
+    await removeChapter(d.deps, d.pieceId, { sectionId: d.sectionId, held: [] })
+    await d.later(1000)
+    const first = await d.open(undefined, d.sectionIds[1]!)
+    d.type(first, { subtitle: 'The newer one' })
+    await d.later(1000)
+    d.type(page, { markdown: 'New words.', subtitle: 'The older one' })
+    await d.later(1000)
+    expect((await storedPiece(d.deps, d.pieceId))!.sections[0]!.sectionId).toBe(d.sectionId)
+    expect((await storedPiece(d.deps, d.pieceId))!.subtitle).toBe('The newer one')
+    d.type(page, { markdown: 'New words. And on.' })
+    await d.later(1000)
+    expect(await d.text()).toBe('New words. And on.')
+    expect((await storedPiece(d.deps, d.pieceId))!.subtitle).toBe('The newer one')
+    expect(await d.kept()).toEqual(['New words.'])
+    // A subtitle typed from then on is written from the book's, and stored.
+    d.type(page, { subtitle: 'Typed since' })
+    await d.later(1000)
+    expect((await storedPiece(d.deps, d.pieceId))!.subtitle).toBe('Typed since')
+    expect(await d.kept()).toEqual(['New words.'])
+  })
+})
+
 /** A small seeded generator: the same seed plays the same order of events. */
 function seeded(seed: number): (below: number) => number {
   let a = seed >>> 0
@@ -554,6 +649,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     const told: string[] = [locks ? 'one window at a time holds the piece' : 'no window locks: every window writes']
     let typed = 0
     let firstRemoved = 0
+    let rejoined = 0
+    let backRejoined = 0
     let added = 0
     let joined = 0
     const anyOf = <T>(all: T[]): T => all[pick(all.length)]!
@@ -568,7 +665,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     await opens()
 
     for (let step = 0; step < steps; step++) {
-      const event = pick(18)
+      const event = pick(19)
       const writer = anyOf(writers())
       if (event < 4) {
         // No two texts are ever the same, so each can be followed.
@@ -618,6 +715,22 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
         const page = await d.add()
         added++
         told.push(`${writer.name} is closed, and ${page.name} opens on ${chapter(page.sectionId)}, new in its draft`)
+      } else if (event === 18) {
+        // Another window rejoins a chapter to the one before it, with whatever words and title storage has for it. With locks, it took the piece first.
+        const was = writers()
+        const book = await inBook()
+        const at = 1 + pick(book.length - 1)
+        const id = book[at]
+        const into = book[at - 1]
+        if (!id || !into) continue
+        const seam = { front: 'apart' as const, ending: await d.text(into), raw: false, escaped: false }
+        await rejoinChapter(d.deps, d.pieceId, { sectionId: id, into, whole: await d.text(id), seam })
+        rejoined++
+        told.push(`another window rejoins ${chapter(id)} to ${chapter(into)}`)
+        if (locks) {
+          for (const page of was) page.readOnly = true
+          await opens()
+        }
       } else if (event === 16) {
         d.type(writer, { markdown: '', title: '' })
         told.push(`${writer.name} empties its page`)
@@ -655,7 +768,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     await d.later(30_000)
 
     const owed: (Compared & { sectionId: string; why: string })[] = []
-    const wrong: string[] = []
+    const wrong: string[] = d.misstamped.map((m) => `misstamped: ${m}`)
     /** What brought a chapter back: the words or the title, once each. */
     const broughtBack = new Set<string>()
     const back: { sectionId: string; words: string }[] = []
@@ -663,16 +776,17 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       const { page, held, before, after, open, knew, answer } = save
       const id = page.sectionId
       const say = (what: string): void => void wrong.push(`save ${i}, of ${page.name} on ${chapter(id)}: ${what}`)
-      const mine = heldBy(page, held)
-      const found = seenBy(page, before)
-      const left = seenBy(page, after)
+      const as = { held }
+      const mine = heldBy(as, held)
+      const found = seenBy(as, before)
+      const left = seenBy(as, after)
       const asSeen = (t: Compared, why: string) => ({
         sectionId: id,
         ...t,
-        subtitle: page.held.subtitle === null ? null : t.subtitle,
+        subtitle: held.subtitle === null ? null : t.subtitle,
         why: `save ${i}, of ${page.name}: ${why}`,
       })
-      if (page.held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
+      if (held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
       if (before.listed) {
         if (after.chapters !== before.chapters) say('changed which chapters are in the book')
         if (after.kept > before.kept + 1) say('kept more than one moment')
@@ -728,7 +842,10 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       )
         say('changed the other chapters in the book')
       if (answer.back !== (blank(before.words) && blank(before.title) ? 'removed' : 'rejoined')) say(`answered ${JSON.stringify(answer)}`)
-      if (!blank(before.words) || !blank(before.title)) owed.push(asSeen(before, 'what it left with'))
+      if (!blank(before.words) || !blank(before.title)) {
+        owed.push(asSeen(before, 'what it left with'))
+        backRejoined++
+      }
     }
     // What brought a chapter back is kept for good, so the same never brings it back twice.
     for (const b of back) {
@@ -760,7 +877,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       else if (book.includes(o.sectionId) && o.words !== (await d.text(o.sectionId)) && !(await d.kept(o.sectionId)).includes(o.words))
         lost.push(`no tick for ${says}`)
     }
-    return { told, wrong, lost, saves: d.landed.length, kept: owed.length, back: back.length, firstRemoved, added, joined }
+    return { told, wrong, lost, saves: d.landed.length, kept: owed.length, back: back.length, firstRemoved, rejoined, backRejoined, added, joined }
   }
 
   it(`every text and title storage took is in the book or a moment kept for good, unless a page that knew it wrote over it; nothing else is kept; and a chapter that left comes back only for something new, once`, async () => {
@@ -768,6 +885,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     let kept = 0
     let back = 0
     let firstRemoved = 0
+    let rejoined = 0
+    let backRejoined = 0
     let added = 0
     let joined = 0
     for (let seed = 1; seed <= 600; seed++) {
@@ -778,6 +897,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       kept += run.kept
       back += run.back
       firstRemoved += run.firstRemoved
+      rejoined += run.rejoined
+      backRejoined += run.backRejoined
       added += run.added
       joined += run.joined
     }
@@ -787,6 +908,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     // And chapters do leave, the one with the title page too, and come back.
     expect(back).toBeGreaterThan(50)
     expect(firstRemoved).toBeGreaterThan(20)
+    // Chapters holding words are rejoined, and come back too.
+    expect(rejoined).toBeGreaterThan(500)
+    expect(backRejoined).toBeGreaterThan(50)
     // And chapters are started, new in a draft, and join it.
     expect(added).toBeGreaterThan(500)
     expect(joined).toBeGreaterThan(200)
