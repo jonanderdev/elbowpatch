@@ -85,6 +85,8 @@ interface DeskPage {
   closed: boolean
   /** Its window is gone, unheard: it stores nothing more, and puts nothing more aside. */
   dead: boolean
+  /** It was open when its window went: a save already on its way lands as an open page's. */
+  openToTheEnd: boolean
   saving: Saving
   /** Its transactions wait from now on, until `land`. */
   hold(): void
@@ -290,7 +292,7 @@ async function desk() {
                 ? {
                     before,
                     after: await there(tx, me.sectionId),
-                    open: !me.closed && !me.readOnly,
+                    open: (!me.closed || me.openToTheEnd) && !me.readOnly,
                     from,
                     knew: from.some((f) => seenBy(as, f) === seenBy(as, before)),
                     answer: answer as Landed['answer'],
@@ -354,6 +356,7 @@ async function desk() {
       readOnly: false,
       closed: false,
       dead: false,
+      openToTheEnd: false,
       transactions: 0,
       read: { words: markdown, title, subtitle: found.piece.subtitle ?? '' },
       tried: [],
@@ -500,6 +503,7 @@ async function desk() {
   async function relaunch(): Promise<void> {
     for (const page of pages) {
       page.dead = true
+      page.openToTheEnd ||= !page.closed
       page.closed = true
     }
     for (const u of unsaved.all()) if (u.page) unsaved.closed(u.page)
