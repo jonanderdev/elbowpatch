@@ -1,15 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import type { Piece } from '../../domain/model'
+import type { WrittenFrom } from '../../domain/savePage'
 
-// Words not stored yet, kept outside the page that holds them (0010): when a
-// save fails, and synchronously when the page hides or unloads, since the
-// database may not finish then. Each section has its own key in localStorage,
-// read fresh every time, so windows never write over each other's words. A
-// page opening the section starts from newer words here, and the next launch
-// writes them first (App, replayJournal). While any wait, the app says so,
-// with Save a copy.
+// Words typed and not stored yet, put aside outside the page that holds them (0010, 0020): before each save, and
+// synchronously when the page hides or closes, since the database may not finish then. Each page has an entry of its
+// own in localStorage, read fresh every time, so no page or window ever writes over another's words. An entry says
+// what its words were written from, and goes once they are stored or kept as a moment: by its page's own save, or by
+// whoever settles it through the same rule (app/settle.ts). Until then a page opening the section can start from it.
 
-export interface Unsaved {
+/** What a page has put aside. */
+export interface PutAside {
   /** The piece as the page knew it, so a piece never stored yet can be written from this alone. */
   piece: Piece
   pieceId: string
@@ -23,87 +23,162 @@ export interface Unsaved {
   bookTitle?: string | null
   /** A book's subtitle, likewise. */
   subtitle?: string | null
+  /** The titles its page has a field for, as it holds them, changed or not: what its save would compare (0020). */
+  titles?: { title?: string; subtitle?: string }
+  /**
+   * What the words were written from: first what the page read or last stored, then each try of its own that may
+   * have landed. Left out by the version before, which kept one entry for each section and went by dates.
+   */
+  from?: WrittenFrom[]
+  /** Its page was told that storage refused these words: the library says so, in every window. */
+  refused?: boolean
+}
+
+export interface Unsaved extends PutAside {
+  /** When the words were typed. It decides the order entries are tried in, and nothing else. */
   at: number
+  /** The page that put them aside. Left out by the version before. */
+  page?: string
+  /** Where the entry waits: its page's alone. */
+  key: string
+  /** The entry as it was read: it is removed only while it still reads so. */
+  raw: string
 }
 
 const PREFIX = 'elbowpatch.unsaved.'
-// Private windows can refuse localStorage: then entries live only in memory, for Save a copy.
-const memory = new Map<string, Unsaved>()
+// Private windows can refuse localStorage, and it can be full: then entries live only in memory, for Save a copy.
+const memory = new Map<string, string>()
+/** Entries as last read, by their key: a long text is not parsed again while it reads the same. */
+const parsed = new Map<string, Unsaved>()
+/** The pages open in this window, which settle their own entries by saving. */
+const open = new Set<string>()
+/** What this window knows of an entry: that storage refused to settle it, or that a copy was saved. */
+const failed = new Set<string>()
+const copied = new Set<string>()
 const listeners = new Set<() => void>()
 let snapshot = read()
 
-function read(): Unsaved[] {
-  const out = new Map(memory)
+/** What an entry says, or nothing when it cannot be read: it is then left where it is, and hides no other. */
+function entryIn(key: string, raw: string | null): Unsaved | undefined {
+  if (raw === null) return undefined
+  const known = parsed.get(key)
+  if (known?.raw === raw) return known
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(PREFIX)) continue
-      const entry = JSON.parse(localStorage.getItem(key) ?? 'null') as Unsaved | null
-      if (entry) out.set(entry.sectionId, entry)
-    }
-  } catch {}
-  return [...out.values()]
+    const entry = JSON.parse(raw) as Partial<Unsaved> | null
+    if (typeof entry?.piece?.id !== 'string' || typeof entry.sectionId !== 'string' || typeof entry.markdown !== 'string') return undefined
+    const read = { ...entry, pieceId: entry.piece.id, title: entry.title ?? null, at: typeof entry.at === 'number' ? entry.at : 0, key, raw } as Unsaved
+    parsed.set(key, read)
+    return read
+  } catch {
+    return undefined
+  }
 }
 
-function changed() {
+/** Every entry that can be read, the newest first. */
+function read(): Unsaved[] {
+  const raws = new Map(memory)
+  try {
+    // From the end, so that one another window removes meanwhile makes none be missed.
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(PREFIX)) raws.set(key, localStorage.getItem(key) ?? '')
+    }
+  } catch {}
+  for (const key of parsed.keys()) if (!raws.has(key)) parsed.delete(key)
+  const out: Unsaved[] = []
+  for (const [key, raw] of raws) {
+    const entry = entryIn(key, raw)
+    if (entry) out.push(entry)
+  }
+  return out.sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1))
+}
+
+function changed(): void {
   snapshot = read()
+  // Nothing waits there any more, whichever window settled it.
+  for (const marks of [failed, copied]) for (const mark of marks) if (!snapshot.some((u) => u.key === keyOf(mark))) marks.delete(mark)
   for (const l of listeners) l()
 }
 
-// Another window kept or cleared words.
+/** A mark is for the words as they were then: newer ones put aside in the same place are said again. */
+const markOf = (u: Unsaved): string => `${u.key} ${u.at} ${u.markdown.length}`
+const keyOf = (mark: string): string => mark.slice(0, mark.indexOf(' '))
+
+function write(key: string, raw: string): void {
+  try {
+    localStorage.setItem(key, raw)
+    memory.delete(key)
+  } catch {
+    // Refused or full: the words stay in memory, and Save a copy still works.
+    memory.set(key, raw)
+  }
+}
+
+// Another window put words aside, or settled some.
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key?.startsWith(PREFIX) && changed())
 
 export const unsaved = {
+  /** A page opens in this window. Its entry is its own to settle until it closes. */
+  opened(page: string): void {
+    open.add(page)
+  },
+  closed(page: string): void {
+    open.delete(page)
+  },
+  /** Whether a page open in this window put it aside: its own save settles it. */
+  ofOpenPage: (u: Unsaved): boolean => u.page !== undefined && open.has(u.page),
+  /** Puts a page's words aside, in its own place: what it put there before is replaced, and nothing else is touched. */
+  put(page: string, u: PutAside, at: number = Date.now()): void {
+    const key = `${PREFIX}${u.sectionId}.${page}`
+    const entry = { ...u, at, page }
+    const raw = JSON.stringify(entry)
+    parsed.set(key, { ...entry, key, raw })
+    write(key, raw)
+    changed()
+  },
   /**
-   * Keeps words for a section, unless what is kept there already is newer
-   * than `since` (when this page read its text): an older save must not
-   * replace newer words. `at`: when they were written, if not now.
+   * These words are stored now, or kept as a moment: their entry goes. Only while it still reads as it did, so words
+   * its page put there since stay. True if it went.
    */
-  keep(u: Omit<Unsaved, 'at'>, since: number = Date.now(), at: number = Date.now()): void {
-    const there = unsaved.get(u.sectionId)
-    if (there && there.at > since && there.markdown !== u.markdown) return
-    const entry: Unsaved = { ...u, at }
+  settled(u: Pick<Unsaved, 'key' | 'raw'>): boolean {
+    let gone = false
+    if (memory.get(u.key) === u.raw) gone = memory.delete(u.key)
     try {
-      localStorage.setItem(PREFIX + u.sectionId, JSON.stringify(entry))
-      memory.delete(u.sectionId)
-    } catch {
-      // Refused or full: the words stay in memory, and Save a copy still works.
-      memory.set(u.sectionId, entry)
-    }
-    changed()
-  },
-  /** These words (and title) are stored now. Different words kept since stay. */
-  saved(sectionId: string, markdown?: string, title?: string | null): void {
-    const there = unsaved.get(sectionId)
-    if (!there) return
-    if (markdown !== undefined && (there.markdown !== markdown || (there.title !== null && there.title !== title))) return
-    memory.delete(sectionId)
-    try {
-      localStorage.removeItem(PREFIX + sectionId)
+      if (localStorage.getItem(u.key) === u.raw) {
+        localStorage.removeItem(u.key)
+        gone = true
+      }
     } catch {}
+    if (gone) changed()
+    return gone
+  },
+  /** Storage refused to settle it, in this window: the library says so. */
+  failed(u: Unsaved): void {
+    if (failed.has(markOf(u))) return
+    failed.add(markOf(u))
     changed()
   },
+  /** The writer saved a copy of it in this window: it is no longer said here, and still waits to be stored. */
+  copied(u: Unsaved): void {
+    copied.add(markOf(u))
+    changed()
+  },
+  /**
+   * Whether the library says these words cannot be saved: their page was told so, or settling them was refused
+   * here, or the version before left them. Never an entry in the ordinary second before its save lands.
+   */
+  said: (u: Unsaved): boolean => (u.refused === true || u.from === undefined || failed.has(markOf(u))) && !copied.has(markOf(u)),
   /** The piece has a newer name than any typed on its page and waiting here: only the words, and its chapters' titles, still wait. */
   renamed(piece: Pick<Piece, 'id' | 'kind'>): void {
     for (const u of read()) {
       if (u.pieceId !== piece.id || (piece.kind === 'essay' ? u.title === null : !u.bookTitle)) continue
-      const entry: Unsaved = piece.kind === 'essay' ? { ...u, title: null } : { ...u, bookTitle: null }
-      if (memory.has(u.sectionId)) memory.set(u.sectionId, entry)
-      else
-        try {
-          localStorage.setItem(PREFIX + u.sectionId, JSON.stringify(entry))
-        } catch {}
+      const { key, raw: _, ...entry } = u
+      write(key, JSON.stringify(piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
     }
     changed()
   },
-  get(sectionId: string): Unsaved | undefined {
-    if (memory.has(sectionId)) return memory.get(sectionId)
-    try {
-      const raw = localStorage.getItem(PREFIX + sectionId)
-      if (raw) return JSON.parse(raw)
-    } catch {}
-    return undefined
-  },
+  /** What every page, in any window, has put aside for a section: the newest first. */
+  of: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId),
   all: (): Unsaved[] => read(),
 }
 
