@@ -89,7 +89,7 @@ One section's full text at a moment, or one outline at a moment. It never change
 _Avoid_: Commit, revision
 
 **Kept moment**:
-A moment the writer chose with "Keep this moment". The whole piece as it stood then is never thinned.
+A moment that is never thinned. The writer chooses one with "Keep this moment", and the whole piece as it stood then stays. The app keeps one by itself when a section turns out to have two sets of words: one stays the text, the other becomes a kept moment.
 _Avoid_: Label, tag, pin
 
 **Thinning**:
