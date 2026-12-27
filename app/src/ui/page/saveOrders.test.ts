@@ -235,11 +235,13 @@ async function desk() {
     }
   }
 
-  /** Whether the section has these words, under this title and subtitle, as its text or as a moment kept for good. */
-  async function has(id: string, wanted: { words: string; title: string | null; subtitle: string | null }): Promise<boolean> {
+  /** Whether the section has these words, under this title and subtitle (`anyOfBook`: or any the book has had), as its text or as a moment kept for good. */
+  async function has(id: string, wanted: { words: string; title: string | null; subtitle: string | null; anyOfBook?: boolean }): Promise<boolean> {
     return store.transaction(async (tx) => {
       const same = (t: { words: string; title: string | undefined; subtitle: string }): boolean =>
-        t.words === wanted.words && (wanted.title === null || t.title === wanted.title) && (wanted.subtitle === null || t.subtitle === wanted.subtitle)
+        t.words === wanted.words &&
+        (wanted.title === null || t.title === wanted.title) &&
+        (wanted.anyOfBook ? everSubtitle.has(t.subtitle) : wanted.subtitle === null || t.subtitle === wanted.subtitle)
       if (same(await there(tx, id))) return true
       const outlines = await tx.outlinesOf(draft.id)
       return (await tx.versionsOf(id)).some(
@@ -426,6 +428,8 @@ async function desk() {
   /** Every text each section has had as its stored text, and every title the book has given it, whoever stored it. */
   const everText = new Map<string, Set<string>>()
   const everTitle = new Map<string, Set<string>>()
+  /** Every subtitle the book has had as it was stored. */
+  const everSubtitle = new Set<string>()
   /** Every name the piece has had as it was stored, in order, whoever stored it. */
   const everNamed: string[] = []
   const namedAt: number[] = []
@@ -450,6 +454,7 @@ async function desk() {
         namedAt.push(Date.now())
       }
       for (const [id, words] of await texts(tx)) everText.set(id, (everText.get(id) ?? new Set()).add(words))
+      everSubtitle.add((await tx.piece(draft.id))?.subtitle ?? '')
       for (const c of (await tx.piece(draft.id))?.sections ?? []) everTitle.set(c.sectionId, (everTitle.get(c.sectionId) ?? new Set()).add(c.title))
       return answer
     })
@@ -1062,7 +1067,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     await d.later(30_000)
     full = false
 
-    const owed: (Compared & { sectionId: string; why: string })[] = []
+    const owed: (Compared & { sectionId: string; why: string; anyOfBook?: boolean })[] = []
     wrong.push(...d.misstamped.map((m) => `misstamped: ${m}`), ...d.stale)
     /** What brought a chapter back: the words or the title, once each. */
     const broughtBack = new Set<string>()
@@ -1138,7 +1143,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
         say('changed the other chapters in the book')
       if (answer.back !== (blank(before.words) && blank(before.title) ? 'removed' : 'rejoined')) say(`answered ${JSON.stringify(answer)}`)
       if (!blank(before.words) || !blank(before.title)) {
-        owed.push(asSeen(before, 'what it left with'))
+        // The subtitle is the book's, and can have changed since the chapter left: any the book has had will do.
+        owed.push({ ...asSeen(before, 'what it left with'), anyOfBook: true })
         backRejoined++
       }
     }
