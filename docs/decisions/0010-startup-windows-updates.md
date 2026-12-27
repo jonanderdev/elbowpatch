@@ -10,12 +10,20 @@ Data loss is the worst bug (MANIFESTO.md). Three ways to lose words have nothing
 ### Startup
 The launch screen (§) shows while the app:
 1. opens the database and runs its migrations
-2. turns working copies left by a crash into versions (0005), then settles the words put aside (0020) and stores the new names (below)
+2. turns working copies left by a crash into versions (0005), then settles the words put aside (0020), joins chapters and days that never joined their piece (below) and stores the new names (below)
 3. takes the lock on the last piece if it is free, and otherwise opens it read-only (never waits for it)
 4. waits for the fonts (0011)
 5. lays out that piece and opens it at your place.
 
 The launch screen leaves once the first page is ready, and not before it has been on screen a moment, counted from its first frame. *Added 2026-11-04:* a launch the service worker cannot answer can be slow, so the mark lives in `index.html` and asks the network for nothing. Thinning runs afterwards, when idle. Persistent storage (`navigator.storage.persist()`) is requested after the first piece is written, not at launch, because some browsers ask the user.
+
+### Chapters and days that never joined their piece
+*Added 2026-12-27.* Until that day, a new chapter saved once while still empty could be stored without ever joining its book. A journal's new day could too, from 6 to 7 November 2026. At launch, before the library is read, such words come back:
+- **A chapter** goes to the end of its book, untitled, for its title and its place were never stored. Several go in the order they were first stored.
+- **A day** goes under the date it was first stored, on this device's calendar. If the journal already has that day, the words go to the end of its text, as paragraphs of their own, and the lost day's own text is emptied.
+- **How they are told apart:** the piece counts the section's words, and neither the piece nor any of its outlines lists it. A chapter the writer removed or rejoined is listed in an older outline, and its count goes as it leaves. Both are asked, since for some hours on 6 November thinning could remove the last outline that listed a rejoined chapter. Blank text is left as it is.
+- **Once:** each piece is one transaction, which also takes a moment, so an outline lists the section from then on. Removed by the writer later, it stays removed.
+- **When unsure, nothing:** a piece another window holds, or that words put aside still wait for, is left for the next launch, and so is one storage refuses. The piece keeps its date and the writer's place.
 
 ### No launch image on iOS yet
 *Added 2026-11-04.* iOS draws its own launch screen only from an `apple-touch-startup-image`, and the app has none, so an installed iPhone shows black before the launch screen. On an iPhone 16 Pro with iOS 27, in dark mode, two images did not show: one matched on `device-width` and pixel ratio, one with no media query. Both were opaque PNGs at the screen's exact size, on a fresh Home Screen icon.
@@ -65,5 +73,5 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - The export carries a `formatVersion` (0007).
 
 ## Consequences
-- Startup costs one database open and one recovery pass before the first page; both are small.
+- Startup costs one database open, one recovery pass and one look for chapters and days that never joined, before the first page; all are small.
 - One window at a time writes a piece's text, and a name can come from any window. Known limits says where this falls short.
