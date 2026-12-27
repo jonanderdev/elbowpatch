@@ -529,6 +529,57 @@ describe('titles and names', () => {
       () => theNameIs('First name'),
     )
 
+    describe('given a newer name after the page closed, then the first one back', () => {
+      /** Every name but the first is the closed page's or gone. `typed`: also one waiting behind the save that hangs. */
+      async function givenBack(typed: boolean) {
+        app = await startApp()
+        const window = await app.window()
+        await window.rename('First name')
+        const page = await window.open()
+        const save = page.hold()
+        page.type({ bookTitle: 'Older name' })
+        await app.later(1000)
+        if (typed) page.type({ bookTitle: 'Older still waiting' })
+        await window.leave()
+        await window.rename('Newer name')
+        await window.rename('First name')
+        return save
+      }
+      for (const typed of [false, true])
+        for (const late of ['land', 'refuse'] as const)
+          known(
+            `${typed ? 'with another name waiting behind it, ' : ''}the save ${late === 'land' ? 'lands' : 'is refused'}`,
+            async () => {
+              const save = await givenBack(typed)
+              await save[late]()
+              await andLater()
+            },
+            () => theNameIs('First name'),
+          )
+    })
+
+    known(
+      'a page whose piece another window took keeps none of its names once one is given: typed there again, it stays',
+      async () => {
+        app = await startApp()
+        const window = await app.window()
+        await window.rename('First name')
+        const page = await window.open()
+        page.hold()
+        page.type({ bookTitle: 'Older name' })
+        await app.later(1000)
+        const second = await app.window()
+        const other = await second.take()
+        await second.rename('Newer name')
+        other.type({ bookTitle: 'Older name' })
+        await app.later(1500)
+        expect((await titles()).bookTitle).toBe('Older name')
+        window.close()
+        await andLater()
+      },
+      () => theNameIs('Older name'),
+    )
+
     known(
       'a page left with two names, one in a save that hangs and one behind it, and a newer one given in another window',
       async () => {

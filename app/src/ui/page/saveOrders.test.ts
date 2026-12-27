@@ -80,6 +80,8 @@ interface DeskPage {
   name: string
   sectionId: string
   openedAt: number
+  /** One of its transactions has waited: it can land late. */
+  waited: boolean
   held: Held
   readOnly: boolean
   closed: boolean
@@ -278,7 +280,10 @@ async function desk() {
           const holds = me.notTaken === null ? me.held : { ...me.held, subtitle: null }
           const as = { held: holds }
           const from = [me.read, ...me.tried]
-          if (held) await new Promise<void>((go) => waiting.push(go))
+          if (held) {
+            me.waited = true
+            await new Promise<void>((go) => waiting.push(go))
+          }
           if (me.dead) return new Promise(() => {})
           const runs = again ? 2 : 1
           again = false
@@ -354,6 +359,7 @@ async function desk() {
       name: `page ${pages.length + 1}`,
       sectionId: id,
       openedAt: Date.now(),
+      waited: false,
       held: { markdown: starts ?? markdown, title, bookTitle, subtitle },
       readOnly: false,
       closed: false,
@@ -405,11 +411,14 @@ async function desk() {
   /** The writer names the piece on its page, which tells the names that wait (Page, nameTyped). */
   const typeName = (page: DeskPage, name: string): void => {
     page.held = { ...page.held, bookTitle: name }
-    if (names.typed(draft.id, name)) page.saving.nameWaits(name)
+    const announced = names.typed(draft.id, name)
+    given.push({ name, page, announced, stored: everNamed.length })
+    if (announced) page.saving.nameWaits(name)
     page.saving.touch()
   }
   /** A new name given in a library: kept at once, and stored when the library gets to it (useNames). */
   const giveName = (name: string): void => {
+    given.push({ name, announced: true, stored: everNamed.length })
     names.keep(draft, name)
     void unsaved.renamed(draft)
   }
@@ -430,9 +439,13 @@ async function desk() {
   const everTitle = new Map<string, Set<string>>()
   /** Every subtitle the book has had as it was stored. */
   const everSubtitle = new Set<string>()
-  /** Every name the piece has had as it was stored, in order, whoever stored it. */
-  const everNamed: string[] = []
-  const namedAt: number[] = []
+  /** Every name the piece has had as it was stored, in order, whoever stored it: when, and how many the writer had given as that began and ended. */
+  const everNamed: { name: string; at: number; givenBefore: number; givenBy: number }[] = []
+  /**
+   * Every name the writer gave, in order, the same one more than once: on which page, if not in the library; whether
+   * the pages closed since hear of it, as they do of any from the library; and how many had been stored by then.
+   */
+  const given: { name: string; page?: DeskPage; announced: boolean; stored: number }[] = []
   /** How many entries of words put aside went by being settled. */
   const went = { settled: 0 }
   /** What settling words put aside did, seen from inside each of its transactions: the sections whose text it changed. */
@@ -447,12 +460,10 @@ async function desk() {
   const { transaction } = store
   store.transaction = (fn) =>
     transaction(async (tx) => {
+      const givenBefore = given.length
       const answer = await fn(tx)
       const name = (await tx.piece(draft.id))?.title
-      if (name !== undefined && name !== everNamed.at(-1)) {
-        everNamed.push(name)
-        namedAt.push(Date.now())
-      }
+      if (name !== undefined && name !== everNamed.at(-1)?.name) everNamed.push({ name, at: Date.now(), givenBefore, givenBy: given.length })
       for (const [id, words] of await texts(tx)) everText.set(id, (everText.get(id) ?? new Set()).add(words))
       everSubtitle.add((await tx.piece(draft.id))?.subtitle ?? '')
       for (const c of (await tx.piece(draft.id))?.sections ?? []) everTitle.set(c.sectionId, (everTitle.get(c.sectionId) ?? new Set()).add(c.title))
@@ -540,7 +551,7 @@ async function desk() {
     everText,
     everTitle,
     everNamed,
-    namedAt,
+    given,
     typeName,
     giveName,
     storeNames,
@@ -848,12 +859,15 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     let full = false
     /** What the small storage refused: a window that dies takes it along, and nothing can help that (0020, Consequences). */
     const neverTaken = new Set<string>()
+    /** Whose entries it would not replace, and how many names had been given by then: the older one stays there for a window that dies. */
+    const notReplaced: { page: string; givenBy: number }[] = []
     const { setItem } = localStorage
     localStorage.setItem = (key, value) => {
       if (full) {
         refusedAside++
         const { page, markdown } = JSON.parse(value) as { page: string; markdown: string }
         neverTaken.add(`${page} ${markdown}`)
+        notReplaced.push({ page, givenBy: d.given.length })
         throw new DOMException('Full.', 'QuotaExceededError')
       }
       setItem.call(localStorage, key, value)
@@ -863,8 +877,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     const locks = seed % 3 !== 0
     const told: string[] = [locks ? 'one window at a time holds the piece' : 'no window locks: every window writes']
     let typed = 0
-    /** Every name, in the order the writer gave them: on which page, if not in the library. */
-    const given: { name: string; page?: DeskPage }[] = []
+    const { given } = d
+    /** A new name, or, one time in three, one of the last few given back. */
+    const aName = (): string => (pick(3) ? `Name ${++typed}` : anyOf(given.slice(-4)).name)
     let firstRemoved = 0
     let rejoined = 0
     let backRejoined = 0
@@ -879,6 +894,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       return page
     }
     const writers = (): DeskPage[] => d.pages.filter((p) => !p.closed && !p.readOnly)
+    d.giveName('First name')
+    await d.storeNames()
     await opens()
     const wrong: string[] = []
     /** No order here loses a chapter, so there is none for a launch to join, whatever was removed, rejoined or brought back (#174). */
@@ -907,13 +924,11 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       } else if (event === 27 || event === 28) {
         const page = anyOf([writer, ...writers().filter((p) => p.held.bookTitle !== null)])
         if (page.held.bookTitle === null) continue
-        const name = `Name ${++typed}`
-        given.push({ name, page })
+        const name = aName()
         d.typeName(page, name)
         told.push(`${page.name} types the name "${name}"`)
       } else if (event === 29) {
-        const name = `Name ${++typed}`
-        given.push({ name })
+        const name = aName()
         d.giveName(name)
         told.push(`the library gives the name "${name}"`)
         if (pick(2)) await d.storeNames()
@@ -1176,29 +1191,53 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
     // A name never goes over a newer one. Without window locks, two pages can each be typed a name neither hears of, and
     // the one still open stays: there it is asked of the names given in the library alone, which every page hears.
-    const age = (name: string): number => given.findIndex((g) => g.name === name)
-    for (const [i, name] of d.everNamed.entries()) {
-      const over = d.everNamed[i - 1]
-      if (over === undefined || age(name) > age(over)) continue
-      if (locks || !given[age(over)]?.page) wrong.push(`the name "${name}" was stored over "${over}", a newer one`)
+    /** The last time a name had been given, among so many. */
+    const age = (name: string, among = given.length): number => given.slice(0, among).findLastIndex((g) => g.name === name)
+    /**
+     * The one name that may come back over a newer one (0020, Consequences): the newer is typed back to exactly what
+     * something late was written from, with nothing given between that the late page could hear of. Late is another
+     * page's name, or one from the library that such a page, its saves stuck, stores once more over its own.
+     */
+    const typedBack = (older: number, newer: number): boolean => {
+      const { name, page } = given[newer]!
+      if (!page || age(name, older) < 0 || given.slice(older + 1, newer + 1).some((g) => g.announced)) return false
+      const late = given[older]!.page
+      return late ? late !== page : given.slice(0, older).some((g) => g.name === name && g.page?.waited && g.page !== page)
+    }
+    /** Or put aside where the small storage, being full, would not take a later one in its place, and its window died. */
+    const stuckAside = (older: number): boolean => {
+      const had = new Set(puts.mock.calls.flatMap(([page, u]) => (u.bookTitle === given[older]!.name ? [page] : [])))
+      return notReplaced.some((n) => n.givenBy > older + 1 && had.has(n.page))
+    }
+    /** Whichever time it was given before the newer. */
+    const mayReturn = (name: string, newer: number): boolean => given.some((g, i) => i < newer && g.name === name && (typedBack(i, newer) || stuckAside(i)))
+    for (const [i, { name, givenBefore, givenBy }] of d.everNamed.entries()) {
+      const over = d.everNamed[i - 1]?.name
+      if (over === undefined) continue
+      const [mine, its] = [age(name, givenBy), age(over, givenBefore)]
+      // Typed back on the same page, an earlier save of it may still land first: its next one follows, as the end shows.
+      if (mine >= its || mayReturn(name, its) || (given[mine]?.page && given[mine].page === given[its]?.page)) continue
+      if (locks || !given[its]?.page) wrong.push(`the name "${name}" was stored over "${over}", a newer one`)
     }
     // And the newest is the one stored, unless the window it was typed in died with it: before it was put aside, or
     // because the small storage did not take it. One the same page replaced before that waits nowhere either.
     const taken = new Set<string>()
     const refusedNames = new Set<string>()
     for (const [page, u] of puts.mock.calls) if (u.bookTitle) (neverTaken.has(`${page} ${u.markdown}`) ? refusedNames : taken).add(u.bookTitle)
-    const newest = given.findLast(
-      ({ name, page }) =>
-        !page ||
-        taken.has(name) ||
-        d.everNamed.includes(name) ||
-        (!died.has(page) && !refusedNames.has(name) && given.findLast((g) => g.page === page)?.name === name),
+    const newest = given.findLastIndex(
+      (g) =>
+        !g.page ||
+        (taken.has(g.name) && age(g.name) === given.indexOf(g) && given.filter((o) => o.name === g.name).length === 1) ||
+        d.everNamed.slice(g.stored).some((e) => e.name === g.name) ||
+        (!died.has(g.page) && !refusedNames.has(g.name) && given.findLast((o) => o.page === g.page) === g),
     )
     // One case can end on an older name (0020, Consequences): both typed on pages, the older stored once the newer's page
     // had read the piece, and that page closed or without the piece before a save of its own found it.
-    const last = given[age(d.everNamed.at(-1)!)]
-    const unheard = !!last?.page && !!newest?.page && !wrote.has(newest.page) && d.namedAt.at(-1)! >= newest.page.openedAt
-    if (locks && newest && !unheard && age(d.everNamed.at(-1)!) < age(newest.name)) wrong.push(`the name is "${d.everNamed.at(-1)}", not "${newest.name}"`)
+    const ended = d.everNamed.at(-1)!
+    const last = age(ended.name)
+    const its = given[newest]?.page
+    const unheard = !!given[last]?.page && !!its && !wrote.has(its) && ended.at >= its.openedAt
+    if (locks && !unheard && last < newest && !mayReturn(ended.name, newest)) wrong.push(`the name is "${ended.name}", not "${given[newest]!.name}"`)
     // Settling replaces only the words an entry was written from, as a page's save does: anything else is kept beside.
     const asides = puts.mock.calls.map(([page, u]) => ({ page, ...u }))
     for (const over of d.settledOver) {

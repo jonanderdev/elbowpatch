@@ -181,6 +181,15 @@ export function createSaving(o: SavingOptions): Saving {
     return went
   }
 
+  /** A name was given elsewhere: it stands in place of this page's own in all the page still holds. */
+  function hears(title: string): GivenName {
+    const under = (h: Held): Held => (nameIn(h) === null ? h : { ...h, ...(essay ? { title } : { bookTitle: title }) })
+    piece = { ...piece, title }
+    if (heldAtClose) heldAtClose = under(heldAtClose)
+    if (aside) aside = { ...aside, held: under(aside.held) }
+    return name.given(title)
+  }
+
   async function saveWords(): Promise<void> {
     if (sealed) return
     const { deps, sectionId } = o
@@ -340,8 +349,8 @@ export function createSaving(o: SavingOptions): Saving {
       heldAtClose = reads()
       // Its entry, if it leaves one, is for whoever settles words put aside.
       unsaved.closed(page)
-      // Nor does it hear of a name given since, but for this: its last saves then leave the name alone.
-      const unheard = names.onGiven((k) => k.piece.id === o.piece.id && name.overtaken())
+      // Nor does it hear of a name given since, but for this: its last saves, and what they put aside, then leave the name alone.
+      const unheard = names.onGiven((k) => k.piece.id === o.piece.id && hears(k.title))
       const last = Promise.all([flush(), naming])
         .then(() => {})
         .finally(() => {
@@ -355,14 +364,10 @@ export function createSaving(o: SavingOptions): Saving {
     sealed: () => sealed,
     readOnly: () => o.readOnly(),
     named(title): void {
-      piece = { ...piece, title }
-      const given = name.given(title)
+      const given = hears(title)
       if (given.over.length > 0) naming = giveAgain(title, given)
-      // What is put aside has the older one, and may be put aside again as it is once a save is refused: it takes this one now.
-      if (aside) {
-        const { held, at } = aside
-        putAside(nameIn(held) === null ? held : { ...held, ...(essay ? { title } : { bookTitle: title }) }, at)
-      }
+      // What is put aside has the older one.
+      if (aside) putAside(aside.held, aside.at)
       if (typed) save.touch()
     },
     nameWaits: name.waits,

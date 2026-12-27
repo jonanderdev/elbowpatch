@@ -946,7 +946,7 @@ describe('a name given elsewhere while the page is open', () => {
     page.held = { ...page.held, bookTitle: 'Given' }
     saving.named('Given')
     await vi.advanceTimersByTimeAsync(1100)
-    expect(unsaved.of(sectionId)).toMatchObject([{ markdown: `${WHOLE} Typed.`, bookTitle: 'Given' }])
+    expect(unsaved.of(sectionId)).toMatchObject([{ markdown: `${WHOLE} Typed.`, bookTitle: null }])
   })
 
   it('given while a save here is under way, which is then refused: the older one is not put aside again', async () => {

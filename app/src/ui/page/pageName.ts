@@ -31,10 +31,8 @@ export interface PageNames {
   waits(title: string): void
   /** A save begins with this name. */
   trying(holds: string): NameTry
-  /** A name was given elsewhere, and is the page's now. */
+  /** A name was given elsewhere, and is the page's now: it has none of its own left, to store or to put aside, until one is typed. */
   given(title: string): GivenName
-  /** One was given after the page closed: a save still under way no longer stands by its own. */
-  overtaken(): void
 }
 
 export function pageName(opened: string): PageNames {
@@ -44,6 +42,8 @@ export function pageName(opened: string): PageNames {
   let own = false
   /** Names of this page that may be stored: each it tried to store, and each typed that waits with the library's (names.ts). */
   let mine: { title: string; at: number }[] = []
+  /** Those from before a name was given: they may still have been stored over it. */
+  let before: string[] = []
   let count = 0
   let given = 0
 
@@ -79,11 +79,10 @@ export function pageName(opened: string): PageNames {
       if (own) add(read)
       own = false
       read = title
+      before = [...before, ...mine.map((m) => m.title)]
+      mine = []
       const now = ++given
-      return { over: mine.map((m) => m.title), still: () => given === now }
-    },
-    overtaken() {
-      given++
+      return { over: before, still: () => given === now }
     },
   }
 }
