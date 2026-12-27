@@ -44,11 +44,12 @@ const dayWaiting = (pieceId: string, day: string): string | undefined =>
 
 /**
  * A piece nothing stores yet, opened on a section: a journal's day joins an empty draft, by its date; a book keeps
- * its first chapter. A day words already wait for is that day again, and starts from them, as one of a stored journal does.
+ * its first chapter. A day words already wait for is that day again. Whatever the kind, the page starts from words
+ * that wait for the section, as one of a stored piece does: this is the one way in for a section nothing stores.
  */
 export async function openUnstored(deps: Deps, draft: Piece, wanted: string): Promise<Opened> {
   const journal = draft.kind === 'journal'
   const unstored = journal ? withDay(deps, { ...draft, sections: [] }, wanted, dayWaiting(draft.id, wanted)) : { piece: neverStored(draft), sectionId: wanted }
-  const aside = journal ? startsFrom({ sectionId: unstored.sectionId, content: '' }, await unsaved.openElsewhere()) : undefined
+  const aside = startsFrom({ sectionId: unstored.sectionId, content: '' }, await unsaved.openElsewhere())
   return { ...unstored, content: '', readAt: nextReading(), ...(aside ? { aside } : {}) }
 }

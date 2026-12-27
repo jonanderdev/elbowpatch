@@ -643,6 +643,26 @@ describe('a journal never stored, opened on a day (F9)', () => {
     expect(again.piece.sections).toEqual([{ sectionId: first.sectionId, title: '2026-12-27' }])
   })
 
+  it('a book’s chapter never stored starts from the words that wait for it, as a day does (F14)', async () => {
+    let n = 0
+    const deps = { store: memoryStore(), clock: { now: () => 1 }, ids: { next: () => `id${++n}` } }
+    const draft = newPiece(deps, 'book', 'en')
+    const first = draft.sections[0]!.sectionId
+    unsaved.put('a', {
+      piece: draft,
+      pieceId: draft.id,
+      sectionId: first,
+      name: 'x.md',
+      markdown: 'Chapter one.',
+      title: 'One',
+      titles: { title: 'One' },
+      from: [{ print: printOf(''), title: '' }],
+      refused: true,
+    })
+    const opened = await openUnstored(deps, withChapter(deps, draft).piece, first)
+    expect(opened).toMatchObject({ sectionId: first, content: '', aside: { markdown: 'Chapter one.', title: 'One' } })
+  })
+
   it('a book never stored keeps its first chapter', async () => {
     let n = 0
     const deps = { store: memoryStore(), clock: { now: () => 1 }, ids: { next: () => `id${++n}` } }
