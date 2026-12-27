@@ -1436,6 +1436,7 @@ button.count[aria-expanded='true'] {
   --sheet-measure: calc(var(--sheet-width) - 2 * var(--sheet-inset));
   --open-text-height: calc(var(--sheet-height) - 102px);
   --board-side: 7.5px;
+  --page-radius: 4px;
   position: relative;
   flex: none;
   display: block;
@@ -1457,11 +1458,11 @@ button.count[aria-expanded='true'] {
 }
 .open-sheet.left {
   left: var(--board-side);
-  border-radius: 4px 0 0 4px;
+  border-radius: var(--page-radius) 0 0 var(--page-radius);
 }
 .open-sheet.right {
   left: calc(var(--board-side) + var(--sheet-width));
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--page-radius) var(--page-radius) 0;
 }
 /* The gutter: each sheet darkens a little towards the fold. */
 .open-sheet.left::after,
@@ -1619,9 +1620,11 @@ button.count[aria-expanded='true'] {
   line-height: 1.35;
   color: var(--text);
 }
-/* An open journal is bound as a book is, with rounder corners, and has its margin rule down each sheet. */
+/* An open journal is bound as a book is, with rounder corners, and has its margin rule down each sheet. Its pages' corners
+   are the board's less the 7px of board over them, so the board's edge doesn't thin round the bend. */
 .open-journal {
   --margin-rule: 30px;
+  --page-radius: 7px;
   border-radius: 14px;
 }
 .open-journal .open-sheet {

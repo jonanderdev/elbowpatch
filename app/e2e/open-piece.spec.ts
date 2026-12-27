@@ -126,6 +126,13 @@ test.describe('a journal', () => {
     await expect(page.locator('.open-journal')).toHaveCSS('border-top-right-radius', '14px')
   })
 
+  test('has pages rounded at their outer corners to follow the cover, and square at the fold', async ({ page }) => {
+    await seedJournal(page, { '2026-10-26': 'Rain.' })
+    // Top left, top right, bottom right, bottom left: the cover's 14px less the 7px of it round a page.
+    await expect(sheet(page, 'left')).toHaveCSS('border-radius', '7px 0px 0px 7px')
+    await expect(sheet(page, 'right')).toHaveCSS('border-radius', '0px 7px 7px 0px')
+  })
+
   test('opens on today, though it was left on another day', async ({ page }) => {
     await seedJournal(page, { '2026-10-12': 'Fog.', '2026-10-26': 'Rain.' }, { place: { chapter: 0, paragraph: 0 } })
     await openPiece(page).click()
