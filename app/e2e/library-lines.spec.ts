@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
-import { library, pieceNamed } from './helpers'
+import { type Download, expect, type Locator, type Page, test } from '@playwright/test'
+import { library, pieceNamed, savedName } from './helpers'
 import { seedEssay } from './seeded'
 
 // Write, and what the library says beside it (DESIGN.md, The library).
@@ -397,4 +397,49 @@ test('a new version says so in the library, never on the page, and Restart start
   await page.goBack()
   await page.getByRole('button', { name: 'Restart' }).click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { told: unknown[] }).told)).toContainEqual({ type: 'SKIP_WAITING' })
+})
+
+test('Save a copy gives a file for each chapter that waits, named after it, and none takes another’s name', async ({ page }) => {
+  await essays(page, 1)
+  await page.evaluate(() => {
+    IDBDatabase.prototype.transaction = () => {
+      throw new DOMException('The disk is full.', 'QuotaExceededError')
+    }
+    const titles = ['The ferry', '', '']
+    const sections = titles.map((title, i) => ({ sectionId: `c${i}`, title }))
+    const piece = { id: 'b', kind: 'book', lang: 'en', createdAt: 0, updatedAt: 0, title: 'The harbour in winter', sections, outlineId: null, words: {} }
+    for (const [i, { sectionId }] of sections.entries()) {
+      const key = `elbowpatch.unsaved.${sectionId}.gone${i}`
+      const entry = {
+        piece,
+        pieceId: 'b',
+        sectionId,
+        name: 'x.md',
+        markdown: `Words ${i}.`,
+        title: null,
+        from: [],
+        refused: true,
+        at: 10 - i,
+        page: `gone${i}`,
+      }
+      localStorage.setItem(key, JSON.stringify(entry))
+      window.dispatchEvent(new StorageEvent('storage', { key }))
+    }
+  })
+  const files: Download[] = []
+  page.on('download', (d) => files.push(d))
+  await page.getByRole('button', { name: 'Save a copy' }).click()
+  await expect.poll(() => files.length).toBe(3)
+  const given: Record<string, string> = {}
+  for (const file of files) {
+    let text = ''
+    for await (const chunk of (await file.createReadStream()) as unknown as AsyncIterable<Uint8Array>) text += new TextDecoder().decode(chunk)
+    given[savedName(file)] = text.match(/Words \d/)?.[0] ?? text
+  }
+  expect(given).toEqual({
+    'The harbour in winter, The ferry.md': 'Words 0',
+    'The harbour in winter, one chapter.md': 'Words 1',
+    'The harbour in winter, one chapter (2).md': 'Words 2',
+  })
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

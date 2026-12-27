@@ -19,7 +19,7 @@ export function pieceAsMarkdown(piece: Piece, sections: OpenSection[]): { name: 
           ...sections.flatMap((s) => [`## ${piece.kind === 'journal' ? dayTitle(s.title, true) : s.title.trim() || 'Untitled'}`, s.content]),
         ]
   return {
-    name: fileName(piece.title, 'md'),
+    name: fileName(piece, sections, 'md'),
     text: `${parts.filter((p) => p !== '').join('\n\n')}\n`,
   }
 }
@@ -27,19 +27,27 @@ export function pieceAsMarkdown(piece: Piece, sections: OpenSection[]): { name: 
 /** The PDF's code or one of its font files could not be fetched. Offline, the writer is told so; any other failure is not this. */
 export class PdfLoadError extends Error {}
 
-/** The name a piece's file has: its title without what a file name cannot hold, and the extension. */
-export function fileName(title: string, extension: 'md' | 'pdf'): string {
-  return `${inFileName(title) || 'Untitled'}.${extension}`
-}
-
-/** The name of a file that holds one chapter or day of a piece that has others: "The harbour in winter, The ferry.md". */
-export function oneSectionName(piece: Piece, title: string): string {
-  const part = inFileName(piece.kind === 'journal' ? dayTitle(title, true) : title) || (piece.kind === 'journal' ? 'one day' : 'one chapter')
-  return `${inFileName(piece.title) || 'Untitled'}, ${part}.md`
+/**
+ * The name of a file made from a piece: its title, and which chapter or day it holds when it holds that one alone and
+ * the piece has others ("The harbour in winter, The ferry.md"; DESIGN.md, When a save fails).
+ */
+export function fileName(piece: Piece, sections: OpenSection[], extension: 'md' | 'pdf'): string {
+  const name = inFileName(piece.title) || 'Untitled'
+  const [only, ...more] = sections
+  if (!only || more.length > 0 || piece.kind === 'essay' || piece.sections.every((s) => s.sectionId === only.sectionId)) return `${name}.${extension}`
+  return `${name}, ${inFileName(piece.kind === 'journal' ? dayTitle(only.title, true) : only.title) || 'one chapter'}.${extension}`
 }
 
 /** A title without what a file name cannot hold. */
 const inFileName = (title: string): string => title.replace(/[\\/:*?"<>|]/g, '').trim()
+
+/** A name no other has, ignoring case: "Notes" and "notes" are one file, or one folder, on most disks. */
+export function unique(name: string, used: Set<string>): string {
+  let candidate = name
+  for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${name} (${n})`
+  used.add(candidate.toLowerCase())
+  return candidate
+}
 
 /** The subtitle as one italic line, with what would end it early escaped; nothing when there is none. */
 function subtitleLine(subtitle: string | undefined): string {

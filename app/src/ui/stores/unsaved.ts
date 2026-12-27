@@ -269,7 +269,7 @@ export function memoryLost(): void {
   changed()
 }
 
-/** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. */
+/** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. Its name says which, if the piece has others. */
 export function copyOf(u: Unsaved): { name: string; text: string } {
   // An odd entry has no draft to go by: its words alone, under the file name it says, if it says one.
   if (u.odd) return { name: typeof u.name === 'string' && u.name.trim() ? u.name : 'Words.md', text: `${u.markdown.trimEnd()}\n` }

@@ -7,6 +7,7 @@ import { ScrollMark } from '../components/ScrollMark'
 import { ThemeButton } from '../components/ThemeButton'
 import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
+import type { download } from '../files/download'
 import { pdfNote, savedAs } from '../files/exportCopy'
 import { useSettings } from '../stores/settings'
 import { useUpdateWaiting } from '../stores/updates'
@@ -35,7 +36,7 @@ interface Props {
   /** Keeps the new name at once, for the library may close with this. */
   onRename(piece: Piece, title: string): void
   /** Downloads each piece whose new name could not be stored. */
-  onSaveNames(): Promise<void>
+  onSaveNames(hand: typeof download): Promise<void>
   /** Downloads the piece as one .md file; gives the file name. */
   onExport(piece: Piece): Promise<string | undefined>
   /** Downloads the piece as a PDF; gives the file name. */

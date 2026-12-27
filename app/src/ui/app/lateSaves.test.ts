@@ -139,7 +139,7 @@ describe('with nothing held, windows and pages take turns', () => {
     await app.later(100)
     expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, true])
 
-    expect(await other.saveCopy()).toEqual([{ name: 'New name.md', text: `# New name\n\n*New subtitle*\n\n## New title\n\n${FIRST}\n` }])
+    expect(await other.saveCopy()).toEqual([{ name: 'New name, New title.md', text: `# New name\n\n*New subtitle*\n\n## New title\n\n${FIRST}\n` }])
     expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, false])
     // Pressed again, there is nothing more to hand over, and nothing was removed.
     expect(await other.saveCopy()).toEqual([])

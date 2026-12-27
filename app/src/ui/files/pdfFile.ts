@@ -48,7 +48,7 @@ async function pdfFile(piece: Piece, sections: OpenSection[]): Promise<{ name: s
   const paper = paperFor(navigator.languages?.length ? navigator.languages : [navigator.language])
   const { indent, dropcap } = settingsNow()
   const made = await makePdf(piece, sections, paper, { indent, dropcap })
-  return { name: fileName(piece.title, 'pdf'), bytes: new Uint8Array(made) }
+  return { name: fileName(piece, sections, 'pdf'), bytes: new Uint8Array(made) }
 }
 
 /** Makes the piece's PDF and hands it to the writer. Gives the file's name. */

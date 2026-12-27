@@ -1,11 +1,17 @@
 import { type ReactElement, useState } from 'react'
 import type { Piece } from '../../domain/model'
-import { download } from '../files/download'
+import { download, numbered } from '../files/download'
 import { lastExport } from '../files/everything'
 import { update } from '../stores/settings'
 
 /** Words a closed page could not store (0010): said here too, since the page that said it is gone. And new names, given here. */
-export function UnsavedLine({ onSaveCopy, onSaveNames }: { onSaveCopy(hand: typeof download): void; onSaveNames(): Promise<void> }): ReactElement {
+export function UnsavedLine({
+  onSaveCopy,
+  onSaveNames,
+}: {
+  onSaveCopy(hand: typeof download): void
+  onSaveNames(hand: typeof download): Promise<void>
+}): ReactElement {
   return (
     <div className="library-line" role="alert">
       Can't save right now. Your words are still here.{' '}
@@ -13,8 +19,9 @@ export function UnsavedLine({ onSaveCopy, onSaveNames }: { onSaveCopy(hand: type
         type="button"
         onClick={() => {
           // A copy is in the writer's hands: it is no longer said in this window, and still waits to be stored.
-          onSaveCopy(download)
-          void onSaveNames()
+          const hand = numbered(download)
+          onSaveCopy(hand)
+          void onSaveNames(hand)
         }}
       >
         Save a copy

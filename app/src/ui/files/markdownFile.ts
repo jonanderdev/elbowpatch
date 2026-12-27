@@ -1,4 +1,4 @@
-import { oneSectionName, pieceAsMarkdown } from '../../domain/export'
+import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import type { Deps, OpenSection } from '../../domain/pieces'
 import { openPiece, withOpenSection } from '../../domain/pieces'
@@ -22,7 +22,7 @@ export interface PageTitles {
  * from the page too. Markdown and PDF are both made from this (DESIGN.md, Export).
  *
  * What is stored cannot always be read: then it is what the page holds alone. `wait`: how long that is waited for.
- * `alone`: the section, when the piece has others that could not be read.
+ * The file's name says so when the piece has other sections (`fileName`).
  */
 export async function pieceAsPageHolds(
   deps: Deps,
@@ -31,7 +31,7 @@ export async function pieceAsPageHolds(
   content: string,
   page: PageTitles,
   wait?: number,
-): Promise<{ piece: Piece; sections: OpenSection[]; alone?: OpenSection }> {
+): Promise<{ piece: Piece; sections: OpenSection[] }> {
   const reading = openPiece(deps, piece.id).catch(() => undefined)
   const stored = await (wait === undefined ? reading : Promise.race([reading, new Promise<undefined>((r) => setTimeout(() => r(undefined), wait))]))
   // A day's title is its date; an essay's is the piece's.
@@ -50,10 +50,10 @@ export async function pieceAsPageHolds(
     title: (piece.kind === 'essay' ? page.title : page.name) ?? base.title,
     ...(page.subtitle === undefined ? {} : { subtitle: page.subtitle }),
   }
-  return { piece: held, sections, ...(!stored && piece.sections.some((s) => s.sectionId !== sectionId) ? { alone: here } : {}) }
+  return { piece: held, sections }
 }
 
-/** The whole piece as one Markdown file, from the page as it holds it now. One section alone says so in the file's name. */
+/** The whole piece as one Markdown file, from the page as it holds it now. */
 export async function markdownFile(
   deps: Deps,
   piece: Piece,
@@ -63,8 +63,7 @@ export async function markdownFile(
   wait?: number,
 ): Promise<{ name: string; text: string }> {
   const held = await pieceAsPageHolds(deps, piece, sectionId, content, page, wait)
-  const file = pieceAsMarkdown(held.piece, held.sections)
-  return held.alone ? { ...file, name: oneSectionName(held.piece, held.alone.title) } : file
+  return pieceAsMarkdown(held.piece, held.sections)
 }
 
 /** *Save a copy* beside "Can't save right now": the same file, never waiting long for storage, which may answer nothing. */

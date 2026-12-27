@@ -968,7 +968,6 @@ export function Page({
         />
       ) : null}
 
-      {/* shortcut: Save a copy holds the unsaved section only, not the whole piece. */}
       <StatusLine
         writer={writer}
         failed={failed}
