@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Piece } from '../../domain/model'
-import { newPiece, openPiece, removeChapter, renameSection, storedPiece, takeMoment, withChapter, write } from '../../domain/pieces'
+import { newPiece, openPiece, removeChapter, rename, renameSection, storedPiece, takeMoment, withChapter, write } from '../../domain/pieces'
 import type { Store, WriterLock } from '../../domain/ports'
 import { printOf, savePage } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
@@ -542,6 +542,19 @@ describe('words put aside by the version before', () => {
     leftByVersionBefore({ piece: added.piece, sectionId: added.sectionId, markdown: '', title: 'Kept title' }, 1)
     await b.settle()
     expect(await b.titles()).toEqual(['One', 'Kept title', 'Two', ''])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('a name whose entry does not say what it was written from is stored, whatever name is there, as that version did', async () => {
+    const b = await book()
+    await rename(b.deps, b.piece, 'Stored by the page unrecorded')
+    leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Left.`, bookTitle: 'Newer' }, Date.now() + DAY)
+    await b.settle()
+    expect((await storedPiece(b.deps, b.piece.id))?.title).toBe('Newer')
+    // And one of a version since, which says it of the words alone.
+    b.aside('a', `${START} Left. And on.`, `${START} Left.`, { bookTitle: 'Newest' })
+    await b.settle()
+    expect((await storedPiece(b.deps, b.piece.id))?.title).toBe('Newest')
     expect(unsaved.all()).toEqual([])
   })
 

@@ -9,6 +9,7 @@ import {
   putAway,
   rejoinChapter,
   removeChapter,
+  rename,
   renameSection,
   savePages,
   setSubtitle,
@@ -71,6 +72,11 @@ async function book(s: Setup) {
   return { piece, sectionId, second: second.sectionId, text, moments, kept, versions, save, late, elsewhere }
 }
 
+/** A piece's name as a page holds it, and the names it was written from: none yet, unless said. */
+const named =
+  (holds: string, ...from: string[]): NonNullable<PageSave['name']> =>
+  () => ({ holds, from: from.length ? from : [''] })
+
 /** Everything stored, to tell whether anything was written. */
 function dump(store: Setup['store']) {
   return store.transaction(async (tx) => {
@@ -129,10 +135,10 @@ describe('a save written from what is stored', () => {
     expect(await b.text()).toBe(MINE)
   })
 
-  it('stores the piece’s name as given, and that alone when nothing else changed', async () => {
+  it('stores the piece’s name, and that alone when nothing else changed', async () => {
     const s = setup()
     const b = await book(s)
-    await b.save({ words: START }, { name: 'The harbour' })
+    await b.save({ words: START }, { name: named('The harbour') })
     expect((await storedPiece(s.deps, b.piece.id))!.title).toBe('The harbour')
     expect(await b.text()).toBe(START)
   })
@@ -169,9 +175,9 @@ describe('a save written from what is stored', () => {
     const page = { draft, sectionId, from: [{ words: '' }], open: () => true }
     await savePage(s.deps, { ...page, holds: { words: '' } })
     expect(await storedPiece(s.deps, draft.id)).toBeUndefined()
-    await savePage(s.deps, { ...page, holds: { words: '' }, name: 'Dream journal' })
+    await savePage(s.deps, { ...page, holds: { words: '' }, name: named('Dream journal', 'Journal') })
     expect(await storedPiece(s.deps, draft.id)).toMatchObject({ title: 'Dream journal', sections: [] })
-    await savePage(s.deps, { ...page, holds: { words: 'Written late.' }, name: 'Dream journal' })
+    await savePage(s.deps, { ...page, holds: { words: 'Written late.' }, name: named('Dream journal', 'Journal') })
     expect((await openPiece(s.deps, draft.id))!.sections).toMatchObject([{ title: '2026-10-04', content: 'Written late.' }])
   })
 })
@@ -223,12 +229,78 @@ describe('a save that finds its own words stored', () => {
   })
 })
 
+describe('the piece’s name', () => {
+  /** A book given a name elsewhere since the page read it without one. */
+  async function renamed() {
+    const s = setup()
+    const b = await book(s)
+    await rename(s.deps, b.piece, 'Newer')
+    s.clock.pass(MIN)
+    return { s, b, name: async () => (await storedPiece(s.deps, b.piece.id))!.title }
+  }
+
+  for (const [who, open] of [
+    ['the open page', true],
+    ['a closed page', false],
+  ] as const) {
+    it(`goes over no name it was not written from, from ${who}: its words are stored, and no moment is kept for it`, async () => {
+      const { b, name } = await renamed()
+      const saved = await b.save({ words: MINE }, { name: named('Older'), open: () => open })
+      expect(await name()).toBe('Newer')
+      expect(saved).toMatchObject({ stored: true, piece: { title: 'Newer' } })
+      expect(saved.kept).toBeUndefined()
+      expect(await b.text()).toBe(MINE)
+      expect(await b.kept()).toEqual([])
+    })
+
+    it(`goes over any of the names it was written from, from ${who}`, async () => {
+      const { b, name } = await renamed()
+      await b.save({ words: START }, { name: named('Typed since', '', 'Newer'), open: () => open })
+      expect(await name()).toBe('Typed since')
+    })
+  }
+
+  it('is stored by itself when the words are kept beside others: it was written from the one stored', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    expect(await b.late({ words: MINE }, { name: named('The harbour') })).toMatchObject({ stored: false, kept: 'words', piece: { title: 'The harbour' } })
+    expect((await storedPiece(s.deps, b.piece.id))!.title).toBe('The harbour')
+    expect(await b.text()).toBe(THEIRS)
+    // The text and the outline are still the newest.
+    const before = await dump(s.store)
+    expect(await b.late({ words: MINE }, { name: named('The harbour') })).toMatchObject({ stored: false })
+    expect(await dump(s.store)).toEqual(before)
+  })
+
+  it('that its page no longer stands by, as one was given since, is not written', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.save({ words: MINE }, { name: () => undefined })
+    expect((await storedPiece(s.deps, b.piece.id))!.title).toBe('')
+    expect(await b.text()).toBe(MINE)
+  })
+
+  it('does not go over a newer one from a chapter that has left the book', async () => {
+    const { s, b, name } = await renamed()
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    await b.late({ words: START, title: 'One' }, { name: named('Older') })
+    expect(await name()).toBe('Newer')
+    await b.late({ words: MINE, title: 'One' }, { name: named('Older') })
+    expect(await name()).toBe('Newer')
+  })
+})
+
 describe('a late save that finds other words stored', () => {
   it('changes nothing on the page, and its words are a kept moment with their own title', async () => {
     const s = setup()
     const b = await book(s)
     await b.elsewhere(THEIRS, 'One, renamed')
-    const saved = await b.late({ words: MINE, title: 'One, as typed' }, { pages: { screen: 'phone', count: 9 }, name: 'A name typed there' })
+    const saved = await b.late(
+      { words: MINE, title: 'One, as typed' },
+      { pages: { screen: 'phone', count: 9 }, name: named('A name typed there', 'Read before') },
+    )
     expect(saved).toMatchObject({ stored: false, kept: 'words' })
     expect(await b.text()).toBe(THEIRS)
     const piece = (await storedPiece(s.deps, b.piece.id))!
@@ -386,7 +458,7 @@ describe('a late save that finds other words stored', () => {
     s.clock.pass(MIN)
     await b.late(
       { words: MINE, title: 'One, as typed', subtitle: 'Typed late' },
-      { from: [{ words: START, title: 'One', subtitle: '' }], name: 'A name typed late' },
+      { from: [{ words: START, title: 'One', subtitle: '' }], name: named('A name typed late') },
     )
     const listing = (await listingOf(s.deps, b.piece.id))!
     for (const moment of await b.moments(b.second)) {
@@ -518,9 +590,9 @@ describe('a chapter that has left the book', () => {
       expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.sectionId)).toEqual([b.sectionId, b.second, third.sectionId])
     })
 
-    it('the book’s name is stored as given, and its subtitle only over the one it was written from', async () => {
+    it('the book’s name and its subtitle are stored over the ones they were written from', async () => {
       const { s, b } = await removed()
-      await b.late({ words: MINE, title: 'One', subtitle: 'Typed there' }, { from: [{ words: START, title: 'One', subtitle: '' }], name: 'The harbour' })
+      await b.late({ words: MINE, title: 'One', subtitle: 'Typed there' }, { from: [{ words: START, title: 'One', subtitle: '' }], name: named('The harbour') })
       expect(await storedPiece(s.deps, b.piece.id)).toMatchObject({ title: 'The harbour', subtitle: 'Typed there' })
     })
   })
@@ -573,7 +645,10 @@ describe('a chapter that has left the book', () => {
 
     it('the book’s name is still stored, and its subtitle over the one it was written from; a newer subtitle stays, and the late one is not kept', async () => {
       const { s, b } = await removed()
-      await b.late({ words: START, title: 'One', subtitle: 'Typed there' }, { from: [{ words: START, title: 'One', subtitle: '' }], name: 'The harbour' })
+      await b.late(
+        { words: START, title: 'One', subtitle: 'Typed there' },
+        { from: [{ words: START, title: 'One', subtitle: '' }], name: named('The harbour') },
+      )
       expect(await storedPiece(s.deps, b.piece.id)).toMatchObject({ title: 'The harbour', subtitle: 'Typed there', sections: [{ title: 'Two' }] })
       const outlines = await s.store.transaction((tx) => tx.outlinesOf(b.piece.id))
       await b.late({ words: START, title: 'One', subtitle: 'Typed late' }, { from: [{ words: START, title: 'One', subtitle: '' }] })

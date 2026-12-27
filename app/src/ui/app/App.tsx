@@ -316,7 +316,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     go(`/p/${piece.id}`)
   }
 
-  const renaming = useNames({ deps, ready, pieces, saveFirst, refresh })
+  const renaming = useNames({ deps, ready, pieces, refresh })
 
   useNewDay(today, () => void refresh().catch(() => {}))
 

@@ -3,7 +3,7 @@ import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
 import { seedBook, seedEssay } from './seeded'
 
 // The known ways to lose words (docs/decisions/0010, Known limits), on the built app, by their numbers in
-// src/ui/app/lateSaves.test.ts. Cases 1, 2, 3 and 5 are fixed, and are ordinary tests of what docs/decisions/0020
+// src/ui/app/lateSaves.test.ts. Cases 1, 2, 3, 5 and 8 are fixed, and are ordinary tests of what docs/decisions/0020
 // says. Case 9 plays what happens today, then `test.fail()`, then what should be so: what comes before must hold,
 // and the test goes red once the case is fixed.
 //
@@ -245,6 +245,40 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
     await expect.poll(async () => (await everywhere(second)).kept, { timeout: 20_000 }).toContain(`${START} Waiting.`)
   })
 })
+
+for (const [how, end] of [
+  ['lands late', land],
+  ['fails late', refuse],
+] as const)
+  test(`8. an older name typed on a page since closed, whose save ${how}, does not go over a newer one from the library`, async ({ page }) => {
+    await firstWindow(page)
+    await page.locator('.title').click()
+    await page.keyboard.press('ControlOrMeta+a')
+    // Leaving the text saves by itself: that is done before the save that hangs.
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => {
+      ;(window as unknown as WithLate).late.drop = 'alone'
+    })
+    await page.keyboard.type('Older name')
+    await page.waitForFunction(() => (window as unknown as WithLate).late.hung !== undefined)
+    await page.locator('.head .home').click()
+    await expect(library(page)).toBeVisible()
+    // Another piece opens, so the page is closed, with its save still under way.
+    await write(page, 'Essay')
+    await expect(page.locator('.title')).toBeFocused()
+    await page.locator('.head .home').click()
+    await pieceNamed(page, 'The harbour').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
+    await page.keyboard.type('Newer name')
+    await page.keyboard.press('Enter')
+    await expect(pieceNamed(page, 'Newer name')).toBeVisible()
+    await end(page)
+    await page.waitForTimeout(1000)
+    await page.reload()
+    await expect(pieceNamed(page, 'Newer name')).toBeVisible()
+    await expect(pieceNamed(page, 'Older name')).toHaveCount(0)
+  })
 
 test('9. a save that hangs for a minute is said on the page', async ({ page }) => {
   await page.clock.install()
