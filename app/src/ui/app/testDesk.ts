@@ -11,7 +11,7 @@ import { render } from 'react-dom'
 import { writerLock } from '../../adapters/writer-lock'
 import { parse, serialize } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
-import { type Deps, storedPiece } from '../../domain/pieces'
+import { type Deps, sectionIn, storedPiece } from '../../domain/pieces'
 import type { Store } from '../../domain/ports'
 import type { Editor } from '../../page/editor'
 import { useCannotSave } from '../library/useCannotSave'
@@ -156,13 +156,14 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       readOnly,
       place: () => undefined,
       pages: () => ({ screen: 'phone', count: 1 }),
-      onStored: (stored) => live.stored(stored),
+      onStored(stored) {
+        live.stored(stored)
+        const listed = sectionIn(stored, piece, sectionId)
+        if (listed !== sectionId && words.current) onDayListed(listed)
+      },
       ...refs,
     })
     const live = useOutline(deps, piece, sectionId, 0)
-    useLayoutEffect(() => {
-      if (live.sectionId !== sectionId) onDayListed(live.sectionId)
-    })
     const line = useToSayLine({ deps, piece, sectionId, live, writes: !readOnly, free: !failed })
 
     const now: OpenPage<G> = {

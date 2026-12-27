@@ -103,9 +103,9 @@ const NONE: ReadonlySet<string> = new Set()
 export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, leaving = false, onBack, onBringPart, onHome }: Props): ReactElement {
   const { piece, today, ready } = looking
   /** The section on screen: the page's own until a turn reaches another, at the same time. */
-  const sections = useSections(deps, piece.id, looking.sectionId, ready)
+  const sections = useSections(deps, piece, looking.sectionId, ready)
   const { sectionId, read, again } = sections
-  const opened = sectionId === looking.sectionId
+  const opened = sectionId === sections.first
   /** The time it stands at, once the writer has moved: it opens on the most recent moment that differs from now. */
   const [chosen, setChosen] = useState<number | undefined>(undefined)
   /** The announcement a change of moment was said over: the next turn is said over it. */
