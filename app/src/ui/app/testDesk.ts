@@ -1,0 +1,193 @@
+// For tests: one window of the app, down to its saving. The hooks, the stores and the lock are the app's own, and this
+// file is loaded anew for each window, so none shares memory with another (testWindows.ts).
+//
+// What is still copied, being woven into the screens: from App, saveFirst and how a section is opened, left and taken;
+// from Page, what its text and title fields hold, putting words aside before another section (leaveFor), and telling the
+// names store what is typed (nameTyped). A name given while a page is open is not taken by it: `rename` refuses.
+
+import { createElement, Fragment, type ReactElement, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { render } from 'react-dom'
+import { writerLock } from '../../adapters/writer-lock'
+import { parse, serialize } from '../../domain/markdown'
+import type { Piece } from '../../domain/model'
+import { type Deps, storedPiece } from '../../domain/pieces'
+import type { Store } from '../../domain/ports'
+import type { Editor } from '../../page/editor'
+import { useCannotSave } from '../library/useCannotSave'
+import { fillTitleFields, keptFor, type Opened, type TitleRefs } from '../page/fields'
+import type { Held, Saving } from '../page/saving'
+import { useSaving } from '../page/useSaving'
+import { names } from '../stores/names'
+import { unsaved } from '../stores/unsaved'
+import { openAt } from './openAt'
+import { settled } from './settled'
+import { settleLastSession } from './settleLastSession'
+import { useNames } from './useNames'
+import { useWriterLock, type Writer } from './useWriterLock'
+
+/** App. */
+const MAX_WAIT = 1500
+
+/** What a page holds, or what a writer changes on it. */
+export type OnPage = Partial<Pick<Held, 'title' | 'bookTitle' | 'subtitle'> & { markdown: string }>
+
+export interface OpenPage<G> {
+  gate: G
+  opened: Opened
+  holds(): Held
+  type(what: OnPage): void
+  saysCannotSave(): boolean
+  /** Page, leaveFor. */
+  leaveFor(): void
+}
+
+export interface Desk<G> {
+  page(): OpenPage<G> | null
+  writer(): Writer
+  open(sectionId?: string): Promise<void>
+  writeHere(): Promise<void>
+  leave(): Promise<void>
+  rename(title: string): Promise<void>
+  librarySaysCannotSave(): boolean
+  putAside(sectionId: string): string[]
+  settleLastSession(): Promise<void>
+}
+
+/** `gate` stands between a page and the store: each page asks for its own. */
+export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string, gate: () => G): Desk<G> {
+  const lock = writerLock()
+  let page: OpenPage<G> | null = null
+  let app!: Pick<Desk<G>, 'writer' | 'open' | 'writeHere' | 'leave' | 'librarySaysCannotSave'> & { rename(piece: Piece, title: string): void }
+
+  function App(): ReactElement {
+    const [opened, setOpened] = useState<Opened | null>(null)
+    const flushPage = useRef<(() => Promise<void>) | null>(null)
+    const reshapePage = useRef<Saving['reshape'] | null>(null)
+    const closing = useRef<Promise<void>>(Promise.resolve())
+    const saveFirst = useCallback(
+      () => Promise.race([Promise.all([flushPage.current?.(), settled(closing.current)]), new Promise((r) => setTimeout(r, MAX_WAIT))]),
+      [],
+    )
+    const { writer, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
+    const { rename } = useNames({ deps, ready: true, pieces: [], saveFirst, refresh: async () => {} })
+    const { said } = useCannotSave()
+    app = {
+      writer: () => writer,
+      async open(sectionId) {
+        page?.leaveFor()
+        await saveFirst()
+        setOpened(await openAt(deps, pieceId, sectionId))
+      },
+      writeHere: () =>
+        writeHere(async () => {
+          setOpened(await openAt(deps, pieceId, opened?.sectionId))
+        }),
+      async leave() {
+        await saveFirst()
+        setOpened(null)
+      },
+      rename,
+      librarySaysCannotSave: () => said,
+    }
+    const onScreen = opened && createElement(Page, { key: opened.readAt, opened, writer, flushRef: flushPage, reshapeRef: reshapePage, closingRef: closing })
+    return createElement(Fragment, null, onScreen)
+  }
+
+  interface PageProps extends Pick<Parameters<typeof useSaving>[0], 'opened' | 'flushRef' | 'reshapeRef' | 'closingRef'> {
+    writer: Writer
+  }
+
+  function Page({ opened, writer, ...refs }: PageProps): null {
+    const { piece, sectionId } = opened
+    const [mine] = useState(gate)
+    const titlePage = piece.kind !== 'essay' && piece.sections[0]?.sectionId === sectionId
+    // As the editor gives the words back: not always as they were written.
+    const words = useRef(serialize(parse(keptFor(opened)?.markdown ?? opened.content)))
+    const titles: TitleRefs = { title: useRef(null), bookTitle: useRef(null), subtitle: useRef(null) }
+    const [first] = useState(titles)
+    useLayoutEffect(() => {
+      first.title.current = field()
+      if (titlePage) {
+        first.bookTitle.current = field()
+        first.subtitle.current = field()
+      }
+      fillTitleFields(opened, { title: first.title.current, bookTitle: first.bookTitle.current, subtitle: first.subtitle.current })
+    }, [first, opened, titlePage])
+
+    const readOnly = writer !== 'here'
+    const { saving, failed } = useSaving({
+      deps: { ...deps, store: mine.store },
+      opened,
+      editor: () => ({ markdown: () => words.current }) as Editor,
+      titles,
+      givenName: () => null,
+      readOnly,
+      place: () => undefined,
+      pages: () => ({ screen: 'phone', count: 1 }),
+      onStored: () => {},
+      ...refs,
+    })
+
+    const now: OpenPage<G> = {
+      gate: mine,
+      opened,
+      holds: () => ({
+        markdown: words.current,
+        title: titles.title.current?.textContent ?? null,
+        bookTitle: titles.bookTitle.current?.textContent ?? null,
+        subtitle: titles.subtitle.current?.textContent ?? null,
+      }),
+      type({ markdown, ...fields }) {
+        if (readOnly || !saving) throw new Error('This page is read-only.')
+        if (markdown !== undefined) words.current = markdown
+        for (const [name, text] of Object.entries(fields)) {
+          const el = titles[name as keyof typeof fields].current
+          if (!el || (name === 'title' && piece.kind === 'journal')) throw new Error(`This page has no ${name} to write in.`)
+          el.textContent = text
+        }
+        const name = piece.kind === 'essay' ? fields.title : fields.bookTitle
+        if (name && names.typed(piece.id, name)) saving.nameInDoubt()
+        saving.touch()
+      },
+      // The foot says that another window writes before it says this (StatusLine).
+      saysCannotSave: () => failed && writer !== 'elsewhere',
+      leaveFor: () => saving?.journal(),
+    }
+    const latest = useRef(now)
+    latest.current = now
+    if (page?.opened === opened) page = now
+    // Last, so it is closed after its saving: only then do the title fields go, as the page's elements do.
+    useLayoutEffect(() => {
+      page = latest.current
+      return () => {
+        page = null
+        first.title.current = null
+        first.bookTitle.current = null
+        first.subtitle.current = null
+      }
+    }, [first])
+    return null
+  }
+
+  render(createElement(App, null), {} as HTMLElement)
+
+  return {
+    page: () => page,
+    writer: () => app.writer(),
+    open: (sectionId) => app.open(sectionId),
+    writeHere: () => app.writeHere(),
+    leave: () => app.leave(),
+    async rename(title) {
+      if (page) throw new Error('A page is open: taking a name there is not played here (Page, takeName).')
+      app.rename((await storedPiece(deps, pieceId))!, title)
+    },
+    librarySaysCannotSave: () => app.librarySaysCannotSave(),
+    putAside: (sectionId) => unsaved.all().flatMap((u) => (u.sectionId === sectionId ? [u.markdown] : [])),
+    settleLastSession: () => settleLastSession(deps, lock),
+  }
+}
+
+/** A title field, as far as filling and reading it goes. */
+function field(): HTMLHeadingElement {
+  return { textContent: '', childNodes: [{ nodeName: 'BR' }], firstChild: { nodeName: 'BR' }, toggleAttribute() {} } as unknown as HTMLHeadingElement
+}

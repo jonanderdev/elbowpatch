@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Kind } from '../../domain/model'
-import { closeApp, START, startApp, type TestApp, type TestPage, type Typed } from './testWindows'
+import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
 // The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it should end
 // (docs/decisions/0020). `it.fails` marks what is not so yet: it goes red once the case is fixed, and then loses its
 // `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be played is red too.
+// A plain `it` beside them holds today, and stops a fix that trades one loss for another.
 
 const FIRST = `${START} Typed in the first window.`
 const MORE = `${FIRST} And typed on.`
-const SECOND = `${START} Written in the second window.`
+const since = (words: string): string => `${words} Written in the second window.`
 
 let app: TestApp
 
@@ -21,8 +22,8 @@ function known(name: string, happens: () => Promise<void>, ends: () => void): vo
   })
 }
 
-const theTextIs = (words: string): void =>
-  it.fails(`the text is "${words}"`, async () => {
+const theTextIs = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
+  test(`the text is "${words}"`, async () => {
     expect(await app.text()).toBe(words)
   })
 
@@ -37,23 +38,26 @@ const isNotLost = (words: string): void =>
     expect(await app.everywhere()).toContain(words)
   })
 
-/** The second window takes the piece, writes in it, and its words are stored. */
-async function secondWrites(): Promise<TestPage> {
-  const page = await app.window().take()
-  page.type({ markdown: SECOND })
+/** The second window opens the piece on what it finds, takes it, and writes after that. Its words are stored. */
+async function secondWrites(finds: string): Promise<{ window: TestWindow; page: TestPage }> {
+  const window = await app.window()
+  const page = await window.take()
+  expect(page.holds().markdown).toBe(finds)
+  page.type({ markdown: since(finds) })
   await app.later(1500)
-  expect(await app.text()).toBe(SECOND)
-  return page
+  expect(await app.text()).toBe(since(finds))
+  return { window, page }
 }
 
-/** The first window's page, its save of FIRST held. */
-async function firstHangs() {
+/** The first window's page, its save of FIRST held, and any it tries after. */
+async function firstHangs(): Promise<{ window: TestWindow; page: TestPage; save: HeldSaves }> {
   app = await startApp()
-  const window = app.window()
+  const window = await app.window()
   const page = await window.open()
   const save = page.hold()
   page.type({ markdown: FIRST })
   await app.later(1000)
+  expect(save.waits()).toBe(true)
   return { window, page, save }
 }
 
@@ -62,35 +66,48 @@ describe('with nothing held, windows and pages take turns', () => {
 
   it('and every word is the text, wherever it was typed', async () => {
     app = await startApp()
-    const window = app.window()
+    const window = await app.window()
     const page = await window.open()
     page.type({ markdown: FIRST })
     await window.leave()
     const again = await window.open()
-    expect(again.words()).toBe(FIRST)
+    expect(again.holds().markdown).toBe(FIRST)
     again.type({ markdown: MORE })
-    const taken = await app.window().take()
-    expect(taken.words()).toBe(MORE)
-    taken.type({ markdown: `${MORE} Taken.` })
-    taken.hide()
-    await app.launch()
-    expect(await app.text()).toBe(`${MORE} Taken.`)
-    expect(app.librarySaysCannotSave()).toBe(false)
+    const second = await app.window()
+    const taken = await second.take()
+    expect(taken.holds().markdown).toBe(MORE)
+    expect(() => again.type({ markdown: FIRST })).toThrow('read-only')
+    taken.type({ markdown: since(MORE) })
+    second.hide()
+    const launched = await app.launch()
+    expect(await app.text()).toBe(since(MORE))
+    expect(launched.librarySaysCannotSave()).toBe(false)
   })
 
-  it('and a save refused is said, then stored', async () => {
+  it('and a save refused is said, in every window, then stored', async () => {
     app = await startApp()
-    const page = await app.window().open()
+    const window = await app.window()
+    const other = await app.window()
+    const page = await window.open()
     const save = page.hold()
     page.type({ markdown: FIRST })
     await app.later(1000)
     await save.refuse()
+    await app.later(100)
     expect(page.saysCannotSave()).toBe(true)
-    expect(app.librarySaysCannotSave()).toBe(true)
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, true])
     await app.later(10_000)
     expect(page.saysCannotSave()).toBe(false)
-    expect(app.librarySaysCannotSave()).toBe(false)
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([false, false])
     expect(await app.text()).toBe(FIRST)
+  })
+
+  it('and a new name from the library is there in the other window', async () => {
+    app = await startApp()
+    const window = await app.window()
+    await window.rename('New name')
+    const page = await (await app.window()).open()
+    expect(page.holds().bookTitle).toBe('New name')
   })
 })
 
@@ -99,12 +116,12 @@ describe('words', () => {
     '1. a save hangs, another window takes the piece and writes, the save lands',
     async () => {
       const { save } = await firstHangs()
-      await secondWrites()
+      await secondWrites(START)
       await save.land()
     },
     () => {
-      isNotLost(SECOND)
-      theTextIs(SECOND)
+      isNotLost(since(START))
+      theTextIs(since(START))
       isKept(FIRST)
     },
   )
@@ -114,8 +131,8 @@ describe('words', () => {
     async () => {
       const { window, save } = await firstHangs()
       await window.leave()
-      const again = await window.open()
-      expect(again.words()).toBe(FIRST)
+      const again = await window.take()
+      expect(again.holds().markdown).toBe(FIRST)
       again.type({ markdown: MORE })
       await app.later(1500)
       expect(await app.text()).toBe(MORE)
@@ -133,7 +150,7 @@ describe('words', () => {
     async () => {
       const { page, save } = await firstHangs()
       page.type({ markdown: MORE })
-      await secondWrites()
+      await secondWrites(START)
       await save.refuse()
       await app.later(10_000)
       await app.launch()
@@ -141,82 +158,92 @@ describe('words', () => {
     () => {
       isNotLost(MORE)
       isKept(MORE)
+      theTextIs(since(START))
     },
   )
 
-  describe.each(['the app stops before the page tries again', 'the page was closed before that'])(
-    '4. a save fails after another window took the piece, and the app is launched again',
-    (how) => {
-      known(
-        how,
-        async () => {
-          const { window, save } = await firstHangs()
-          if (how.startsWith('the page')) await window.leave()
-          await secondWrites()
-          await save.refuse()
-          await app.launch()
-        },
-        () => {
-          theTextIs(SECOND)
-          isKept(FIRST)
-        },
-      )
-    },
-  )
+  describe('4. a save fails after another window took the piece, and the app is launched again', () => {
+    known(
+      'the app stops before the page tries again',
+      async () => {
+        const { save } = await firstHangs()
+        await secondWrites(START)
+        await save.refuse()
+        await app.launch()
+      },
+      () => {
+        theTextIs(since(START))
+        isKept(FIRST)
+      },
+    )
+    known(
+      'the page was closed before that, and the other window opened on its words',
+      async () => {
+        const { window, save } = await firstHangs()
+        await window.leave()
+        await secondWrites(FIRST)
+        await save.refuse()
+        await app.launch()
+      },
+      () => theTextIs(since(FIRST)),
+    )
+  })
 
   describe('5. words wait for Save a copy, and the writer types in that section', () => {
-    /** FIRST waits, from a window that lost the piece; the window that took it types. */
-    async function typesWhileWaiting() {
-      const { save } = await firstHangs()
-      const window = app.window()
-      const page = await window.take()
-      page.type({ markdown: SECOND })
-      await app.later(1500)
-      await save.refuse()
-      await app.later(10_000)
-      expect(await app.everywhere()).toContain(FIRST)
-      return { window, page, more: { markdown: `${SECOND} And more.` } }
-    }
+    const typed = `${since(START)} And more.`
 
-    const firstIsKept = (): void => {
+    /** FIRST waits, left by a window that lost the piece and could store nothing more. The second window has it. */
+    async function wordsWait() {
+      const { window: gone, save } = await firstHangs()
+      const second = await secondWrites(START)
+      await save.refuse('for good')
+      await app.later(10_000)
+      gone.close()
+      await app.later(100)
+      expect(await app.everywhere()).toContain(FIRST)
+      return second
+    }
+    async function andThen(): Promise<void> {
+      await app.later(5000)
+      await app.launch()
+    }
+    const bothStay = (): void => {
       isNotLost(FIRST)
       isKept(FIRST)
+      theTextIs(typed, it)
     }
 
     known(
       'then hides the tab',
       async () => {
-        const { page, more } = await typesWhileWaiting()
-        page.type(more)
-        page.hide()
-        await app.later(5000)
-        await app.launch()
+        const { window, page } = await wordsWait()
+        page.type({ markdown: typed })
+        window.hide()
+        await andThen()
       },
-      firstIsKept,
+      bothStay,
     )
     known(
       'then goes to another chapter at once',
       async () => {
-        const { window, page, more } = await typesWhileWaiting()
-        page.type(more)
+        const { window, page } = await wordsWait()
+        page.type({ markdown: typed })
         await window.open(app.sectionIds[1])
-        await app.later(5000)
-        await app.launch()
+        await andThen()
       },
-      firstIsKept,
+      bothStay,
     )
     known(
       'then goes to another piece during a slow save',
       async () => {
-        const { window, page, more } = await typesWhileWaiting()
+        const { window, page } = await wordsWait()
         const slow = page.hold()
-        page.type(more)
+        page.type({ markdown: typed })
         await window.leave()
         await slow.land()
-        await app.later(5000)
-        await app.launch()
+        await andThen()
       },
-      firstIsKept,
+      bothStay,
     )
   })
 
@@ -224,21 +251,23 @@ describe('words', () => {
     '6. a closed page starts one more save after another window took the piece',
     async () => {
       app = await startApp()
-      const window = app.window()
+      const window = await app.window()
       const page = await window.open()
-      // Its words are stored: what hangs is a later step of the same save, which changes nothing by landing.
-      const step = page.hold(2)
+      // Its words are stored: what hangs is what the same save does after that, so its landing changes nothing.
+      const rest = page.hold(2)
       page.type({ markdown: FIRST })
       await app.later(1000)
       expect(await app.text()).toBe(FIRST)
+      // Before anything more is typed: with nothing left to hang there, the next save would be the one held, which is case 1.
+      expect(rest.waits()).toBe(true)
       page.type({ markdown: MORE })
       await window.leave()
-      await secondWrites()
-      await step.land()
+      await secondWrites(MORE)
+      await rest.land()
     },
     () => {
-      isNotLost(SECOND)
-      theTextIs(SECOND)
+      isNotLost(since(MORE))
+      theTextIs(since(MORE))
       isKept(MORE)
     },
   )
@@ -251,7 +280,7 @@ describe('titles and names', () => {
     return { title: sections[0]!.title, bookTitle, subtitle }
   }
 
-  const FIELDS: [string, Kind, Typed][] = [
+  const FIELDS: [string, Kind, OnPage][] = [
     ['a chapter’s title', 'book', { title: 'New title' }],
     ['a book’s name', 'book', { bookTitle: 'New name' }],
     ['a journal’s name', 'journal', { bookTitle: 'New name' }],
@@ -263,8 +292,8 @@ describe('titles and names', () => {
         name,
         async () => {
           app = await startApp(kind)
-          const window = app.window()
-          const page = await window.open()
+          const window = await app.window()
+          const page = await window.open(app.sectionIds[0])
           const save = page.hold()
           page.type({ markdown: FIRST })
           await app.later(1000)
@@ -273,12 +302,13 @@ describe('titles and names', () => {
           await save.land()
           await app.later(5000)
           await app.launch()
-          expect(await app.text()).toBe(FIRST)
         },
-        () =>
+        () => {
           it.fails('is stored', async () => {
             expect(await titles()).toMatchObject(typed)
-          }),
+          })
+          theTextIs(FIRST, it)
+        },
       )
   })
 
@@ -286,7 +316,7 @@ describe('titles and names', () => {
     /** The first window's page, closed, with its save of an older name held. */
     async function olderHangs() {
       app = await startApp()
-      const window = app.window()
+      const window = await app.window()
       const page = await window.open()
       const save = page.hold()
       page.type({ bookTitle: 'Older name' })
@@ -295,14 +325,11 @@ describe('titles and names', () => {
       return { window, save }
     }
     const newerInAnother = async (): Promise<void> => {
-      const page = await app.window().take()
+      const page = await (await app.window()).take()
+      expect(page.holds().bookTitle).toBe('Older name')
       page.type({ bookTitle: 'Newer name' })
       await app.later(1500)
     }
-    const theNewerStays = (): void =>
-      it.fails('the newer one stays', async () => {
-        expect((await titles()).bookTitle).toBe('Newer name')
-      })
 
     for (const windows of ['two windows', 'one window'])
       for (const late of ['land', 'refuse'] as const)
@@ -315,52 +342,74 @@ describe('titles and names', () => {
             await save[late]()
             if (late === 'refuse') await app.launch()
           },
-          theNewerStays,
+          () => {
+            it.fails('the newer one stays', async () => {
+              expect((await titles()).bookTitle).toBe('Newer name')
+            })
+          },
         )
   })
 })
 
 describe('what is said', () => {
-  let page: TestPage
+  let says: boolean
 
   known(
-    '9. a save hangs for a minute',
+    '9. a save hangs for a minute, and so does every one tried after it',
     async () => {
-      ;({ page } = await firstHangs())
-      await app.later(60_000)
+      const { page } = await firstHangs()
+      await app.later(2000)
+      // An ordinary slow save says nothing.
+      expect(page.saysCannotSave()).toBe(false)
+      await app.later(58_000)
+      says = page.saysCannotSave()
     },
     () =>
       it.fails('the page says it can’t save', () => {
-        expect(page.saysCannotSave()).toBe(true)
+        expect(says).toBe(true)
       }),
   )
 
+  const WRITTEN = 'Salt on the windows.\n\n\n\nThe ferry at seven.'
   known(
     '10. a text written with more blank lines than the page keeps is only read, and the tab hides',
     async () => {
-      app = await startApp('book', 'Salt on the windows.\n\n\n\nThe ferry at seven.')
-      page = await app.window().open()
-      page.hide()
+      app = await startApp('book', WRITTEN)
+      const window = await app.window()
+      await window.open()
+      window.hide()
       await app.later(60_000)
+      says = window.librarySaysCannotSave()
+      await app.launch()
     },
-    () =>
+    () => {
       it.fails('nothing says it can’t save', () => {
-        expect(app.librarySaysCannotSave()).toBe(false)
-      }),
+        expect(says).toBe(false)
+      })
+      it.fails('and it stays as it was written', async () => {
+        expect(await app.text()).toBe(WRITTEN)
+      })
+    },
   )
 
+  const BROKEN = ['elbowpatch.unsaved.broken', '{"piece":'] as const
   known(
     '11. an entry of words put aside cannot be read, and another waits behind it',
     async () => {
       app = await startApp()
-      localStorage.setItem('elbowpatch.unsaved.broken', '{"piece":')
-      page = await app.window().open()
+      localStorage.setItem(...BROKEN)
+      const page = await (await app.window()).open()
       const save = page.hold()
       page.type({ markdown: FIRST })
       await app.later(1000)
       await save.refuse()
       await app.launch()
     },
-    () => theTextIs(FIRST),
+    () => {
+      theTextIs(FIRST)
+      it('it stays where it is', () => {
+        expect(localStorage.getItem(BROKEN[0])).toBe(BROKEN[1])
+      })
+    },
   )
 })

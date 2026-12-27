@@ -4,7 +4,7 @@ import { pieceAsMarkdown } from '../../domain/export'
 import { libraryReader, type SectionWords, shown } from '../../domain/libraryWords'
 import type { Moment } from '../../domain/lookBack'
 import type { Kind, Piece } from '../../domain/model'
-import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, recover, restore, withChapter, withDay } from '../../domain/pieces'
+import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, restore, withChapter, withDay } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { forgetPutAway, thin } from '../../domain/thinning'
 import { isoDay } from '../../domain/words'
@@ -17,13 +17,13 @@ import { type OpenAt, type Opened, Page } from '../page/Page'
 import { raiseKeyboard } from '../page/useFocusOnOpen'
 import { type Area, Settings } from '../settings/Settings'
 import { readLast, writeLast } from '../stores/last'
-import { named, names } from '../stores/names'
+import { named } from '../stores/names'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
+import { nextReading, openAt } from './openAt'
 import { askToPersist } from './persist'
-import { replayJournal } from './replay'
 import { settled, settledWithin } from './settled'
-import { replayNames } from './storeNames'
+import { settleLastSession } from './settleLastSession'
 import { thinningGate } from './thinningGate'
 import { useBookNumbers } from './useBookNumbers'
 import { useNames } from './useNames'
@@ -32,10 +32,6 @@ import { useRoute } from './useRoute'
 import { useTimeMachine } from './useTimeMachine'
 import { useWriterLock } from './useWriterLock'
 
-/** Counts the sections read from storage, so each reading opens a new page. */
-let reads = 0
-/** A journal's day not stored yet is asked for by its date. */
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 /** The longest the way back to the library waits for the last words, in ms. */
 const MAX_WAIT = 1500
 /** The least time the launch screen shows, from its first frame, in ms. */
@@ -75,30 +71,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     setEverything(await deps.store.transaction((tx) => tx.pieces()))
   }, [deps, readLibrary])
 
-  const open = useCallback(
-    /** Opens a piece: at the section asked for, else the writer's place, else the first chapter. A journal opens on the day asked for, else today. */
-    async (pieceId: string, wanted?: string): Promise<Opened | null> => {
-      // Asked for before the read too: stored meanwhile, a new name is gone from there, and may not be in what was read.
-      const given = names.get(pieceId)
-      const found = await openPiece(deps, pieceId)
-      // A put-away piece waits in Settings; a URL or the Back button does not open it.
-      if (!found || found.piece.putAwayAt !== undefined) return null
-      // Under a new name the database has not taken yet.
-      let piece = named(found.piece, names.get(pieceId) ?? given)
-      let sectionId: string
-      if (piece.kind === 'journal') {
-        const day = piece.sections.find((s) => s.sectionId === wanted)?.title ?? (wanted && DATE.test(wanted) ? wanted : isoDay(new Date()))
-        ;({ piece, sectionId } = withDay(deps, piece, day))
-      } else {
-        const sections = piece.sections
-        const there = (id: string | undefined): boolean => sections.some((s) => s.sectionId === id)
-        sectionId = [wanted, piece.place?.sectionId].find(there) ?? sections[0]!.sectionId
-      }
-      const section = found.sections.find((s) => s.sectionId === sectionId)
-      return { piece, sectionId, content: section?.content ?? '', updatedAt: section?.updatedAt, readAt: ++reads }
-    },
-    [deps],
-  )
+  const open = useCallback((pieceId: string, wanted?: string) => openAt(deps, pieceId, wanted), [deps])
 
   // Startup (0010): open the store and run its migrations, bring back text a
   // crash left, lay out the last piece behind the library, wait for the fonts,
@@ -106,13 +79,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per app load, with what it was started with.
   useEffect(() => {
     void (async () => {
-      try {
-        await recover(deps)
-        await replayJournal(deps, lock)
-      } catch {
-        // Nothing to recover is not a reason to stop; a store that cannot open shows on the first save.
-      }
-      await replayNames(deps)
+      await settleLastSession(deps, lock)
       await refresh().catch(() => {})
       const wanted = route.startsWith('/p/') ? route.slice(3) : readLast()
       if (wanted) setOpened(await open(wanted).catch(() => null))
@@ -219,7 +186,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           updatedAt: done.updatedAt,
           at: 'opening',
           line: typeof line === 'function' ? line(done.piece) : line,
-          readAt: ++reads,
+          readAt: nextReading(),
         })
         bringingNow.current = false
         setBringing(false)
@@ -249,7 +216,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     if (next === undefined || turn !== chosen.current) return
     // Nothing stored yet: a journal's day joins an empty draft, by its date; a book keeps its first chapter.
     const unstored = draft.kind === 'journal' ? withDay(deps, { ...draft, sections: [] }, sectionId) : { piece: neverStored(draft), sectionId }
-    const there = next ?? { ...unstored, content: '', readAt: ++reads }
+    const there = next ?? { ...unstored, content: '', readAt: nextReading() }
     setOpened({ ...there, at, writing })
   }
 
@@ -282,7 +249,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     const next = await open(draft.id).catch(() => undefined)
     if (next === undefined || turn !== chosen.current) return
     const { piece, sectionId } = withChapter(deps, next?.piece ?? neverStored(draft), after)
-    setOpened({ piece, sectionId, content: '', fresh: true, readAt: ++reads })
+    setOpened({ piece, sectionId, content: '', fresh: true, readAt: nextReading() })
   }
 
   // A chapter started in the text is already stored, and everything it opens with is at hand: reading
@@ -290,28 +257,28 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   const chapterStarted = (piece: Piece, sectionId: string, content: string): void => {
     ++chosen.current
     going.current = ''
-    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, fresh: true, readAt: ++reads })
+    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, fresh: true, readAt: nextReading() })
   }
 
   // Undo put a chapter back: the chapter before it is stored and at hand, as above, and opens at the join.
   const chapterRejoined = (piece: Piece, sectionId: string, content: string): void => {
     ++chosen.current
     going.current = ''
-    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, at: 'join', writing: true, readAt: ++reads })
+    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, at: 'join', writing: true, readAt: nextReading() })
   }
 
   // The chapter on the page left the book: the one named is stored and at hand, as above, and opens at its opening page.
   const chapterRemoved = ({ piece, sectionId, content, updatedAt }: Removed, writing: boolean): void => {
     ++chosen.current
     going.current = ''
-    setOpened({ piece, sectionId, content, updatedAt, at: 'opening', writing, readAt: ++reads })
+    setOpened({ piece, sectionId, content, updatedAt, at: 'opening', writing, readAt: nextReading() })
   }
 
   // The chapter on the page became the first: stored and at hand, as above, it opens again at the writer's place.
   const chapterReopened = (piece: Piece, sectionId: string, content: string): void => {
     ++chosen.current
     going.current = ''
-    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, readAt: ++reads })
+    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, readAt: nextReading() })
   }
 
   // A moment kept as a new essay: stored whole first, so a failure leaves nothing made. It opens at once, from
@@ -322,7 +289,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     timeMachine.leave(() => {
       ++chosen.current
       going.current = ''
-      setOpened({ piece: copy, sectionId: section.sectionId, content: from.content, updatedAt: copy.updatedAt, readAt: ++reads, line })
+      setOpened({ piece: copy, sectionId: section.sectionId, content: from.content, updatedAt: copy.updatedAt, readAt: nextReading(), line })
       go(`/p/${copy.id}`)
       void refresh().catch(() => {})
     })
@@ -341,7 +308,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     let piece = newPiece(deps, kind, navigator.language || 'en')
     let sectionId = piece.sections[0]?.sectionId ?? ''
     if (kind === 'journal') ({ piece, sectionId } = withDay(deps, piece, isoDay(new Date())))
-    setOpened({ piece, sectionId, content: '', fresh: true, readAt: ++reads })
+    setOpened({ piece, sectionId, content: '', fresh: true, readAt: nextReading() })
     go(`/p/${piece.id}`)
   }
 
