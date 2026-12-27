@@ -30,7 +30,7 @@ interface Options {
 
 /**
  * Saving for the open section (see saving.ts). Made when the page opens and closed with it; on
- * hiding or closing the window, the words not stored yet go to the journal first. Declare it
+ * hiding or closing the window, the words not stored yet are put aside first. Declare it
  * before useEditor: its last save, as the page closes, reads the editor's text.
  */
 export function useSaving({ deps, opened, editor, titles, givenName, readOnly, place, pages, onStored, flushRef, reshapeRef, closingRef }: Options): {
@@ -84,7 +84,7 @@ export function useSaving({ deps, opened, editor, titles, givenName, readOnly, p
     // One saving per page, made when it opens: the page is remounted for each section.
   }, [])
 
-  // Hiding or closing the window: the database may not finish, so the journal first (0010).
+  // Hiding or closing the window: the database may not finish, so they are put aside first (0020).
   useEffect(() => {
     if (!saving) return
     const leave = (): void => {

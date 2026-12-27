@@ -45,6 +45,10 @@ _Avoid_: Entry, post
 The one changing copy of a section's text, saved moments after typing stops. It protects against a crash, and is not history.
 _Avoid_: Autosave, buffer
 
+**Words put aside**:
+What a page has typed and storage does not hold yet, kept on the device outside the database, each page's in a place of its own. They go once they are the section's text or a kept moment.
+_Avoid_: Unsaved journal, cache, backup
+
 **Outline**:
 A piece's structure: its title and its sections, in order, with their titles.
 _Avoid_: Structure, table of contents

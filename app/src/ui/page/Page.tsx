@@ -507,7 +507,7 @@ export function Page({
     return here < 0 ? undefined : sections[here + dir]?.sectionId
   }
 
-  // Going to another chapter: the words being left are safe in the journal first, in case the save
+  // Going to another chapter: the words being left are put aside first, in case the save
   // that follows never ends.
   function leaveFor(chosen: string, writing: boolean, at: OpenAt): void {
     saving?.journal()
@@ -585,7 +585,7 @@ export function Page({
   }
 
   // A new chapter opens with the caret in its title: the keyboard comes up from this tap, or not at
-  // all on iOS. As when choosing a chapter, the words being left are safe in the journal first.
+  // all on iOS. As when choosing a chapter, the words being left are put aside first.
   function addChapter(after?: string): void {
     saving?.journal()
     raiseKeyboard()

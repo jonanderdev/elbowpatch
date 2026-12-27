@@ -463,7 +463,7 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
     const before = (await current(tx, into)).content
     const content = joinHalves(before, whole, seam, piece.sections[at]!.title)
     await tx.putWorking({ sectionId: into, pieceId, content, baseVersionId: await baseOf(tx, into), updatedAt: now })
-    // The chapter's copy stays, stamped now: words kept for it earlier are older, and never replay it into the book.
+    // The chapter's copy stays, stamped now: words the version before put aside for it are older, and no page starts from them.
     const left = await tx.working(sectionId)
     if (left) await tx.putWorking({ ...left, updatedAt: now })
     const { [sectionId]: _, ...words } = piece.words ?? {}
@@ -481,7 +481,7 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
   })
 }
 
-/** What the page or the unsaved journal holds of a chapter, beyond what is stored. */
+/** What the page holds of a chapter, or what is put aside for it, beyond what is stored. */
 export interface ChapterRemoval {
   sectionId: string
   /** Its text, its title, anything not stored yet: any of them not blank refuses. */
@@ -502,8 +502,8 @@ const blank = (text: string): boolean => text.trim() === ''
 /**
  * Takes an empty chapter out of the book, in one transaction: a moment first, so the outline before it stays
  * in history, then the section out of the current outline, and a moment after. Its versions stay, and
- * earlier outlines still list it. Its working copy stays too, stamped now: words kept for it earlier are older,
- * and never replay it into the book. Safe to run twice. Refused, with nothing changed and undefined back,
+ * earlier outlines still list it. Its working copy stays too, stamped now: words the version before put aside for
+ * it are older, and no page starts from them. Words put aside bring it back only by 0020. Safe to run twice. Refused, with nothing changed and undefined back,
  * unless its stored text and title and all that is held for it are blank, and another chapter stays.
  */
 export function removeChapter(deps: Deps, pieceId: string, removal: ChapterRemoval): Promise<Removed | undefined> {
@@ -564,7 +564,7 @@ export function storedChapters(deps: Pick<Deps, 'store'>, pieceId: string): Prom
 
 /**
  * The chapters Contents offers to remove, by the rule `removeChapter` holds to, so an offer is not refused:
- * stored, with no title, no text, nothing `held` in the unsaved journal, and another stored chapter to stay.
+ * stored, with no title, no text, nothing `held` among the words put aside, and another stored chapter to stay.
  * The open chapter goes by what its page holds. One not stored yet is not offered: leaving it already removes it.
  */
 export function removableChapters(

@@ -84,7 +84,7 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
 
   async function removeOther(chosen: string): Promise<void> {
     if (!saving || saving.sealed()) return
-    // A closing save landing afterwards would write the chapter back; one that fails leaves its words in the journal.
+    // A closing save landing afterwards would write the chapter back; one that fails leaves its words put aside.
     if (!(await settledWithin(o.closing(), CLOSING_WAIT))) return
     const { sections } = o.outline()
     // First, so the place kept for this page is counted as it is laid out now.
