@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Listing, listingOf, type Moment, momentsOf, type Shape, sectionBeyond, shapeAt } from '../../domain/lookBack'
-import type { Deps } from '../../domain/pieces'
+import type { Piece } from '../../domain/model'
+import { type Deps, sectionIn, withOpenSection } from '../../domain/pieces'
 
 export type MomentsRead = { state: 'loading' } | { state: 'error' } | { state: 'read'; moments: Moment[] }
 
 export interface Sections {
   /** The section on screen: the one the Time Machine opened on, until a turn or a choice reaches another. */
   sectionId: string
+  /** The one it opened on: the page's, or the day the journal lists under its date (0020). */
+  first: string
+  /** The piece as stored when that was found, with that section in it; the page's own until then. The two are read together, so they always agree. */
+  piece: Piece
   /** That section's moments. While another is being read, the section on screen stays. */
   read: MomentsRead
   /** A section could not be read when it was reached: the one on screen is as it was, and `again` tries it once more. */
@@ -35,8 +40,10 @@ export interface Sections {
  * that failed is no reason not to read: the working copy still says what now is. What each section held is fixed
  * while the Time Machine is open (nothing is written, thinning is held), so a section read stays read.
  */
-export function useSections(deps: Pick<Deps, 'store'>, pieceId: string, first: string, ready: Promise<unknown>): Sections {
-  const [sectionId, setSectionId] = useState(first)
+export function useSections(deps: Pick<Deps, 'store'>, page: Piece, asked: string, ready: Promise<unknown>): Sections {
+  const pieceId = page.id
+  const [{ piece, first }, setFound] = useState({ piece: page, first: asked })
+  const [sectionId, setSectionId] = useState(asked)
   const [read, setRead] = useState<MomentsRead>({ state: 'loading' })
   const [failed, setFailed] = useState(false)
   const [tries, setTries] = useState(0)
@@ -61,17 +68,23 @@ export function useSections(deps: Pick<Deps, 'store'>, pieceId: string, first: s
     let current = true
     void (async () => {
       await ready.catch(() => {})
-      const [moments, found] = await Promise.all([momentsOf(deps, pieceId, first), listingOf(deps, pieceId)])
+      const found = await listingOf(deps, pieceId)
+      // The save just done can have gone to a day listed under another id than the page's.
+      const day = found ? sectionIn(found.piece, page, asked) : asked
+      const moments = await momentsOf(deps, pieceId, day)
       listing.current = found
-      known.current.set(first, moments)
-      if (current) setRead({ state: 'read', moments })
+      known.current.set(day, moments)
+      if (!current) return
+      if (found) setFound({ piece: withOpenSection(found.piece, page, day), first: day })
+      setSectionId(day)
+      setRead({ state: 'read', moments })
     })().catch(() => {
       if (current) setRead({ state: 'error' })
     })
     return () => {
       current = false
     }
-  }, [deps, pieceId, first, ready, tries])
+  }, [deps, pieceId, asked, ready, tries])
 
   const reach = useCallback(
     (to: string, then?: () => void): void => {
@@ -126,5 +139,5 @@ export function useSections(deps: Pick<Deps, 'store'>, pieceId: string, first: s
     return found && sectionBeyond(found.sections, sectionId, dir)
   }
 
-  return { sectionId, read, failed, again, reread, shape, beyond, reach }
+  return { sectionId, first, piece, read, failed, again, reread, shape, beyond, reach }
 }

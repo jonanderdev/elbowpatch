@@ -51,6 +51,8 @@ export interface TestPage {
   saysCannotSave(): boolean
   /** The calm line at this page's foot: that other words were kept, or that a chapter is back. */
   says(): string | null
+  /** The section it is on. */
+  section(): string
   /** The chapters its Contents lists, by their place in `sectionIds`. */
   contents(): number[]
 }
@@ -174,6 +176,7 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
         },
         saysCannotSave: () => page().saysCannotSave(),
         says: () => page().says(),
+        section: () => page().opened.sectionId,
         contents: () =>
           page()
             .contents()

@@ -242,9 +242,8 @@ test('a letter typed on a new day and taken back, then a pause: what is written 
   expect(await storedDays(page)).toEqual([...Object.keys(DAYS), '2026-10-30'])
 })
 
-test('a day the journal has got under another id since the page opened: the page is that day, listed once, and what was there is kept', async ({ page }) => {
-  await openJournal(page)
-  // Stored by something this window does not hear of.
+/** The journal gets today, 30 October, under an id of its own, from something this window does not hear of. */
+async function theirsToday(page: Page): Promise<void> {
   await page.evaluate(
     () =>
       new Promise<void>((done) => {
@@ -265,6 +264,11 @@ test('a day the journal has got under another id since the page opened: the page
         }
       }),
   )
+}
+
+test('a day the journal has got under another id since the page opened: the page is that day, listed once, and what was there is kept', async ({ page }) => {
+  await openJournal(page)
+  await theirsToday(page)
   await page.locator('.body').click()
   await page.keyboard.type('Fog, and no')
   await saved(page, 'Fog, and no')
@@ -283,6 +287,75 @@ test('a day the journal has got under another id since the page opened: the page
   await page.keyboard.press('ControlOrMeta+Alt+z')
   await expect(page.locator('.time-machine .body')).toHaveText('Rain on the quay.')
 })
+
+test('the Time Machine opened before the first save of such a day looks back at the day listed', async ({ page }) => {
+  await openJournal(page)
+  await theirsToday(page)
+  await page.locator('.body').click()
+  await page.keyboard.type('Fog.')
+  await page.keyboard.press('ControlOrMeta+Alt+z')
+  await expect(page.locator('.time-machine .body')).toHaveText('Rain on the quay.')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.time-machine')).toHaveCount(0)
+  await expect(page.locator('.page-screen .body')).toHaveText('Fog.')
+})
+
+test('today written in another window opens from Days in one that only reads, from its own empty today', async ({ page, context }) => {
+  await openJournal(page)
+  const second = await context.newPage()
+  await second.clock.setFixedTime(NOW)
+  await second.goto(page.url())
+  await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+  await expect(second.locator('.title')).toHaveText('Friday 30 October')
+
+  await page.locator('.body').click()
+  await page.keyboard.type('Rain on the quay.')
+  await saved(page, 'Rain on the quay.')
+
+  if (phone(second)) {
+    await openMonth(second)
+    await expect(day(second, '30 October, today, written')).toHaveAttribute('aria-current', 'true')
+    await day(second, '30 October, today, written').click()
+  } else {
+    // Closed and opened again, Days reads the journal anew.
+    const toggle = second.getByRole('button', { name: 'Days', exact: true })
+    await toggle.click()
+    await toggle.click()
+    const today = rail(second).getByRole('button', { name: /^Today/ })
+    await expect(today).toHaveCount(1)
+    await expect(today).toContainText('4')
+    await expect(today).toHaveAttribute('aria-current', 'true')
+    await today.click()
+  }
+  await expect(second.locator('.body')).toHaveText('Rain on the quay.')
+  await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'false')
+})
+
+for (const [which, days] of [
+  ['one of its days', DAYS],
+  ['its only day', {}],
+] as const)
+  test(`with nothing earlier, the Time Machine still knows today, written in another window, is ${which}`, async ({ page, context }) => {
+    await openJournal(page, days)
+    const second = await context.newPage()
+    await second.clock.setFixedTime(NOW)
+    await second.goto(page.url())
+    await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+    await page.locator('.body').click()
+    await page.keyboard.type('Rain on the quay.')
+    await saved(page, 'Rain on the quay.')
+
+    await second.keyboard.press('ControlOrMeta+Alt+z')
+    const machine = second.locator('.time-machine')
+    await expect(machine).toHaveAttribute('data-nothing', 'true')
+    await expect(machine.locator('.title')).toHaveText('Friday 30 October')
+    await expect(machine.locator('.flow[data-title-page]')).toHaveCount(which === 'its only day' ? 1 : 0)
+    if (phone(second)) {
+      await machine.locator('.running-control').click()
+      await expect(day(second, '30 October, written')).toHaveAttribute('aria-current', 'true')
+    } else await expect(machine.getByRole('navigation', { name: 'Days' }).locator('[aria-current="true"]')).toContainText('Friday 30')
+    await expect(second.getByText('undefined')).toHaveCount(0)
+  })
 
 test('days still to come cannot be opened; today can', async ({ page }) => {
   phoneOnly(page)

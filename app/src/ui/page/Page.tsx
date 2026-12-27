@@ -139,12 +139,6 @@ export function Page({
   const book = piece.kind === 'book'
   const journal = piece.kind === 'journal'
   const live = useOutline(deps, piece, sectionId, counted)
-  // Before it is painted, so no other day is shown as the open one.
-  const dayListed = useRef(onDayListed)
-  dayListed.current = onDayListed
-  useLayoutEffect(() => {
-    if (live.sectionId !== sectionId) dayListed.current(live.sectionId)
-  }, [live.sectionId, sectionId])
   const rail = useRail()
   const waiting = useUnsaved()
   /** On a book's or a journal's page, on desktop: Contents or Days is the rail. */
@@ -164,8 +158,8 @@ export function Page({
   const [blank, setBlank] = useState(() => !content.trim())
   const today = isoDay(new Date(deps.clock.now()))
   const days = journal ? journalDays(live.outline, today, { sectionId, words }) : []
-  /** The day on the page, in a journal. */
-  const dayOpen = days.find((d) => d.sectionId === sectionId)?.iso ?? today
+  /** The day on the page, in a journal. One listed under another id is still this date. */
+  const dayOpen = days.find((d) => d.sectionId === sectionId)?.iso ?? piece.sections.find((s) => s.sectionId === sectionId)?.title ?? today
   const [heading, setHeading] = useState('')
   // A book's or a journal's name, as on its title page: the desktop path shows it while it is written.
   const [name, setName] = useState(piece.title)
@@ -216,8 +210,11 @@ export function Page({
     if (titles.bookTitle.current) setName(titles.bookTitle.current.textContent ?? '')
   }, [openedFirst, titles.title, titles.bookTitle, titles.subtitle])
 
-  function reported(stored: Piece): void {
+  function reported(stored: Piece, day?: string): void {
     live.stored(stored)
+    // This page's words are stored as a day listed under another id: it is that day's from now on (0020). Until then it
+    // is not, for that day's words are not here: Days opens that one.
+    if (day !== undefined && day !== sectionId) onDayListed(day)
     onChange(stored)
   }
 

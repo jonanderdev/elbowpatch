@@ -26,7 +26,7 @@ When both are kept, the page the writer has open, in the window that holds the p
 ### A day is its date
 *Added 2026-12-27.* Two windows can each open a journal on a day it does not have yet, each under an id of its own. A save for a day the journal does not list, whose date it lists under another id, is a save for the day listed, from an open page, a closed one or words put aside. The table then decides: the words were written from an empty day, so they become the text if that day is empty, and otherwise both are kept. The date is never there twice.
 
-- **The open page is that day from then on.** It goes on saving there, keeps no moment at each save, and shows and looks back at the day listed. The line about other words is said there.
+- **The open page is that day once its words are saved there.** Until then Days lists the day as stored, and opens it, also from a window that only reads. From then on it goes on saving there, keeps no moment at each save, and says the line about other words. The Time Machine opens on the day listed either way.
 - **A day left empty was never here,** as before: its page, or a name typed on it, changes nothing of the day listed.
 - **A day listed under its own id** is saved as ever, also in an imported journal with two days of one date. Those two stay as they are, and words for a third go to the one the app opens for that date.
 - **A lost day** (0010) is another case: nothing says what its words were written from, so they go to the end of that day's text.
@@ -66,7 +66,7 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 
 *Added 2026-12-27, as built:*
 - **What is written from** is kept as a short fingerprint of the text, with the titles, not the text itself: a long chapter is put aside once, not twice. An entry lists every text it may have been written from: what its page read or last stored, each try reported as refused, and a save under way.
-- **Who settles an entry:** its own page, by saving, while that page is open. Once the page is gone, any window that holds the piece or can take its lock: at launch, before the section opens, before a bring back, a split, a rejoin or a removal, and every 5 seconds while any wait. An entry is removed only if it still holds what was stored or kept.
+- **Who settles an entry:** its own page, by saving, while that page is open. Once the page is gone, any window that holds the piece or can take its lock: at launch, before the section opens, before a bring back, a split, a rejoin or a removal, and every 5 seconds while any wait. One for a day under another id than the journal's is not settled before a bring back: it is a few seconds later. An entry is removed only if it still holds what was stored or kept.
 - **A page still open elsewhere** holds a Web Lock of its own for as long as it lives, which the browser lets go when its window dies. Entries of such pages are left alone, and no page starts from them. A browser without Web Locks has no such mark, as it has no writer's lock (0010).
 - **A page starts from an entry** only when it was written from what is stored. Any other is settled first, and is then a kept moment.
 - **The library says so** only for entries storage refused, left by the version before, or odd (below). *Save a copy* hands the words over and leaves the entry.

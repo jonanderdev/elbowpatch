@@ -156,13 +156,13 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       readOnly,
       place: () => undefined,
       pages: () => ({ screen: 'phone', count: 1 }),
-      onStored: (stored) => live.stored(stored),
+      onStored(stored, day) {
+        live.stored(stored)
+        if (day !== undefined && day !== sectionId) onDayListed(day)
+      },
       ...refs,
     })
     const live = useOutline(deps, piece, sectionId, 0)
-    useLayoutEffect(() => {
-      if (live.sectionId !== sectionId) onDayListed(live.sectionId)
-    })
     const line = useToSayLine({ deps, piece, sectionId, live, writes: !readOnly, free: !failed })
 
     const now: OpenPage<G> = {

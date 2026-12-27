@@ -5,8 +5,6 @@ import { type Deps, sectionIn, storedChapters, storedPiece, withOpenSection } fr
 export interface LiveOutline {
   /** The piece as last stored (its chapters, their titles and their page counts), with the open chapter if it is not stored yet. */
   outline: Piece
-  /** The section the page is on in it: its own, but for a day the journal has got under another id since the page opened (0020). */
-  sectionId: string
   /** Each chapter stored, and whether its text is blank. */
   chapters: ReadonlyMap<string, boolean>
   /** A save reported the piece. */
@@ -46,6 +44,6 @@ export function useOutline(deps: Deps, piece: Piece, sectionId: string, counted:
       alive = false
     }
   }, [deps, piece.id, piece.kind, last])
-  const here = sectionIn(last, piece, sectionId)
-  return { outline: withOpenSection(last, piece, here), sectionId: here, chapters, stored, reread }
+  // A day the journal has got under another id since the page opened is listed once, as stored (0020).
+  return { outline: withOpenSection(last, piece, sectionIn(last, piece, sectionId)), chapters, stored, reread }
 }
