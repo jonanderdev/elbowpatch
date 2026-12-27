@@ -1,6 +1,6 @@
 # 20. A save replaces only the words it was written from
 
-Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside. The stuck save and the calm line are not built yet: for those, 0010 says what the app does
+Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside and the piece's name. The stuck save and the calm line are not built yet: for those, 0010 says what the app does
 
 ## Context
 One window at a time writes a piece (0010), but the lock is asked before a save starts, not as it lands. A save that gets stuck can land after another window, or a later page of the same window, has stored newer words. Comparing dates did not settle it: a date says when something was typed or failed, never what it was typed over, and each fix by date opened another gap.
@@ -23,6 +23,14 @@ When both are kept, the page the writer has open, in the window that holds the p
 - A chapter that has left the book comes back when something new arrives for it: see below.
 - The page says so once, with a calm line: "Other words from this chapter are kept in the Time Machine."
 
+### The piece's name
+*Added 2026-12-27.* A name typed on a page goes by the first two rows, on its own: it replaces only a name it was written from, whatever becomes of the words saved with it, and whoever saves it. Over any other name it is not written, and no moment is kept for it: names are stored letter by letter, and from two places, so keeping both would make a moment for each race.
+
+- **What a name was written from:** the one its page read or last found stored, and that page's own names that may be stored since: tried in a save, or typed while a name of the library waited (0010). What is put aside says the same.
+- **One given in the library** reaches the open page, which takes it. From then on no save of that page writes the older one, not even one under way.
+- **An open page that finds a name it had not heard of** leaves it for the moment. If a name was typed there, it is written from the found one now, and goes over it with the next save, about a second later, unless the page hears of the other meanwhile. A page that has closed, or lost the piece, does not: its name was the late one.
+- **When words are kept beside others,** the kept moment stands under the name typed on its page, and the piece still takes that name if it was written from the one stored.
+
 ### A chapter that has left the book
 *Changed 2026-12-27.* It was to stay out, with late words kept in its history. But the Time Machine reaches a removed chapter only from another chapter's moments, and sometimes from none, so those words could be stored where the writer cannot find them.
 
@@ -41,7 +49,7 @@ What follows from it:
 - **Removing a chapter on its own page never brings it back by itself.** The page stores what it holds, waits for pages still closing, and is then sealed. It is not removed while words not stored yet are known to wait for it. Only words from another page that removing could not see can bring it back.
 - **The same words bring a chapter back once.** They are in its history from then on, never thinned, so if the writer removes it again they are nothing new. Different words the other window still has are new, and bring it back again.
 - **A rejoined chapter that comes back stands in the book twice:** in the chapter it was joined to, and by itself. Nothing is lost, and the writer removes the one they do not want.
-- **The book's name and subtitle are the book's,** and never bring a chapter back. The name is stored as from any page. The subtitle is stored only over the one it was written from. Otherwise the book's stays, and the late one is not kept.
+- **The book's name and subtitle are the book's,** and never bring a chapter back. Each is stored only over the one it was written from. Otherwise the book's stays, and the late one is not kept.
 
 The page says it once, with a calm line instead of the one above: "A chapter you removed is back. It had words that weren't saved yet." After a rejoin it begins "A chapter that had left the book is back."
 
@@ -77,5 +85,6 @@ The database and the export stay as they are. A kept moment is a version like an
 - The rule needs no lock to protect words. The lock still decides which words stay on the page.
 - Now and then the Time Machine has one more moment, which is never thinned.
 - A window that wakes up can believe for an instant that it still holds the piece. Its words can then become the text, and the other window's the moment. Both are kept.
-- Names given in the library keep their own way (0010). Two given to one piece at almost the same instant can still end on the older one: closing that would take a date stored with every name.
+- Names given in the library keep their own way (0010). Two given to one piece in two windows, before either hears of the other or finds it stored, can still end on the older one: closing that would take a date stored with every name.
+- In a browser without window locks, two pages can both write, and neither hears of a name typed on the other. As with words, the page still open stays, so a name typed there earlier can go over a newer one typed on the other.
 - It cannot help where nothing can be stored: a crash in the second before a save, a browser that clears its storage, or a device that refuses both the database and `localStorage` until the tab closes.

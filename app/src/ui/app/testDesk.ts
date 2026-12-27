@@ -3,8 +3,8 @@
 //
 // What is still copied, being woven into the screens: from App, saveFirst, how a section is opened, left and taken, and
 // which piece this window is taken to hold when words put aside are settled;
-// from Page, what its text and title fields hold, putting words aside before another section (leaveFor), and telling the
-// names store what is typed (nameTyped). A name given while a page is open is not taken by it: `rename` refuses.
+// from Page, what its text and title fields hold, putting words aside before another section (leaveFor), telling the
+// names store what is typed (nameTyped), and taking a name given elsewhere while it is open (takeName).
 
 import { createElement, Fragment, type ReactElement, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { render } from 'react-dom'
@@ -78,7 +78,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
     const { open } = useSettling({ deps, lock, ready: true, holds: (id) => holdsPiece.current(id), onSettled: () => void readAgain++ })
     const { writer, holds, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
     holdsPiece.current = (id) => id === opened?.piece.id && holds()
-    const { rename } = useNames({ deps, ready: true, pieces: [], saveFirst, refresh: async () => {} })
+    const { rename } = useNames({ deps, ready: true, pieces: [], refresh: async () => {} })
     const { said, saveCopy } = useCannotSave()
     app = {
       writer: () => writer,
@@ -160,13 +160,25 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
           el.textContent = text
         }
         const name = piece.kind === 'essay' ? fields.title : fields.bookTitle
-        if (name && names.typed(piece.id, name)) saving.nameInDoubt()
+        if (name !== undefined && name !== null && names.typed(piece.id, name)) saving.nameWaits(name)
         saving.touch()
       },
       // The foot says that another window writes before it says this (StatusLine).
       saysCannotSave: () => failed && writer !== 'elsewhere',
       leaveFor: () => saving?.journal(),
     }
+    const taking = useRef(saving)
+    taking.current = saving
+    useLayoutEffect(
+      () =>
+        names.onGiven((k) => {
+          const el = piece.kind === 'essay' ? first.title.current : first.bookTitle.current
+          if (k.piece.id !== piece.id || k.title === el?.textContent) return
+          if (el) el.textContent = k.title
+          taking.current?.named(k.title)
+        }),
+      [first, piece],
+    )
     const latest = useRef(now)
     latest.current = now
     if (page?.opened === opened) page = now
@@ -192,7 +204,6 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
     writeHere: () => app.writeHere(),
     leave: () => app.leave(),
     async rename(title) {
-      if (page) throw new Error('A page is open: taking a name there is not played here (Page, takeName).')
       app.rename((await storedPiece(deps, pieceId))!, title)
     },
     librarySaysCannotSave: () => app.librarySaysCannotSave(),

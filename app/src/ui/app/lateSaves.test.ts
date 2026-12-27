@@ -3,7 +3,7 @@ import type { Kind } from '../../domain/model'
 import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
 // The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it should end
-// (docs/decisions/0020). `it.fails` marks what is not so yet, cases 8 and 9: it goes red once the case is fixed, and
+// (docs/decisions/0020). `it.fails` marks what is not so yet, case 9: it goes red once the case is fixed, and
 // then loses its `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be
 // played is red too.
 
@@ -433,6 +433,10 @@ describe('titles and names', () => {
       await window.leave()
       return { window, save }
     }
+    const theNameIs = (name: string): void =>
+      it(`the name is "${name}"`, async () => {
+        expect((await titles()).bookTitle).toBe(name)
+      })
     const newerInAnother = async (): Promise<void> => {
       const page = await (await app.window()).take()
       expect(page.holds().bookTitle).toBe('Older name')
@@ -452,11 +456,111 @@ describe('titles and names', () => {
             if (late === 'refuse') await app.launch()
           },
           () => {
-            it.fails('the newer one stays', async () => {
-              expect((await titles()).bookTitle).toBe('Newer name')
-            })
+            theNameIs('Newer name')
           },
         )
+
+    known(
+      'a page still open: its save hangs, a newer one is given in the library of another window, and the save lands',
+      async () => {
+        app = await startApp()
+        const page = await (await app.window()).open()
+        const save = page.hold()
+        page.type({ bookTitle: 'Older name', markdown: FIRST })
+        await app.later(1000)
+        await (await app.window()).rename('Newer name')
+        expect(page.holds().bookTitle).toBe('Newer name')
+        expect((await titles()).bookTitle).toBe('Newer name')
+        await save.land()
+        await andLater()
+      },
+      () => {
+        theNameIs('Newer name')
+        theTextIs(FIRST)
+      },
+    )
+
+    known(
+      'a name is given during a hang, another window takes the piece and gives a newer one, and the save lands',
+      async () => {
+        const { window, page, save } = await firstHangs()
+        await window.rename('Given')
+        expect(page.holds().bookTitle).toBe('Given')
+        const other = await (await app.window()).take()
+        expect(other.holds().bookTitle).toBe('Given')
+        other.type({ bookTitle: 'Newer name' })
+        await app.later(1500)
+        await save.land()
+        await andLater()
+      },
+      () => theNameIs('Newer name'),
+    )
+
+    for (const left of ['open', 'closed'])
+      for (const back of ['a different one', 'a different one, then the first again'])
+        known(
+          `a name storage refused, on a page ${left} since, followed by ${back}`,
+          async () => {
+            app = await startApp()
+            const window = await app.window()
+            const page = await window.open()
+            const save = page.hold()
+            page.type({ bookTitle: 'Refused name' })
+            await app.later(1000)
+            if (left === 'closed') await window.leave()
+            await save.refuse('for good')
+            const other = await app.window()
+            await other.rename('Newer name')
+            if (back !== 'a different one') await other.rename('First name')
+            await andLater()
+          },
+          () => theNameIs(back === 'a different one' ? 'Newer name' : 'First name'),
+        )
+
+    known(
+      'a closed page’s save hangs, and the library gives a newer name, then the first again',
+      async () => {
+        const { window, save } = await olderHangs()
+        await window.rename('Newer name')
+        await window.rename('First name')
+        await save.land()
+        await andLater()
+      },
+      () => theNameIs('First name'),
+    )
+
+    known(
+      'a page left with two names, one in a save that hangs and one behind it, and a newer one given in another window',
+      async () => {
+        app = await startApp()
+        const window = await app.window()
+        const page = await window.open()
+        const save = page.hold()
+        page.type({ bookTitle: 'Older name' })
+        await app.later(1000)
+        page.type({ bookTitle: 'Older still waiting' })
+        await window.leave()
+        const other = await (await app.window()).take()
+        other.type({ bookTitle: 'Newer name' })
+        await app.later(1500)
+        expect((await titles()).bookTitle).toBe('Newer name')
+        await save.land()
+        await andLater()
+      },
+      () => theNameIs('Newer name'),
+    )
+
+    known(
+      'a name typed on the open page after one given elsewhere is the one stored',
+      async () => {
+        app = await startApp()
+        const page = await (await app.window()).open()
+        await (await app.window()).rename('Given elsewhere')
+        page.type({ bookTitle: 'Typed after it' })
+        await andLater()
+      },
+      () => theNameIs('Typed after it'),
+    )
   })
 })
 

@@ -1,7 +1,7 @@
 import { type Deps, storedSection } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { type PageSaved, savePage } from '../../domain/savePage'
-import { type Unsaved, unsaved } from '../stores/unsaved'
+import { nameIn, type Unsaved, unsaved } from '../stores/unsaved'
 import { settledWithin } from './settled'
 
 /** Where the app stands to settle words put aside. */
@@ -61,9 +61,8 @@ async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): 
 
 function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
   const book = u.piece.kind === 'book'
-  const name = u.piece.kind === 'essay' ? u.title : u.bookTitle
   // Asked inside the transaction: an entry its page settled or wrote again while this waited writes nothing.
-  const save = { draft: u.piece, sectionId: u.sectionId, ...(name == null ? {} : { name }), replaced: () => !unsaved.still(u) }
+  const save = { draft: u.piece, sectionId: u.sectionId, name: () => nameIn(u), replaced: () => !unsaved.still(u) }
   if (u.from) return savePage(deps, { ...save, holds: { words: u.markdown, ...u.titles }, from: u.from, open: () => false })
   return storeFromBefore(deps, u, {
     ...save,

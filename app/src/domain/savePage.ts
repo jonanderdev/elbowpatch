@@ -42,6 +42,13 @@ export function printOf(words: string): string {
 
 const wordsAre = (from: WrittenFrom, words: string): boolean => ('print' in from ? from.print === printOf(words) : from.words === words)
 
+/** The piece's name as a page holds it, and every name that was written from. */
+export interface PageName {
+  holds: string
+  /** First what the page read or last took to be stored; then each name of its own that may have been stored since. */
+  from: string[]
+}
+
 export interface PageSave {
   /** The piece as the page knows it: a piece or a section never stored is written from this. */
   draft: Piece
@@ -54,10 +61,11 @@ export interface PageSave {
    */
   from: WrittenFrom[]
   /**
-   * The piece's name, when it changed on this page. A name keeps the way it has (0010): it is stored as given
-   * with the page's words, never compared, and no reason by itself to keep both.
+   * The piece's name, from a page with a field for it. It goes by the rule on its own, whatever becomes of the words:
+   * it replaces only a name it was written from, whoever saves it. Any other stays, and is no reason to keep both.
+   * Asked inside the transaction: nothing when the page no longer stands by it, a newer one having been given since.
    */
-  name?: string
+  name?(): PageName | undefined
   /** The section's page count as the page lays it out, stored with its words. */
   pages?: { screen: Screen; count: number }
   /** Whether this is the open page of the window that holds the piece. Asked inside the transaction. */
@@ -67,7 +75,7 @@ export interface PageSave {
 }
 
 export interface PageSaved {
-  /** The piece as it now stands. */
+  /** The piece as it now stands. Its name is the page's only if the page's was written from the one stored. */
   piece: Piece | undefined
   /**
    * Whether nothing of what the page holds waits any more: it is the section's text and titles now, or, for a chapter
@@ -93,6 +101,7 @@ export interface PageSaved {
  * When both are kept, the open page of the window that holds the piece stays the text, and what was stored becomes
  * a kept moment. Any other save leaves the text as it is, and its own words become the kept moment, under the
  * titles of its page. The same words are never kept twice. A try the same page has replaced since writes nothing.
+ * The piece's name goes by the first two rows alone: over any other name it is not written, and nothing is kept for it.
  *
  * A page is compared only on the titles it has a field for. A chapter that has left the book, by being removed or
  * rejoined, comes back when the save holds something new for it, with a kept moment of what it left with and one of
@@ -120,7 +129,6 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
     }
     const words = (await current(tx, sectionId)).content
     const knows = (there: PageWords): boolean => same(there, holds, holds) || save.from.some((from) => same(there, from, holds))
-    const late: Kept = { ...holds, ...(save.name === undefined ? {} : { name: save.name }) }
 
     const subtitle = found.subtitle ?? ''
     if (left) {
@@ -133,7 +141,7 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
         ![words, ...(await tx.versionsOf(sectionId)).map((v) => v.content)].includes(holds.words)
       const had = [read?.title, ...outlines.flatMap((o) => o.sections.filter((s) => s.sectionId === sectionId).map((s) => s.title))]
       const newTitle = holds.title !== undefined && !blank(holds.title) && !had.includes(holds.title)
-      // The name and subtitle are the book's from any page: the name as given, the subtitle only over the one it was written from.
+      // The name and subtitle are the book's from any page, each only over the one it was written from.
       const { subtitle: typed, ...mine } = holds
       const forBook = typed !== undefined && save.from.some((from) => from.subtitle === subtitle) ? { subtitle: typed } : {}
       if (!newWords && !newTitle) {
@@ -171,7 +179,12 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
       await store(tx, deps, save)
       return now(true, kept)
     }
-    await keepBeside(tx, deps, pieceId, sectionId, late)
+    // The kept moment stands under its page's name, if that was typed there. The piece takes the name by itself.
+    const name = save.name?.()
+    await keepBeside(tx, deps, pieceId, sectionId, { ...holds, ...(name && name.holds !== name.from[0] ? { name: name.holds } : {}) })
+    const piece = (await tx.piece(pieceId))!
+    const title = nameOver(piece, save)
+    if (title !== piece.title) await tx.putPiece({ ...piece, title, updatedAt: deps.clock.now() })
     return now(false, kept)
   })
 }
@@ -214,13 +227,19 @@ function same(there: PageWords, page: WrittenFrom, has: PageWords): boolean {
   return has.subtitle === undefined || page.subtitle === undefined || page.subtitle === there.subtitle
 }
 
+/** The name a piece goes by after a save: the page's, if it was written from the one stored, or none is. */
+function nameOver(stored: Piece, save: PageSave): string {
+  const name = save.name?.()
+  return name?.from.includes(stored.title) ? name.holds : stored.title
+}
+
 /**
  * The page's words, titles, name and page count become the section's, with one write of the piece. A section new in
  * the draft joins the piece with its first words or its first title, so one left empty was never here; a journal
  * never stored is stored by its name alone, and its day waits for its first words. Only what differs is written.
  */
 async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise<void> {
-  const { draft, sectionId, holds, name, pages } = save
+  const { draft, sectionId, holds, pages } = save
   const stamp = deps.clock.now()
   const stored = await tx.piece(draft.id)
   const working = await tx.working(sectionId)
@@ -244,7 +263,8 @@ async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise
       changed = true
     }
   }
-  if (name !== undefined && piece?.title !== name) {
+  const name = stored ? nameOver(stored, save) : (save.name?.()?.holds ?? draft.title)
+  if ((piece ?? draft).title !== name) {
     piece = { ...(piece ?? firstStored(draft)), title: name }
     changed = true
   }

@@ -271,7 +271,7 @@ export function Page({
   // lose words typed meanwhile.
   const nameTyped = (text: string): void => {
     nameTurns.current++
-    if (names.typed(piece.id, text) || givenMeanwhile.current !== null) saving?.nameInDoubt()
+    if (names.typed(piece.id, text)) saving?.nameWaits(text)
     givenMeanwhile.current = null
   }
   const takeName = (given: string): void => {

@@ -137,12 +137,18 @@ describe('a new name not stored yet', () => {
     expect(names.all()).toEqual([])
   })
 
-  it('takes the place of an older one waiting with the words of its page', async () => {
+  it('takes the place of an older one waiting with the words of its page, but not of a page still open, which hears of it', async () => {
     const { piece } = await nights()
     const sectionId = piece.sections[0]!.sectionId
     unsaved.put('a page', { piece, pieceId: piece.id, sectionId, name: 'x.md', markdown: 'More words.', title: 'Older', from: [] })
-    unsaved.renamed(piece)
+    await unsaved.renamed(piece)
     expect(unsaved.of(sectionId)[0]).toMatchObject({ markdown: 'More words.', title: null, from: [] })
+    forgetAside()
+    const page = unsaved.opened()
+    unsaved.put(page, { piece, pieceId: piece.id, sectionId, name: 'x.md', markdown: 'More words.', title: 'Older', from: [] })
+    await unsaved.renamed(piece)
+    expect(unsaved.of(sectionId)[0]).toMatchObject({ title: 'Older' })
+    unsaved.closed(page)
     forgetAside()
   })
 

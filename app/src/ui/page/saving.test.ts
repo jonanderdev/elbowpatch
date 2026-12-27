@@ -766,7 +766,7 @@ describe('removing the chapter on the page', () => {
 })
 
 describe('a name given elsewhere while the page is open', () => {
-  it('is no change of the page, and is stored after a save under way with an older one', async () => {
+  it('is no change of the page, and a save under way with an older one does not go over it', async () => {
     vi.useFakeTimers()
     const { deps, piece, page, saving } = await openBook()
     page.held = { ...page.held, bookTitle: 'Typed first' }
@@ -774,6 +774,8 @@ describe('a name given elsewhere while the page is open', () => {
     const under = saving.flush()
     page.held = { ...page.held, bookTitle: 'Given' }
     saving.named('Given')
+    // The library stores it.
+    await rename(deps, piece, 'Given')
     await vi.runAllTimersAsync()
     await under
     await vi.runAllTimersAsync()
@@ -816,7 +818,7 @@ describe('a name given elsewhere while the page is open', () => {
     saving.named('Given')
     await vi.runAllTimersAsync()
     expect(unsaved.all()).toEqual([])
-    saving.nameInDoubt()
+    saving.nameWaits('Given')
     saving.touch()
     await vi.runAllTimersAsync()
     saving.journal()
@@ -829,7 +831,10 @@ describe('a name given elsewhere while the page is open', () => {
   it('writes the name alone, never the text, and takes no moment', async () => {
     vi.useFakeTimers()
     const { deps, piece, page, saving, texts } = await openBook()
-    await rename(deps, piece, 'Older')
+    page.held = { ...page.held, bookTitle: 'Older' }
+    saving.touch()
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Older')
     const before = await deps.store.transaction((tx) => tx.outlinesOf(piece.id))
     page.held = { ...page.held, markdown: READ, bookTitle: 'Given' }
     saving.named('Given')
@@ -840,16 +845,114 @@ describe('a name given elsewhere while the page is open', () => {
     expect(unsaved.all()).toEqual([])
   })
 
-  it('is kept when storage refuses it', async () => {
+  /** This page went over a name given elsewhere before it heard of it, and storage refuses to give it back at once. */
+  async function goneOver() {
     vi.useFakeTimers()
-    const { store, piece, page, saving } = await openBook()
-    page.held = { ...page.held, bookTitle: 'Given' }
-    store.failNext(new Error('full'))
-    saving.named('Given')
+    const b = await openBook()
+    await rename(b.deps, b.piece, 'Given')
+    b.page.held = { ...b.page.held, bookTitle: 'Typed here' }
+    b.saving.touch()
+    await vi.advanceTimersByTimeAsync(10_000)
+    const title = async () => (await storedPiece(b.deps, b.piece.id))?.title
+    expect(await title()).toBe('Typed here')
+    b.page.held = { ...b.page.held, bookTitle: 'Given' }
+    b.store.failNext(new Error('full'))
+    b.saving.named('Given')
+    await vi.advanceTimersByTimeAsync(100)
+    expect(await title()).toBe('Typed here')
+    return { ...b, title }
+  }
+
+  it('is stored once storage works again, on a page another window took meanwhile too', async () => {
+    const { page, title } = await goneOver()
+    page.readOnly = true
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await title()).toBe('Given')
+    expect(names.all()).toEqual([])
+  })
+
+  it('refused, then followed by a newer one from another window, never returns', async () => {
+    const { deps, piece, page, saving, title } = await goneOver()
+    page.readOnly = true
+    await rename(deps, piece, 'Newer')
+    await vi.advanceTimersByTimeAsync(10_000)
+    await saving.close()
     await vi.runAllTimersAsync()
-    expect(names.all()).toMatchObject([{ title: 'Given' }])
-    expect(names.all()[0]!.piece.id).toBe(piece.id)
-    names.stored(names.all()[0]!)
+    expect(await title()).toBe('Newer')
+    expect(names.all()).toEqual([])
+  })
+
+  it('and not heard of yet, is not gone over at once by the one typed here: the next save goes over it', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, sectionId, page, saving } = await openBook()
+    await rename(deps, piece, 'Given')
+    page.held = { ...page.held, bookTitle: 'Typed after it' }
+    saving.touch()
+    await vi.advanceTimersByTimeAsync(1100)
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+    // Until then it waits, and a window that dies does not lose it.
+    expect(unsaved.of(sectionId)).toMatchObject([{ bookTitle: 'Typed after it', nameFrom: ['Given'] }])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Typed after it')
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('and not heard of, is never gone over by a page where nobody typed a name', async () => {
+    vi.useFakeTimers()
+    const { deps, piece, page, saving, texts } = await openBook()
+    await rename(deps, piece, 'Given')
+    for (const more of [' More.', ' More. And on.']) {
+      page.held = { ...page.held, markdown: `${WHOLE}${more}` }
+      saving.touch()
+      await vi.advanceTimersByTimeAsync(5000)
+    }
+    await saving.close()
+    expect(await texts()).toEqual([`${WHOLE} More. And on.`])
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+  })
+
+  it('typed here, refused though it had landed, and typed back: the one typed last is stored', async () => {
+    vi.useFakeTimers()
+    const { deps, store, piece, page, saving } = await openBook()
+    await rename(deps, piece, 'Tried')
+    page.held = { ...page.held, bookTitle: 'Tried' }
+    store.failNext(new Error('full'))
+    saving.touch()
+    await vi.advanceTimersByTimeAsync(1100)
+    page.held = { ...page.held, bookTitle: '' }
+    saving.touch()
+    await vi.advanceTimersByTimeAsync(1100)
+    expect((await storedPiece(deps, piece.id))?.title).toBe('')
+  })
+
+  // From #150: the hang, and another window that takes the piece meanwhile.
+  it('during a hang, does not go over a newer one from another window that took the piece', async () => {
+    vi.useFakeTimers()
+    const { deps, store, piece, sectionId, page, saving } = await openBook()
+    const { transaction } = store
+    let land!: () => void
+    const hang = new Promise<void>((done) => {
+      land = done
+    })
+    store.transaction = async (fn) => {
+      store.transaction = transaction
+      await hang
+      return transaction(fn)
+    }
+    page.held = { ...page.held, markdown: `${WHOLE} Last words.` }
+    saving.touch()
+    const under = saving.flush()
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.advanceTimersByTimeAsync(500)
+    page.readOnly = true
+    await write(deps, piece, sectionId, 'Written since.')
+    await rename(deps, piece, 'Newer')
+    land()
+    await under
+    await vi.runAllTimersAsync()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Newer')
+    expect(names.all()).toEqual([])
   })
 })
 

@@ -22,8 +22,6 @@ export function useNames(o: {
   /** Not while the app starts, which stores the last session's names itself, after its words. */
   ready: boolean
   pieces: Piece[]
-  /** The open page saved, and closing ones done. */
-  saveFirst(): Promise<unknown>
   /** Reads the library again. */
   refresh(): Promise<void>
 }): {
@@ -41,9 +39,7 @@ export function useNames(o: {
   const store = useCallback((): Promise<void> => {
     last.current = last.current.then(async () => {
       for (const name of names.all()) {
-        const { deps, saveFirst, refresh } = now.current
-        // A save under way may carry an older title: it lands first.
-        await saveFirst().catch(() => {})
+        const { deps, refresh } = now.current
         const storing = storeName(deps, name)
         void settledWithin(storing, SAID_AFTER).then((done) => done || names.failed(name))
         if (await storing) await refresh().catch(() => {})
@@ -80,7 +76,7 @@ export function useNames(o: {
     rename(piece, title) {
       names.keep(piece, title)
       // A title typed on its page and not stored yet is an older one.
-      unsaved.renamed(piece)
+      void unsaved.renamed(piece)
       void store()
     },
     async saveCopies() {

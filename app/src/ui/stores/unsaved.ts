@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
-import type { WrittenFrom } from '../../domain/savePage'
+import type { PageName, WrittenFrom } from '../../domain/savePage'
 
 // Words typed and not stored yet, put aside outside the page that holds them (0010, 0020): before each save, and
 // synchronously when the page hides or closes, since the database may not finish then. Each page has an entry of its
@@ -26,6 +26,8 @@ export interface PutAside {
   title: string | null
   /** A book's own title, when it changed on its title page and is not stored yet. */
   bookTitle?: string | null
+  /** What the piece's name was written from, as `savePage` asks it. Left out by the version before. */
+  nameFrom?: string[]
   /** A book's subtitle, likewise. */
   subtitle?: string | null
   /** The titles its page has a field for, as it holds them, changed or not: what its save would compare (0020). */
@@ -237,10 +239,17 @@ export const unsaved = {
    * here, or the version before left them. Never an entry in the ordinary second before its save lands.
    */
   said: (u: Unsaved): boolean => (u.refused === true || u.from === undefined || u.odd === true || failed.has(markOf(u))) && !copied.has(markOf(u)),
-  /** The piece has a newer name than any typed on its page and waiting here: only the words, and its chapters' titles, still wait. */
-  renamed(piece: Pick<Piece, 'id' | 'kind'>): void {
+  /**
+   * The library gave the piece a newer name than any that waits here: only the words, and its chapters' titles, still
+   * wait. The rule keeps an older one from going over it, but not once the piece is given back the name that one was
+   * written from. An entry of a page still open, in any window, is left to it: it hears of the name by itself.
+   */
+  async renamed(piece: Pick<Piece, 'id' | 'kind'>): Promise<void> {
+    const waits = (u: Unsaved): boolean => !u.odd && u.pieceId === piece.id && nameIn(u) !== undefined
+    if (!read().some(waits)) return
+    const openElsewhere = await unsaved.openElsewhere()
     for (const u of read()) {
-      if (u.odd || u.pieceId !== piece.id || (piece.kind === 'essay' ? u.title === null : !u.bookTitle)) continue
+      if (!waits(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page))) continue
       const { key, raw: _, ...entry } = u
       write(key, JSON.stringify(piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
     }
@@ -262,6 +271,12 @@ export const unsaved = {
   all: (): Unsaved[] => read(),
 }
 
+/** The piece's name typed on its page and not stored yet, if any. The version before says only what its page took to be stored. */
+export function nameIn(u: Unsaved): PageName | undefined {
+  const holds = u.piece.kind === 'essay' ? u.title : u.bookTitle
+  return holds == null ? undefined : { holds, from: u.nameFrom ?? [u.piece.title] }
+}
+
 /** For tests: what a window that dies takes with it, the words localStorage would not take. What it did take stays. */
 export function memoryLost(): void {
   memory.clear()
@@ -273,7 +288,7 @@ export function copyOf(u: Unsaved): { name: string; text: string } {
   // An odd entry has no draft to go by: its words alone, under the file name it says, if it says one.
   if (u.odd) return { name: typeof u.name === 'string' && u.name.trim() ? u.name : 'Words.md', text: `${u.markdown.trimEnd()}\n` }
   const { piece } = u
-  const title = (piece.kind === 'essay' ? u.title : u.bookTitle) ?? piece.title
+  const title = nameIn(u)?.holds ?? piece.title
   const chapter = u.titles?.title ?? (piece.kind === 'book' ? u.title : null) ?? piece.sections.find((s) => s.sectionId === u.sectionId)?.title ?? ''
   return pieceAsMarkdown({ ...piece, title, ...(u.subtitle == null ? {} : { subtitle: u.subtitle }) }, [
     { sectionId: u.sectionId, title: chapter, content: u.markdown },
