@@ -919,6 +919,41 @@ describe('what a page types', () => {
     expect(unsaved.all()).toEqual([])
   })
 
+  it('typed while a save hangs stays put aside when that save lands: the entry holds words the save did not store', async () => {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const save = hang(b.store)
+    typed(b, `${WHOLE} First.`)
+    await vi.advanceTimersByTimeAsync(1000)
+    typed(b, `${WHOLE} First. And on.`)
+    // The page closes, and its last save waits behind the one that hangs.
+    void b.saving.close().catch(() => {})
+    expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} First. And on.`])
+    // The first lands, and the last hangs in its turn, for good.
+    save.land()
+    const next = hang(b.store)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect((await openPiece({ ...b.deps, store: next.through }, b.piece.id))!.sections.map((c) => c.content)).toEqual([`${WHOLE} First.`])
+    expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} First. And on.`])
+  })
+
+  it('is stored by its last save as the page held it when it closed, though its fields are gone by then', async () => {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const save = hang(b.store)
+    typed(b, `${WHOLE} Typed.`, { title: 'One, renamed' })
+    const closing = b.saving.close()
+    // The page is gone, and its fields with it.
+    b.page.held = { markdown: '', title: null, bookTitle: null, subtitle: null }
+    expect(unsaved.all()).toMatchObject([{ markdown: `${WHOLE} Typed.`, title: 'One, renamed' }])
+    save.land()
+    await vi.advanceTimersByTimeAsync(100)
+    await closing
+    expect(await b.texts()).toEqual([`${WHOLE} Typed.`])
+    expect((await openPiece(b.deps, b.piece.id))!.piece.sections[0]!.title).toBe('One, renamed')
+    expect(unsaved.all()).toEqual([])
+  })
+
   it('goes in its own page’s place: another page of the section writes over nothing, and removes nothing but its own', async () => {
     vi.useFakeTimers()
     const b = await openBook()

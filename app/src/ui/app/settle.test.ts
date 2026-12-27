@@ -6,6 +6,7 @@ import { newPiece, openPiece, removeChapter, renameSection, storedPiece, takeMom
 import type { Store, WriterLock } from '../../domain/ports'
 import { printOf } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
+import { startsFrom } from '../page/fields'
 import { removeSettled } from '../page/useRemoveChapter'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { type PutAside, unsaved } from '../stores/unsaved'
@@ -124,6 +125,16 @@ describe('words put aside, settled', () => {
     expect(unsaved.all()).toEqual([])
   })
 
+  it('written from a text as long as the stored one, and not the same, are kept and never go over it', async () => {
+    const b = await book()
+    const other = START.replace('Salt', 'Rain')
+    expect(other.length).toBe(START.length)
+    b.aside('a', `${other} Typed.`, other)
+    await b.settle()
+    expect(await b.text()).toBe(START)
+    expect(await b.kept()).toEqual([`${other} Typed.`])
+  })
+
   it('go without a trace when they are stored already', async () => {
     const b = await book()
     b.aside('a', `${START} Typed.`, START)
@@ -199,12 +210,16 @@ describe('words put aside, settled', () => {
 
   it('an entry that cannot be read stays where it is, and hides no other', async () => {
     const b = await book()
+    // Whichever is read first.
     localStorage.setItem('elbowpatch.unsaved.broken', '{"piece":')
     b.aside('a', `${START} Typed.`, START)
+    localStorage.setItem('elbowpatch.unsaved.zz', 'null')
     await b.settle()
     expect(await b.text()).toBe(`${START} Typed.`)
     expect(localStorage.getItem('elbowpatch.unsaved.broken')).toBe('{"piece":')
+    expect(localStorage.getItem('elbowpatch.unsaved.zz')).toBe('null')
     localStorage.removeItem('elbowpatch.unsaved.broken')
+    localStorage.removeItem('elbowpatch.unsaved.zz')
   })
 
   it('an entry its page wrote again meanwhile is not removed with the older words', async () => {
@@ -315,6 +330,27 @@ describe('words put aside for a chapter that has left the book (0020)', () => {
     b.aside('a', '', '')
     await b.settle()
     expect(await b.chapters()).not.toContain(b.third)
+  })
+})
+
+describe('a page that opens, with words put aside for its section', () => {
+  const opening = async (b: Awaited<ReturnType<typeof book>>, elsewhere: string[] = []) =>
+    startsFrom({ sectionId: b.first, content: await b.text(), updatedAt: 1_000_000 }, new Set(elsewhere))?.markdown
+
+  it('starts from the newest written from what is stored, and from none written from anything else', async () => {
+    const b = await book()
+    b.aside('stale', 'Written from something else.', 'Something else.', {}, 3000)
+    expect(await opening(b)).toBeUndefined()
+    b.aside('older', `${START} Older.`, START, {}, 1000)
+    b.aside('newer', `${START} Newer.`, START, {}, 2000)
+    expect(await opening(b)).toBe(`${START} Newer.`)
+  })
+
+  it('never starts from those of a page still open in another window', async () => {
+    const b = await book()
+    b.aside('there', `${START} Typed there.`, START)
+    expect(await opening(b, ['there'])).toBeUndefined()
+    expect(await opening(b)).toBe(`${START} Typed there.`)
   })
 })
 
