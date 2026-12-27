@@ -218,8 +218,10 @@ describe('a late save that finds other words stored', () => {
     const b = await book(s)
     await b.elsewhere(THEIRS, 'One, renamed')
     await b.late({ words: MINE })
+    // What was stored when it landed has a moment of its own before it, so nothing else is stamped under the late titles.
     expect((await b.moments()).map((m) => [m.content, m.title])).toEqual([
       [START, 'One'],
+      [THEIRS, 'One, renamed'],
       [MINE, 'One'],
       [THEIRS, 'One, renamed'],
     ])
@@ -404,7 +406,7 @@ describe('a late save that finds other words stored', () => {
     await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
     const without = (await storedPiece(s.deps, b.piece.id))!.sections
     s.clock.pass(MIN)
-    expect(await b.late({ words: '', title: 'Typed late' }, { from: [{ words: '', title: '' }] })).toMatchObject({ stored: false, kept: 'titles' })
+    expect(await b.late({ words: '', title: 'Typed late' }, { from: [{ words: '', title: '' }] })).toMatchObject({ kept: 'titles' })
     expect((await storedPiece(s.deps, b.piece.id))!.sections).toEqual(without)
     expect(await b.kept()).toEqual([{ content: '', title: 'Typed late' }])
     expect((await b.moments()).at(-1)).toMatchObject({ content: '', title: '' })
@@ -522,16 +524,18 @@ describe('a late save that finds other words stored', () => {
       seam: { front: 'apart', ending: START, raw: false, escaped: false },
     })
     const joined = await b.text()
-    await savePage(s.deps, {
-      draft,
-      sectionId: 'new',
-      holds: { words: ' The gulls. Typed late.', title: '' },
-      from: [{ words: ' The gulls.', title: '' }],
-      open: () => false,
-    })
+    const page = { draft, sectionId: 'new', from: [{ words: ' The gulls.', title: '' }], open: () => false }
+    // Written from what the chapter left with: they are its text, out of the book, where the Time Machine has it.
+    await savePage(s.deps, { ...page, holds: { words: ' The gulls. Typed late.', title: '' } })
+    expect(await b.text()).toBe(joined)
+    expect((await b.moments('new')).at(-1)).toMatchObject({ content: ' The gulls. Typed late.' })
+    expect(await b.kept('new')).toEqual([])
+    // Written from anything else, they are a kept moment of it.
+    await savePage(s.deps, { ...page, holds: { words: 'Other words.', title: '' } })
+    expect((await b.kept('new')).map((m) => m.content)).toEqual(['Other words.'])
+    expect((await b.moments('new')).at(-1)).toMatchObject({ content: ' The gulls. Typed late.' })
     expect(await b.text()).toBe(joined)
     expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.sectionId)).toEqual([b.sectionId, b.second])
-    expect((await b.kept('new')).map((m) => m.content)).toEqual([' The gulls. Typed late.'])
   })
 })
 

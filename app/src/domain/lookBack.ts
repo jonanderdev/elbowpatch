@@ -7,7 +7,10 @@ import { current, type Deps, history, latest, momentIn, openingWords, outlineAt,
 import type { Tx } from './ports'
 import { dayTitle } from './words'
 
-/** One tick on the tape: a point where the section differs from the tick before it, in its text or its title. */
+/**
+ * One tick on the tape: a point where the section differs from the tick before it, in its text or its title; or, on the
+ * section that carries the title page, a kept moment under another name or subtitle, and what follows it (0020).
+ */
 export interface Moment {
   /** When the section first stood like this. */
   at: number
@@ -77,7 +80,8 @@ function walk(kind: Kind, versions: { createdAt: number; content: string; kept?:
     }
     const outline = outlineAt(outlines, at)
     title = (outline && titleIn(kind, outline, sectionId)) ?? title
-    const page = kind !== 'essay' && outline?.sections[0]?.sectionId === sectionId ? JSON.stringify([outline.title, outline.subtitle ?? '']) : ''
+    // Where another section carries the title page for a moment, this one's is taken as it was: nothing of it changed.
+    const page = kind !== 'essay' && outline?.sections[0]?.sectionId === sectionId ? JSON.stringify([outline.title, outline.subtitle ?? '']) : pageThen
     const last = moments.at(-1)
     const sameTitlePage = page === pageThen || (!kept && !last?.kept)
     if (last?.content === content && last.title === title && sameTitlePage) last.kept ||= kept

@@ -20,7 +20,7 @@ When both are kept, the page the writer has open, in the window that holds the p
 
 - Titles go by the same rule, and the kept moment carries those of the page its words came from.
 - The same words are never kept twice, and a save the same page has replaced since is not kept.
-- A chapter that has left the book is not put back by a late save. Its words become a moment of the removed chapter.
+- A chapter that has left the book is not put back by a late save. Its words become a moment of the removed chapter. *Corrected 2026-12-27:* only its words go by the rule, as its text out of the book, where the Time Machine has it. Written from what the chapter left with, they become that text, as the first row says. Other words become a kept moment of it. A late save's title is kept with its words, and the chapter keeps the title it left with. A title typed on a page still open after its chapter left is not followed.
 - The page says so once, with a calm line: "Other words from this chapter are kept in the Time Machine."
 
 ### Words are put aside first
