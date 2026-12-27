@@ -3,9 +3,9 @@ import type { Kind } from '../../domain/model'
 import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
 // The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it should end
-// (docs/decisions/0020). `it.fails` marks what is not so yet: it goes red once the case is fixed, and then loses its
-// `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be played is red too.
-// A plain `it` beside them holds today, and stops a fix that trades one loss for another.
+// (docs/decisions/0020). `it.fails` marks what is not so yet, cases 8 and 9: it goes red once the case is fixed, and
+// then loses its `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be
+// played is red too.
 
 const FIRST = `${START} Typed in the first window.`
 const MORE = `${FIRST} And typed on.`
@@ -22,19 +22,19 @@ function known(name: string, happens: () => Promise<void>, ends: () => void): vo
   })
 }
 
-const theTextIs = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
-  test(`the text is "${words}"`, async () => {
+const theTextIs = (words: string): void =>
+  it(`the text is "${words}"`, async () => {
     expect(await app.text()).toBe(words)
   })
 
-const isKept = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
-  test(`"${words}" is a kept moment`, async () => {
+const isKept = (words: string): void =>
+  it(`"${words}" is a kept moment`, async () => {
     expect(await app.keptMoments()).toContain(words)
   })
 
 /** The loss itself: they are not the text, nor a moment, nor put aside. */
-const isNotLost = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
-  test(`"${words}" is not lost`, async () => {
+const isNotLost = (words: string): void =>
+  it(`"${words}" is not lost`, async () => {
     expect(await app.everywhere()).toContain(words)
   })
 
@@ -127,9 +127,9 @@ describe('words', () => {
       await andLater()
     },
     () => {
-      isNotLost(since(START), it)
-      theTextIs(since(START), it)
-      isKept(FIRST, it)
+      isNotLost(since(START))
+      theTextIs(since(START))
+      isKept(FIRST)
       it('and nothing else is', async () => {
         expect(await app.keptMoments()).toEqual([FIRST])
       })
@@ -150,9 +150,9 @@ describe('words', () => {
       await andLater()
     },
     () => {
-      isNotLost(MORE, it)
-      theTextIs(MORE, it)
-      isKept(FIRST, it)
+      isNotLost(MORE)
+      theTextIs(MORE)
+      isKept(FIRST)
     },
   )
 
@@ -196,7 +196,10 @@ describe('words', () => {
         await save.refuse()
         await app.launch()
       },
-      () => theTextIs(since(FIRST)),
+      () => {
+        theTextIs(since(FIRST))
+        isKept(FIRST)
+      },
     )
   })
 
@@ -221,7 +224,7 @@ describe('words', () => {
     const bothStay = (): void => {
       isNotLost(FIRST)
       isKept(FIRST)
-      theTextIs(typed, it)
+      theTextIs(typed)
     }
 
     known(
@@ -271,9 +274,9 @@ describe('words', () => {
       await andLater()
     },
     () => {
-      isNotLost(since(MORE), it)
-      theTextIs(since(MORE), it)
-      isKept(MORE, it)
+      isNotLost(since(MORE))
+      theTextIs(since(MORE))
+      isKept(MORE)
     },
   )
 })
@@ -309,10 +312,10 @@ describe('titles and names', () => {
           await app.launch()
         },
         () => {
-          it.fails('is stored', async () => {
+          it('is stored', async () => {
             expect(await titles()).toMatchObject(typed)
           })
-          theTextIs(FIRST, it)
+          theTextIs(FIRST)
         },
       )
   })
@@ -388,10 +391,10 @@ describe('what is said', () => {
       await app.launch()
     },
     () => {
-      it.fails('nothing says it can’t save', () => {
+      it('nothing says it can’t save', () => {
         expect(says).toBe(false)
       })
-      it.fails('and it stays as it was written', async () => {
+      it('and it stays as it was written', async () => {
         expect(await app.text()).toBe(WRITTEN)
       })
     },

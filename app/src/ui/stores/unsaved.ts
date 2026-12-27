@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import type { WrittenFrom } from '../../domain/savePage'
 
@@ -7,6 +8,10 @@ import type { WrittenFrom } from '../../domain/savePage'
 // own in localStorage, read fresh every time, so no page or window ever writes over another's words. An entry says
 // what its words were written from, and goes once they are stored or kept as a moment: by its page's own save, or by
 // whoever settles it through the same rule (app/settle.ts). Until then a page opening the section can start from it.
+//
+// A page still open is told apart by a Web Lock it holds from opening to closing, which the browser lets go if its
+// window dies: its entry is left to it, in any window. Without Web Locks no page counts as open elsewhere, as no
+// window counts as writing elsewhere (adapters/writer-lock.ts).
 
 /** What a page has put aside. */
 export interface PutAside {
@@ -50,8 +55,11 @@ const PREFIX = 'elbowpatch.unsaved.'
 const memory = new Map<string, string>()
 /** Entries as last read, by their key: a long text is not parsed again while it reads the same. */
 const parsed = new Map<string, Unsaved>()
-/** The pages open in this window, which settle their own entries by saving. */
+/** The pages open in this window, which settle their own entries by saving, and what lets go of each one's lock. */
 const open = new Set<string>()
+const letGo = new Map<string, () => void>()
+const LOCK = 'elbowpatch.page.'
+const locks = (): LockManager | undefined => (typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { locks?: LockManager }).locks)
 /** What this window knows of an entry: that storage refused to settle it, or that a copy was saved. */
 const failed = new Set<string>()
 const copied = new Set<string>()
@@ -121,9 +129,24 @@ export const unsaved = {
   /** A page opens in this window. Its entry is its own to settle until it closes. */
   opened(page: string): void {
     open.add(page)
+    // Held until the page closes. Closed before it was granted, it is let go at once.
+    void locks()
+      ?.request(LOCK + page, {}, () => (open.has(page) ? new Promise<void>((release) => letGo.set(page, release)) : undefined))
+      .catch(() => {})
   },
   closed(page: string): void {
     open.delete(page)
+    letGo.get(page)?.()
+    letGo.delete(page)
+  },
+  /** The pages still open in other windows: what they put aside is left to them. */
+  async openElsewhere(): Promise<ReadonlySet<string>> {
+    try {
+      const held = (await locks()?.query())?.held ?? []
+      return new Set(held.flatMap(({ name }) => (name?.startsWith(LOCK) && !open.has(name.slice(LOCK.length)) ? [name.slice(LOCK.length)] : [])))
+    } catch {
+      return new Set()
+    }
   },
   /** Whether a page open in this window put it aside: its own save settles it. */
   ofOpenPage: (u: Unsaved): boolean => u.page !== undefined && open.has(u.page),
@@ -180,6 +203,16 @@ export const unsaved = {
   /** What every page, in any window, has put aside for a section: the newest first. */
   of: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId),
   all: (): Unsaved[] => read(),
+}
+
+/** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. */
+export function copyOf(u: Unsaved): { name: string; text: string } {
+  const { piece } = u
+  const title = (piece.kind === 'essay' ? u.title : u.bookTitle) ?? piece.title
+  const chapter = u.titles?.title ?? (piece.kind === 'book' ? u.title : null) ?? piece.sections.find((s) => s.sectionId === u.sectionId)?.title ?? ''
+  return pieceAsMarkdown({ ...piece, title, ...(u.subtitle == null ? {} : { subtitle: u.subtitle }) }, [
+    { sectionId: u.sectionId, title: chapter, content: u.markdown },
+  ])
 }
 
 export function useUnsaved(): Unsaved[] {

@@ -3,7 +3,7 @@ import type { Piece } from '../../domain/model'
 import { download } from '../files/download'
 import { lastExport } from '../files/everything'
 import { update } from '../stores/settings'
-import { type Unsaved, unsaved } from '../stores/unsaved'
+import { copyOf, type Unsaved, unsaved } from '../stores/unsaved'
 
 /** Words a closed page could not store (0010): said here too, since the page that said it is gone. And new names, given here. */
 export function UnsavedLine({ waiting, onSaveNames }: { waiting: Unsaved[]; onSaveNames(): Promise<void> }): ReactElement {
@@ -13,11 +13,12 @@ export function UnsavedLine({ waiting, onSaveNames }: { waiting: Unsaved[]; onSa
       <button
         type="button"
         onClick={() => {
-          waiting.forEach((u) => {
-            download(u.name, u.markdown)
-            // A copy is in the writer's hands: it no longer waits here.
-            unsaved.saved(u.sectionId)
-          })
+          for (const u of waiting) {
+            const file = copyOf(u)
+            download(file.name, file.text)
+            // A copy is in the writer's hands: it is no longer said in this window, and still waits to be stored.
+            unsaved.copied(u)
+          }
           void onSaveNames()
         }}
       >

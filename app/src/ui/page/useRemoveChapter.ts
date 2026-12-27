@@ -11,11 +11,13 @@ import type { Saving } from './saving'
 /** How long a removal waits for a page still closing, which may hold that chapter's last words. */
 const CLOSING_WAIT = 1500
 
-/** What the unsaved journal holds for a chapter: any of it not blank keeps the chapter. */
-export function heldIn(kept: Unsaved | undefined): string[] {
-  if (!kept) return []
+/** What a page has put aside for a chapter: any of it not blank keeps the chapter. */
+export function heldIn(kept: Unsaved): string[] {
   return [kept.markdown, kept.title ?? '', kept.bookTitle ?? '', kept.subtitle ?? '']
 }
+
+/** What every page, in any window, has put aside for a chapter. */
+const heldFor = (sectionId: string): string[] => unsaved.of(sectionId).flatMap(heldIn)
 
 interface Options {
   deps: Deps
@@ -28,6 +30,8 @@ interface Options {
   editor: Editor | null
   saving: Saving | null
   keyboard: boolean
+  /** Settles what is put aside for a section, as far as it can be. */
+  settle(sectionIds?: string[]): Promise<void>
   onRemovedHere(removed: Removed, writing: boolean): void
   /** Another chapter left the book: the page stays. */
   onRemoved(piece: Piece): void
@@ -40,7 +44,7 @@ interface Options {
  * something stays, and nothing is said: the words are what matter, and they are kept.
  */
 export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> {
-  const { deps, pieceId, sectionId, editor, saving, keyboard } = o
+  const { deps, pieceId, sectionId, editor, saving, keyboard, settle } = o
   /** A removal is running: a second press waits for nothing and does nothing. */
   const running = useRef(false)
 
@@ -49,8 +53,11 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
     const writing = editor.view.hasFocus() || keyboard
     let back: Removed | undefined
     const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      // Read here, past the wait: a closing save that failed keeps its words as it ends.
-      back = await removeChapter(deps, pieceId, { sectionId, held: [whole, ...heldIn(unsaved.get(sectionId))] })
+      // Here, past the wait: a closing save that failed leaves its words put aside as it ends. What can be settled is,
+      // and what is left stops the removal while any of it is not blank.
+      // All of it, for any chapter: the one that opens next is read in the same transaction, and starts from nothing put aside.
+      await settle()
+      back = await removeChapter(deps, pieceId, { sectionId, held: [whole, ...heldFor(sectionId)] })
       return back?.piece
     })
     if (done && back) {
@@ -71,7 +78,10 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
     await saving.flush().catch(() => {})
     // Past the waits: another window may have taken the piece.
     if (saving.readOnly()) return
-    const remove = (): Promise<Removed | undefined> => removeChapter(deps, pieceId, { sectionId: chosen, held: heldIn(unsaved.get(chosen)) })
+    const remove = async (): Promise<Removed | undefined> => {
+      await settle([chosen])
+      return removeChapter(deps, pieceId, { sectionId: chosen, held: heldFor(chosen) })
+    }
     if (sections[0]?.sectionId === chosen && sections[1]?.sectionId === sectionId) await removeBeforeHere(chosen, remove)
     else {
       const back = await remove().catch(() => undefined)
@@ -105,9 +115,9 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
     if (inText) editor.focus()
   }
 
+  /** Nothing put aside for it is dropped: words that arrive for it meanwhile still bring it back (0020). */
   function gone(chosen: string): void {
     forgetChapter(chosen)
-    unsaved.saved(chosen)
   }
 
   return async (chosen) => {

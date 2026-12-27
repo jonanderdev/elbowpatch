@@ -1,0 +1,378 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { memoryStore } from '../../adapters/memory-store'
+import { momentsOf } from '../../domain/lookBack'
+import type { Piece } from '../../domain/model'
+import { newPiece, openPiece, removeChapter, renameSection, storedPiece, takeMoment, withChapter, write } from '../../domain/pieces'
+import type { Store, WriterLock } from '../../domain/ports'
+import { printOf } from '../../domain/savePage'
+import { thin } from '../../domain/thinning'
+import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
+import { type PutAside, unsaved } from '../stores/unsaved'
+import { settleAside } from './settle'
+
+// Words put aside are settled through the rule of 0020, as a page's save is: at launch and later. What is checked is
+// what is stored, what the Time Machine lists and what the library says, never an entry for its own sake.
+
+ownStorage()
+afterEach(forgetAside)
+
+const free: WriterLock = {
+  hold: async () => ({ release() {}, lost: new Promise(() => {}) }),
+  take: async () => ({ release() {}, lost: new Promise(() => {}) }),
+}
+const heldElsewhere: WriterLock = { ...free, hold: async () => null }
+
+const START = 'Salt on the windows.'
+const DAY = 86_400_000
+
+/** A stored book: "One" holding START, "Two", and an empty chapter with no title, which can be removed. A moment behind it. */
+async function book() {
+  let t = 1_000_000
+  let n = 0
+  let refuse = false
+  const memory = memoryStore()
+  const store: Store = { transaction: (fn) => (refuse ? Promise.reject(new DOMException('The disk is full.', 'QuotaExceededError')) : memory.transaction(fn)) }
+  const deps = { store, clock: { now: () => t }, ids: { next: () => `id${++n}` } }
+  let draft = newPiece(deps, 'book', 'en')
+  const first = draft.sections[0]!.sectionId
+  await write(deps, draft, first, START)
+  await renameSection(deps, draft, first, 'One')
+  const ids = [first]
+  for (const [words, title] of [
+    ['The ferry at seven.', 'Two'],
+    ['', ''],
+  ] as const) {
+    const added = withChapter(deps, (await storedPiece(deps, draft.id))!)
+    draft = added.piece
+    await renameSection(deps, draft, added.sectionId, title || 'x')
+    await write(deps, draft, added.sectionId, words)
+    await renameSection(deps, draft, added.sectionId, title)
+    ids.push(added.sectionId)
+  }
+  await takeMoment(deps, draft.id)
+  t += 60_000
+  const piece = (await storedPiece(deps, draft.id))!
+  const text = async (id = first): Promise<string> => (await memory.transaction((tx) => tx.working(id)))?.content ?? ''
+  const kept = async (id = first): Promise<string[]> => (await momentsOf(deps, piece.id, id)).filter((m) => m.kept).map((m) => m.content)
+  const chapters = async (): Promise<string[]> => (await storedPiece(deps, piece.id))!.sections.map((c) => c.sectionId)
+  const titles = async (): Promise<string[]> => (await storedPiece(deps, piece.id))!.sections.map((c) => c.title)
+  /** What a page put aside: its words, and what they were written from. */
+  const aside = (page: string, words: string, from: string | null, more: Partial<PutAside> & { sectionId?: string } = {}, at?: number): void =>
+    unsaved.put(
+      page,
+      {
+        piece,
+        pieceId: piece.id,
+        sectionId: first,
+        name: 'x.md',
+        markdown: words,
+        title: null,
+        titles: {},
+        from: from === null ? [] : [{ print: printOf(from) }],
+        ...more,
+      },
+      at,
+    )
+  return {
+    deps,
+    piece,
+    first,
+    ids,
+    text,
+    kept,
+    chapters,
+    titles,
+    aside,
+    settle: (lock = free) => settleAside({ deps, lock }),
+    later(ms: number): void {
+      t += ms
+    },
+    refuse(now: boolean): void {
+      refuse = now
+    },
+    dump: () =>
+      memory.transaction(async (tx) =>
+        JSON.stringify([
+          await tx.piece(piece.id),
+          await tx.workingOf(piece.id),
+          await tx.outlinesOf(piece.id),
+          await tx.versionsOf(first),
+          await tx.versionsOf(ids[2]!),
+        ]),
+      ),
+  }
+}
+
+describe('words put aside, settled', () => {
+  it('become the text when they were written from what is stored, and nothing is kept beside them', async () => {
+    const b = await book()
+    b.aside('a', `${START} Typed.`, START)
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Typed.`)
+    expect(await b.kept()).toEqual([])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('become a kept moment when something else is stored, and the text stays', async () => {
+    const b = await book()
+    b.aside('a', `${START} Typed.`, START)
+    await write(b.deps, b.piece, b.first, `${START} Written since.`)
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Written since.`)
+    expect(await b.kept()).toEqual([`${START} Typed.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('go without a trace when they are stored already', async () => {
+    const b = await book()
+    b.aside('a', `${START} Typed.`, START)
+    await write(b.deps, b.piece, b.first, `${START} Typed.`)
+    const before = await b.dump()
+    await b.settle()
+    expect(await b.dump()).toBe(before)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('are kept or stored whatever their dates say: a clock a year off changes nothing', async () => {
+    for (const at of [Date.now() - 400 * DAY, Date.now() + 400 * DAY]) {
+      const b = await book()
+      b.aside('a', `${START} From what is stored.`, START, {}, at)
+      await b.settle()
+      expect(await b.text()).toBe(`${START} From what is stored.`)
+      b.aside('b', `${START} From something else.`, START, {}, at)
+      await b.settle()
+      expect(await b.text()).toBe(`${START} From what is stored.`)
+      expect(await b.kept()).toEqual([`${START} From something else.`])
+      forgetAside()
+    }
+  })
+
+  it('from several pages are each settled, the newest first, and none replaces another', async () => {
+    const b = await book()
+    b.aside('older', `${START} Older.`, START, {}, 1000)
+    b.aside('newer', `${START} Newer.`, START, {}, 2000)
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Newer.`)
+    expect(await b.kept()).toEqual([`${START} Older.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('carry their titles: a chapter title typed with them is stored, and one typed over another is kept with its words', async () => {
+    const b = await book()
+    b.aside('a', START, START, { title: 'One, renamed', titles: { title: 'One, renamed' }, from: [{ print: printOf(START), title: 'One' }] })
+    await b.settle()
+    expect((await b.titles())[0]).toBe('One, renamed')
+    b.aside('b', START, START, { title: 'One, late', titles: { title: 'One, late' }, from: [{ print: printOf(START), title: 'One' }] })
+    await b.settle()
+    expect((await b.titles())[0]).toBe('One, renamed')
+    expect((await momentsOf(b.deps, b.piece.id, b.first)).filter((m) => m.kept).map((m) => m.title)).toEqual(['One, late'])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('stay, and the library says so, while storage refuses; once it works again they are settled', async () => {
+    const b = await book()
+    b.aside('a', `${START} Typed.`, START)
+    expect(unsaved.all().map(unsaved.said)).toEqual([false])
+    b.refuse(true)
+    await b.settle()
+    expect(unsaved.all().map((u) => [u.markdown, unsaved.said(u)])).toEqual([[`${START} Typed.`, true]])
+    b.refuse(false)
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Typed.`)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('are left alone while another window holds their piece, or while their page is open in this one', async () => {
+    const b = await book()
+    b.aside('a', `${START} Typed.`, START)
+    await b.settle(heldElsewhere)
+    expect(await b.text()).toBe(START)
+    unsaved.opened('a')
+    await b.settle()
+    expect(await b.text()).toBe(START)
+    expect(unsaved.all()).toHaveLength(1)
+    unsaved.closed('a')
+    // Its lock is let go a moment after.
+    await new Promise((r) => setTimeout(r, 20))
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Typed.`)
+  })
+
+  it('an entry that cannot be read stays where it is, and hides no other', async () => {
+    const b = await book()
+    localStorage.setItem('elbowpatch.unsaved.broken', '{"piece":')
+    b.aside('a', `${START} Typed.`, START)
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Typed.`)
+    expect(localStorage.getItem('elbowpatch.unsaved.broken')).toBe('{"piece":')
+    localStorage.removeItem('elbowpatch.unsaved.broken')
+  })
+
+  it('an entry its page wrote again meanwhile is not removed with the older words', async () => {
+    const b = await book()
+    b.aside('a', `${START} Typed.`, START)
+    const [read] = unsaved.all()
+    b.aside('a', `${START} Typed. And on.`, START)
+    expect(unsaved.settled(read!)).toBe(false)
+    expect(unsaved.all().map((u) => u.markdown)).toEqual([`${START} Typed. And on.`])
+  })
+})
+
+describe('words put aside for a chapter that has left the book (0020)', () => {
+  /** The third chapter is removed. `draft` still lists it, as the draft of its page does after every save (#173). */
+  async function removed() {
+    const b = await book()
+    const third = b.ids[2]!
+    const draft = b.piece
+    // It had a title once, which an outline still gives it.
+    await renameSection(b.deps, draft, third, 'Had')
+    await takeMoment(b.deps, draft.id)
+    await renameSection(b.deps, draft, third, '')
+    expect(await removeChapter(b.deps, b.piece.id, { sectionId: third, held: [] })).toBeDefined()
+    expect(await b.chapters()).not.toContain(third)
+    const aside = (page: string, words: string, from: string | null, more: Partial<PutAside> = {}): void =>
+      b.aside(page, words, from, { piece: draft, sectionId: third, ...more })
+    const leftBefore = (words: string, more: Partial<PutAside> = {}, at?: number): void =>
+      leftByVersionBefore({ piece: draft, sectionId: third, markdown: words, ...more }, at)
+    return { ...b, third, draft, aside, leftBefore }
+  }
+
+  it('something new brings it back where it stood, at launch and later, and what brought it back is kept', async () => {
+    const b = await removed()
+    b.aside('a', 'Typed as it was removed.', '')
+    await b.settle()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect(await b.text(b.third)).toBe('Typed as it was removed.')
+    expect(await b.kept(b.third)).toEqual(['Typed as it was removed.'])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('the same words bring it back once: removed again, they are nothing new, also after thinning', async () => {
+    const b = await removed()
+    b.aside('a', 'Typed as it was removed.', '')
+    await b.settle()
+    await write(b.deps, b.draft, b.third, '')
+    expect(await removeChapter(b.deps, b.piece.id, { sectionId: b.third, held: [] })).toBeDefined()
+    b.later(800 * DAY)
+    await thin(b.deps)
+    const before = await b.dump()
+    b.aside('b', 'Typed as it was removed.', '')
+    await b.settle()
+    expect(await b.dump()).toBe(before)
+    expect(unsaved.all()).toEqual([])
+    // Different words are new.
+    b.aside('c', 'Other words.', '')
+    await b.settle()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect(await b.text(b.third)).toBe('Other words.')
+  })
+
+  it('nothing new, and nothing of it is written: an emptied page, words it read, a title it has had', async () => {
+    const b = await removed()
+    const before = await b.dump()
+    b.aside('a', ' ', '')
+    b.aside('b', 'Only read.', 'Only read.')
+    b.aside('c', '', '', { title: 'Had', titles: { title: 'Had' }, from: [{ print: printOf(''), title: '' }] })
+    await b.settle()
+    expect(await b.dump()).toBe(before)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('a new title alone brings it back, with the words its page held', async () => {
+    const b = await removed()
+    b.aside('a', '', '', { title: 'Three', titles: { title: 'Three' }, from: [{ print: printOf(''), title: '' }] })
+    await b.settle()
+    expect(await b.titles()).toEqual(['One', 'Two', 'Three'])
+  })
+
+  it('an entry from the version before goes the same way: new words bring it back once, and nothing else does', async () => {
+    const b = await removed()
+    const before = await b.dump()
+    // Older or newer than what is stored: for a chapter that left, the date is never asked.
+    b.leftBefore('', {}, Date.now() + 400 * DAY)
+    await b.settle()
+    b.leftBefore('', { title: 'Had' }, 1)
+    await b.settle()
+    expect(await b.dump()).toBe(before)
+    expect(unsaved.all()).toEqual([])
+
+    b.leftBefore('Left by the version before.', {}, 1)
+    await b.settle()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect(await b.text(b.third)).toBe('Left by the version before.')
+    expect(await b.kept(b.third)).toEqual(['Left by the version before.'])
+
+    await write(b.deps, b.draft, b.third, '')
+    expect(await removeChapter(b.deps, b.piece.id, { sectionId: b.third, held: [] })).toBeDefined()
+    b.leftBefore('Left by the version before.', {}, Date.now() + 400 * DAY)
+    await b.settle()
+    expect(await b.chapters()).not.toContain(b.third)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('a draft that lists it never brings it back by that', async () => {
+    const b = await removed()
+    expect(b.draft.sections.map((c) => c.sectionId)).toContain(b.third)
+    b.aside('a', '', '')
+    await b.settle()
+    expect(await b.chapters()).not.toContain(b.third)
+  })
+})
+
+describe('words put aside by the version before', () => {
+  it('newer than what is stored, they become the text, and what was stored is a kept moment', async () => {
+    const b = await book()
+    await write(b.deps, b.piece, b.first, `${START} Stored.`)
+    leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Left later.` }, 1_000_000 + 400 * DAY)
+    await b.settle()
+    expect(await b.text()).toBe(`${START} Left later.`)
+    expect(await b.kept()).toEqual([`${START} Stored.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('older than what is stored, the text stays, and they are a kept moment', async () => {
+    const b = await book()
+    leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Left earlier.` }, 1)
+    await b.settle()
+    expect(await b.text()).toBe(START)
+    expect(await b.kept()).toEqual([`${START} Left earlier.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('the same as what is stored, they go, and nothing is written', async () => {
+    const b = await book()
+    const before = await b.dump()
+    leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: START }, Date.now() + DAY)
+    await b.settle()
+    expect(await b.dump()).toBe(before)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('a chapter never stored comes back by its title alone, where its draft has it', async () => {
+    const b = await book()
+    const added = withChapter(b.deps, b.piece, b.first)
+    leftByVersionBefore({ piece: added.piece, sectionId: added.sectionId, markdown: '', title: 'Kept title' }, 1)
+    await b.settle()
+    expect(await b.titles()).toEqual(['One', 'Kept title', 'Two', ''])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('a title, a name and a subtitle left with the words are stored with them', async () => {
+    const b = await book()
+    leftByVersionBefore(
+      { piece: b.piece, sectionId: b.first, markdown: `${START} Left.`, title: 'One, renamed', bookTitle: 'The harbour', subtitle: 'A year by the sea' },
+      Date.now() + DAY,
+    )
+    await b.settle()
+    const stored = (await openPiece(b.deps, b.piece.id))!.piece as Piece
+    expect(stored).toMatchObject({ title: 'The harbour', subtitle: 'A year by the sea' })
+    expect(stored.sections[0]!.title).toBe('One, renamed')
+    expect(await b.text()).toBe(`${START} Left.`)
+  })
+
+  it('are said in the library until they are settled, as that version said them', async () => {
+    const b = await book()
+    leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Left.` }, 1)
+    expect(unsaved.all().map(unsaved.said)).toEqual([true])
+  })
+})

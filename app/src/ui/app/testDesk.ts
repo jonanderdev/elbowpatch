@@ -1,7 +1,8 @@
 // For tests: one window of the app, down to its saving. The hooks, the stores and the lock are the app's own, and this
 // file is loaded anew for each window, so none shares memory with another (testWindows.ts).
 //
-// What is still copied, being woven into the screens: from App, saveFirst and how a section is opened, left and taken;
+// What is still copied, being woven into the screens: from App, saveFirst, how a section is opened, left and taken, and
+// which piece this window is taken to hold when words put aside are settled;
 // from Page, what its text and title fields hold, putting words aside before another section (leaveFor), and telling the
 // names store what is typed (nameTyped). A name given while a page is open is not taken by it: `rename` refuses.
 
@@ -19,10 +20,10 @@ import type { Held, Saving } from '../page/saving'
 import { useSaving } from '../page/useSaving'
 import { names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
-import { openAt } from './openAt'
 import { settled } from './settled'
 import { settleLastSession } from './settleLastSession'
 import { useNames } from './useNames'
+import { useSettling } from './useSettling'
 import { useWriterLock, type Writer } from './useWriterLock'
 
 /** App. */
@@ -68,7 +69,10 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       () => Promise.race([Promise.all([flushPage.current?.(), settled(closing.current)]), new Promise((r) => setTimeout(r, MAX_WAIT))]),
       [],
     )
-    const { writer, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
+    const holdsPiece = useRef<(id: string) => boolean>(() => false)
+    const { open } = useSettling({ deps, lock, ready: true, holds: (id) => holdsPiece.current(id) })
+    const { writer, holds, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
+    holdsPiece.current = (id) => id === opened?.piece.id && holds()
     const { rename } = useNames({ deps, ready: true, pieces: [], saveFirst, refresh: async () => {} })
     const { said } = useCannotSave()
     app = {
@@ -76,11 +80,11 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       async open(sectionId) {
         page?.leaveFor()
         await saveFirst()
-        setOpened(await openAt(deps, pieceId, sectionId))
+        setOpened(await open(pieceId, sectionId))
       },
       writeHere: () =>
         writeHere(async () => {
-          setOpened(await openAt(deps, pieceId, opened?.sectionId))
+          setOpened(await open(pieceId, opened?.sectionId))
         }),
       async leave() {
         await saveFirst()
@@ -182,7 +186,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       app.rename((await storedPiece(deps, pieceId))!, title)
     },
     librarySaysCannotSave: () => app.librarySaysCannotSave(),
-    putAside: (sectionId) => unsaved.all().flatMap((u) => (u.sectionId === sectionId ? [u.markdown] : [])),
+    putAside: (sectionId) => unsaved.of(sectionId).map((u) => u.markdown),
     settleLastSession: () => settleLastSession(deps, lock),
   }
 }

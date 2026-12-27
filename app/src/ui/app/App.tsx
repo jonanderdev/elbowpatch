@@ -20,7 +20,7 @@ import { readLast, writeLast } from '../stores/last'
 import { named } from '../stores/names'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
-import { nextReading, openAt } from './openAt'
+import { nextReading } from './openAt'
 import { askToPersist } from './persist'
 import { settled, settledWithin } from './settled'
 import { settleLastSession } from './settleLastSession'
@@ -29,6 +29,7 @@ import { useBookNumbers } from './useBookNumbers'
 import { useNames } from './useNames'
 import { useNewDay } from './useNewDay'
 import { useRoute } from './useRoute'
+import { useSettling } from './useSettling'
 import { useTimeMachine } from './useTimeMachine'
 import { useWriterLock } from './useWriterLock'
 
@@ -71,7 +72,10 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     setEverything(await deps.store.transaction((tx) => tx.pieces()))
   }, [deps, readLibrary])
 
-  const open = useCallback((pieceId: string, wanted?: string) => openAt(deps, pieceId, wanted), [deps])
+  /** Whether this window holds a piece right now: set below, once the lock is followed. */
+  const holdsPiece = useRef<(pieceId: string) => boolean>(() => false)
+  // Words put aside are settled while any wait, and for a section before it opens (0020).
+  const { settle, open } = useSettling({ deps, lock, ready, holds: (id) => holdsPiece.current(id) })
 
   // Startup (0010): open the store and run its migrations, bring back text a
   // crash left, lay out the last piece behind the library, wait for the fonts,
@@ -156,6 +160,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
 
   const reshapePage = useRef<ComponentProps<typeof Page>['reshapeRef']['current']>(null)
   const { writer, holds, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
+  holdsPiece.current = (id) => id === opened?.piece.id && holds()
 
   const timeMachine = useTimeMachine(thinning, saveFirst)
 
@@ -171,7 +176,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     let landed = false
     try {
       const done = await bringSectionBack(
-        { deps, pieceId: opened.piece.id, pageSectionId: opened.sectionId, reshape: () => reshapePage.current, writes: holds },
+        { deps, pieceId: opened.piece.id, pageSectionId: opened.sectionId, reshape: () => reshapePage.current, writes: holds, settle },
         moment,
       )
       if (!done) return void timeMachine.leave()
@@ -342,6 +347,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           flushRef={flushPage}
           reshapeRef={reshapePage}
           closingRef={closing}
+          settle={settle}
           covered={inLibrary || inSettings || !!timeMachine.looking || bringing}
           counted={counted}
           onLibrary={() => void toLibrary()}

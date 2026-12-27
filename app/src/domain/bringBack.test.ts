@@ -218,21 +218,6 @@ describe('bringing a section back', () => {
     expect(await dump(s.store)).toEqual(before)
   })
 
-  it('is refused while words held outside the database are newer than what is stored', async () => {
-    const s = setup()
-    const { piece, sectionId } = await essay(s, ['one', 'two'])
-    const request = await moment(s, piece, sectionId, 'one')
-    const before = await dump(s.store)
-    s.clock.set(s.clock.now() + MIN)
-    await expect(bringBack(s.deps, piece.id, { ...request, kept: { at: s.clock.now(), content: 'two, and held words' } })).rejects.toMatchObject({
-      reason: 'unstored',
-    })
-    expect(await dump(s.store)).toEqual(before)
-    // Words already stored, or older than what is stored, do not stand in the way.
-    const older = { at: 1, content: 'something else' }
-    expect((await bringBack(s.deps, piece.id, { ...request, kept: older })).changed).toBe(true)
-  })
-
   it('is refused for a section that is not in the piece', async () => {
     const s = setup()
     const { piece } = await essay(s, ['one', 'two'])

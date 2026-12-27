@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
+import { momentsOf } from '../../domain/lookBack'
 import type { Piece, Place } from '../../domain/model'
 import {
   newPiece,
@@ -15,13 +16,21 @@ import {
   withDay,
   write,
 } from '../../domain/pieces'
-import type { Store } from '../../domain/ports'
-import { replayJournal } from '../app/replay'
+import type { Store, WriterLock } from '../../domain/ports'
+import { printOf } from '../../domain/savePage'
+import { settleAside } from '../app/settle'
 import { closingAfter, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
+import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { unsaved } from '../stores/unsaved'
-import { keptFor } from './fields'
+import { startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
+
+ownStorage()
+const lock: WriterLock = {
+  hold: async () => ({ release() {}, lost: new Promise(() => {}) }),
+  take: async () => ({ release() {}, lost: new Promise(() => {}) }),
+}
 
 const WHOLE = 'Salt on the windows. The ferry at seven.'
 const BEFORE = 'Salt on the windows.'
@@ -68,7 +77,7 @@ async function openBook() {
 }
 
 afterEach(() => {
-  for (const u of unsaved.all()) unsaved.saved(u.sectionId)
+  forgetAside()
   vi.useRealTimers()
 })
 
@@ -142,7 +151,7 @@ describe('a day of a journal, stored only by its first words', () => {
     expect(found.sections.map((s) => s.content)).toEqual(['Written late.', 'A later day.'])
   })
 
-  it('words left in the unsaved journal after such a renaming return on their day', async () => {
+  it('words put aside after such a renaming return on their day', async () => {
     const deps = journalDeps()
     const journal = newPiece(deps, 'journal', 'en')
     const later = withDay(deps, journal, '2026-10-28')
@@ -150,8 +159,11 @@ describe('a day of a journal, stored only by its first words', () => {
     const o = openDay((await openPiece(deps, journal.id))!.piece, deps, '2026-10-04')
     await named(o, 'Dream journal')
     o.page.held = { ...o.page.held, markdown: 'Held when the page hid.' }
+    o.saving.touch()
     o.saving.journal()
-    await replayJournal(deps, { hold: async () => ({ release() {} }) } as never)
+    // The window is gone with its page, and the app is launched again.
+    void o.saving.close()
+    await settleAside({ deps, lock })
     const found = (await openPiece(deps, journal.id))!
     expect(found.piece.sections.map((s) => s.title)).toEqual(['2026-10-04', '2026-10-28'])
     expect(found.sections[0]!.content).toBe('Held when the page hid.')
@@ -252,7 +264,7 @@ describe('a split through the page that holds the text', () => {
     await b.saving.flush()
     await b.saving.close()
     expect(await b.texts()).toEqual([BEFORE, AFTER])
-    expect(unsaved.get(b.sectionId)).toBeUndefined()
+    expect(unsaved.of(b.sectionId)[0]).toBeUndefined()
   })
 
   it('keeps no stale page count: the closing page has laid out the whole text', async () => {
@@ -271,7 +283,7 @@ describe('a split through the page that holds the text', () => {
       b.saving.journal()
       return piece
     })
-    expect(unsaved.get(b.sectionId)).toBeUndefined()
+    expect(unsaved.of(b.sectionId)[0]).toBeUndefined()
   })
 
   it('a moment under way as it starts does not take the place back to the chapter left', async () => {
@@ -295,36 +307,27 @@ describe('a split through the page that holds the text', () => {
     expect(await b.texts()).toEqual([BEFORE, AFTER])
   })
 
-  it('an older journal entry for the chapter does not bring the moved words back, even from the same instant', async () => {
+  it('an entry the version before left for the chapter does not bring the moved words back, even from the same instant', async () => {
     const b = await openBook()
     await b.saving.reshape((w) => b.split(w))
-    // Kept at the very time the split was stored (the test's clock).
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
-    unsaved.keep({ piece: b.piece, pieceId: b.piece.id, sectionId: b.sectionId, name: 'x.md', markdown: WHOLE, title: null })
-    now.mockRestore()
-    await replayJournal(b.deps, {
-      hold: async () => ({ release() {}, lost: new Promise(() => {}) }),
-      take: async () => ({ release() {}, lost: new Promise(() => {}) }),
-    })
+    // Left at the very time the split was stored (the test's clock).
+    leftByVersionBefore({ piece: b.piece, sectionId: b.sectionId, markdown: WHOLE }, 1_000_000)
+    await settleAside({ deps: b.deps, lock })
     expect(await b.texts()).toEqual([BEFORE, AFTER])
+    expect(unsaved.all()).toEqual([])
   })
 
-  it('words kept earlier that differ stay for Save a copy, and do not replay over it', async () => {
+  it('other words the version before left earlier never go over it: they become a kept moment', async () => {
     const b = await openBook()
-    const now = vi.spyOn(Date, 'now').mockReturnValue(999_000)
-    unsaved.keep({ piece: b.piece, pieceId: b.piece.id, sectionId: b.sectionId, name: 'x.md', markdown: 'Overtaken words.', title: null })
-    now.mockRestore()
+    leftByVersionBefore({ piece: b.piece, sectionId: b.sectionId, markdown: 'Overtaken words.' }, 999_000)
     await b.saving.reshape((w) => b.split(w))
-    expect(unsaved.get(b.sectionId)?.markdown).toBe('Overtaken words.')
-    await replayJournal(b.deps, {
-      hold: async () => ({ release() {}, lost: new Promise(() => {}) }),
-      take: async () => ({ release() {}, lost: new Promise(() => {}) }),
-    })
+    await settleAside({ deps: b.deps, lock })
     expect(await b.texts()).toEqual([BEFORE, AFTER])
-    expect(unsaved.get(b.sectionId)?.markdown).toBe('Overtaken words.')
+    expect((await momentsOf(b.deps, b.piece.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content)).toEqual(['Overtaken words.'])
+    expect(unsaved.all()).toEqual([])
   })
 
-  it('if the words cannot be stored, it does not run, and they go to the journal', async () => {
+  it('if the words cannot be stored, it does not run, and they stay put aside', async () => {
     const b = await openBook()
     b.page.held = { ...b.page.held, markdown: `${WHOLE} Not stored.` }
     b.saving.touch()
@@ -337,7 +340,7 @@ describe('a split through the page that holds the text', () => {
     expect(done).toBe(false)
     expect(ran).toBe(false)
     expect(await b.texts()).toEqual([WHOLE])
-    expect(unsaved.get(b.sectionId)?.markdown).toBe(`${WHOLE} Not stored.`)
+    expect(unsaved.of(b.sectionId)[0]?.markdown).toBe(`${WHOLE} Not stored.`)
     expect(b.page.failed).toBe(true)
   })
 
@@ -408,11 +411,7 @@ describe('a rejoin through the page of the chapter going back', () => {
       ).piece
     return { ...b, page, saving, rejoin }
   }
-  const replay = (b: Awaited<ReturnType<typeof openSplit>>) =>
-    replayJournal(b.deps, {
-      hold: async () => ({ release() {}, lost: new Promise(() => {}) }),
-      take: async () => ({ release() {}, lost: new Promise(() => {}) }),
-    })
+  const replay = (b: Awaited<ReturnType<typeof openSplit>>) => settleAside({ deps: b.deps, lock })
 
   it('stores words typed just before it, and takes them along', async () => {
     const b = await openSplit()
@@ -431,17 +430,41 @@ describe('a rejoin through the page of the chapter going back', () => {
     expect(piece.pages?.phone?.new).toBeUndefined()
   })
 
-  it('words kept earlier, for either chapter, do not replay over it or put the chapter back', async () => {
+  it('other words the version before left for the chapter it joins never go over the joined text: they become a kept moment', async () => {
     const b = await openSplit()
-    const now = vi.spyOn(Date, 'now').mockReturnValue(999_000)
-    unsaved.keep({ piece: b.piece, pieceId: b.piece.id, sectionId: b.sectionId, name: 'x.md', markdown: 'Overtaken words.', title: null })
-    const draft = { ...b.piece, sections: [...b.piece.sections, { sectionId: 'new', title: '' }] }
-    unsaved.keep({ piece: draft, pieceId: b.piece.id, sectionId: 'new', name: 'x.md', markdown: 'Overtaken too.', title: null })
-    now.mockRestore()
+    leftByVersionBefore({ piece: b.piece, sectionId: b.sectionId, markdown: 'Overtaken words.' }, 999_000)
     await b.saving.reshape(b.rejoin)
     await replay(b)
     expect(await b.texts()).toEqual([WHOLE])
-    expect(unsaved.get(b.sectionId)?.markdown).toBe('Overtaken words.')
+    expect((await momentsOf(b.deps, b.piece.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content)).toEqual(['Overtaken words.'])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('words the version before left for the chapter that went back bring it back, being new, and once (0020)', async () => {
+    const b = await openSplit()
+    const draft = { ...b.piece, sections: [...b.piece.sections, { sectionId: 'new', title: '' }] }
+    await b.saving.reshape(b.rejoin)
+    leftByVersionBefore({ piece: draft, sectionId: 'new', markdown: 'Words nothing stored.' }, 999_000)
+    await replay(b)
+    expect(unsaved.all()).toEqual([])
+    expect(await b.texts()).toEqual([WHOLE, 'Words nothing stored.'])
+    // Emptied and removed by the writer, the same words are nothing new.
+    await write(b.deps, draft, 'new', '')
+    expect(await removeChapter(b.deps, b.piece.id, { sectionId: 'new', held: [] })).toBeDefined()
+    leftByVersionBefore({ piece: draft, sectionId: 'new', markdown: 'Words nothing stored.' }, Date.now() + 60_000)
+    await replay(b)
+    expect(unsaved.all()).toEqual([])
+    expect(await b.texts()).toEqual([WHOLE])
+  })
+
+  it('words the version before left for it that its history has do not bring it back', async () => {
+    const b = await openSplit()
+    const draft = { ...b.piece, sections: [...b.piece.sections, { sectionId: 'new', title: '' }] }
+    await b.saving.reshape(b.rejoin)
+    leftByVersionBefore({ piece: draft, sectionId: 'new', markdown: AFTER }, Date.now() + 60_000)
+    await replay(b)
+    expect(await b.texts()).toEqual([WHOLE])
+    expect(unsaved.all()).toEqual([])
   })
 
   it('if it fails, everything stays, and the chapter goes on saving', async () => {
@@ -510,13 +533,18 @@ describe('reshaping behind a page still closing', () => {
       })
       return { page, saving }
     }
-    const rejoin = (whole: string) => async (): Promise<Piece> =>
+    // As the page's undo does it (useRejoin): what is put aside for the chapter it joins is settled first, and stops it while it cannot be.
+    const rejoin = (whole: string) => async (): Promise<Piece> => {
+      await settleAside({ deps, lock, holds: () => true }, [first, 'new'])
+      if (unsaved.of(first).length > 0) throw new Error('The chapter it joins has words not stored yet.')
+      return rejoined(whole)
+    }
+    const rejoined = async (whole: string): Promise<Piece> =>
       (
         await rejoinChapter(deps, piece.id, {
           sectionId: 'new',
           into: first,
           whole,
-          keptAt: unsaved.get(first)?.at,
           seam: { front: 'inside', ending: BEFORE, raw: false, escaped: false },
         })
       ).piece
@@ -581,7 +609,7 @@ describe('reshaping behind a page still closing', () => {
     expect(await b.texts()).toEqual([`${BEFORE} Typed.`, AFTER])
   })
 
-  it('words a failed closing save left in the journal are not lost to a rejoin: it is refused, and they open with the chapter', async () => {
+  it('words a failed closing save put aside are settled before a rejoin, and go along with it', async () => {
     const b = await twoPages()
     const left = b.pageOn(b.first, BEFORE, () => Promise.resolve())
     left.page.held = held(`${BEFORE} Typed.`, '')
@@ -590,12 +618,30 @@ describe('reshaping behind a page still closing', () => {
     const closing = left.saving.close()
     const here = b.pageOn('new', AFTER, () => closing)
 
+    expect(await here.saving.reshape(b.rejoin(AFTER))).toBe(true)
+    const texts = await b.texts()
+    expect(texts).toHaveLength(1)
+    expect(texts[0]).toMatch(/^Salt on the windows\. Typed\.\s+The ferry at seven\.$/)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('while they cannot be settled, the rejoin is refused, and they start the chapter’s page', async () => {
+    const b = await twoPages()
+    const left = b.pageOn(b.first, BEFORE, () => Promise.resolve())
+    left.page.held = held(`${BEFORE} Typed.`, '')
+    left.saving.touch()
+    b.raw.failNext(new Error('The disk is full.'))
+    const closing = left.saving.close()
+    const here = b.pageOn('new', AFTER, () => closing)
+    await closing.catch(() => {})
+    // Storage still refuses as they are settled.
+    b.raw.failNext(new Error('The disk is full.'))
+
     expect(await here.saving.reshape(b.rejoin(AFTER))).toBe(false)
     expect(await b.texts()).toEqual([BEFORE, AFTER])
 
-    const { sections, piece } = (await openPiece(b.deps, b.piece.id))!
-    const opened = { piece, sectionId: b.first, content: sections[0]!.content, updatedAt: sections[0]!.updatedAt, readAt: 1 }
-    expect(keptFor(opened)?.markdown).toBe(`${BEFORE} Typed.`)
+    const { sections } = (await openPiece(b.deps, b.piece.id))!
+    expect(startsFrom({ sectionId: b.first, content: sections[0]!.content, updatedAt: sections[0]!.updatedAt }, new Set())?.markdown).toBe(`${BEFORE} Typed.`)
   })
 
   it('every closing page counts, not only the last', async () => {
@@ -661,7 +707,7 @@ describe('removing the chapter on the page', () => {
     b.saving.journal()
     await b.saving.close()
     expect(await b.chapters()).not.toContain(b.sectionId)
-    expect(unsaved.get(b.sectionId)).toBeUndefined()
+    expect(unsaved.of(b.sectionId)[0]).toBeUndefined()
   })
 
   it('refused, it says nothing has failed, and the page goes on saving', async () => {
@@ -681,13 +727,14 @@ describe('removing the chapter on the page', () => {
   it('a save that fails first leaves the chapter in the book and the words kept', async () => {
     const b = await openOnEmptied()
     b.page.held = { ...b.page.held, markdown: 'Not stored.' }
+    b.saving.touch()
     const { store } = b.deps
     const { transaction } = store
     store.transaction = () => Promise.reject(new Error('The disk is full.'))
     expect(await b.saving.reshape(b.remove('Not stored.'))).toBe(false)
     store.transaction = transaction
     expect(await b.chapters()).toContain(b.sectionId)
-    expect(unsaved.get(b.sectionId)?.markdown).toBe('Not stored.')
+    expect(unsaved.of(b.sectionId)[0]?.markdown).toBe('Not stored.')
     await b.saving.close()
   })
 })
@@ -781,7 +828,7 @@ describe('a name given elsewhere while the page is open', () => {
 })
 
 describe('words typed just before another window took the piece', () => {
-  it('are put aside, dated when they were typed, so they never go over what that window wrote since', async () => {
+  it('are put aside, with what they were written from, for whoever holds the piece to settle', async () => {
     vi.useFakeTimers()
     const { page, saving, sectionId } = await openBook()
     const typed = Date.now()
@@ -791,9 +838,13 @@ describe('words typed just before another window took the piece', () => {
     // The window was asleep: its save runs long after.
     vi.setSystemTime(typed + 60_000)
     await saving.flush()
-    expect(unsaved.get(sectionId)).toMatchObject({ markdown: `${WHOLE} Last words.`, at: typed })
-    // Once: a copy saved, they do not come back.
-    unsaved.saved(sectionId)
+    expect(unsaved.of(sectionId)[0]).toMatchObject({
+      markdown: `${WHOLE} Last words.`,
+      at: typed,
+      from: [{ print: printOf(WHOLE), title: 'One', subtitle: '' }],
+    })
+    // Once: settled by the other window, they are not put aside again.
+    forgetAside()
     await saving.close()
     expect(unsaved.all()).toEqual([])
   })
@@ -811,9 +862,9 @@ describe('a page that closes', () => {
 
     const again = await openBook()
     again.page.held = { ...again.page.held, markdown: READ }
-    unsaved.keep({ piece: again.piece, pieceId: again.piece.id, sectionId, name: 'One.md', markdown: 'Older words.', title: null })
+    leftByVersionBefore({ piece: again.piece, sectionId, markdown: 'Older words.' })
     await again.saving.close()
-    expect(unsaved.get(sectionId)?.markdown).toBe('Older words.')
+    expect(unsaved.of(sectionId)[0]?.markdown).toBe('Older words.')
     expect(await texts()).toEqual([WHOLE])
   })
 
@@ -834,13 +885,10 @@ describe('a page that closes', () => {
     page.held = { ...page.held, markdown: typed }
     if (how === 'refused') store.failNext(new Error('full'))
     saving.touch()
-    if (how === 'refused') {
-      await saving.flush().catch(() => {})
-      unsaved.saved(sectionId)
-    }
+    if (how === 'refused') await saving.flush().catch(() => {})
     const under = how === 'running' ? saving.flush() : undefined
     const closed = saving.close()
-    expect(unsaved.get(sectionId)?.markdown).toBe(typed)
+    expect(unsaved.of(sectionId)[0]?.markdown).toBe(typed)
     // They go once it lands.
     await Promise.all([under, closed])
     expect(await texts()).toEqual([typed])

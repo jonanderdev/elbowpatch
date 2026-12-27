@@ -17,6 +17,7 @@ import {
 } from '../../domain/pieces'
 import type { Store, Tx } from '../../domain/ports'
 import { thin } from '../../domain/thinning'
+import { forgetAside } from '../stores/testAside'
 import { unsaved } from '../stores/unsaved'
 import { createSaving, type Held, type Saving } from './saving'
 
@@ -320,7 +321,7 @@ async function desk() {
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
-  for (const u of unsaved.all()) unsaved.saved(u.sectionId)
+  forgetAside()
   vi.useRealTimers()
 })
 
@@ -398,7 +399,7 @@ describe('a page’s save', () => {
     d.type(page, { markdown: `${START} Before leaving.` })
     await d.later(1000)
     d.close(page)
-    expect(unsaved.get(d.sectionId)?.markdown).toBe(`${START} Before leaving.`)
+    expect(unsaved.of(d.sectionId)[0]?.markdown).toBe(`${START} Before leaving.`)
     const again = await d.open(`${START} Before leaving.`)
     d.type(again, { markdown: `${START} Before leaving. Written since.` })
     await d.later(1000)
