@@ -27,7 +27,7 @@ App. A tool people install and come back to every day, on any device, and it wor
 - later, each when the maintainer says so, none urgent and sync least of all: comparing drafts, sync to one place you connect, search, collections, reordering chapters.
 
 ## Constraints
-- Never lose a word: the latest text is always safe, you can always go back, and older moments thin out with age. A piece put away can come back for 30 days.
+- Never lose a word: the latest text is saved as you write, you can always go back, and older moments thin out with age. A piece put away can come back for 30 days.
 - Works fully offline, with no account, and no writing leaves the device unless the writer connects a place.
 - Free forever, open source, and anyone can host their own copy.
 - Each piece has its own language, for hyphenation and spellcheck.

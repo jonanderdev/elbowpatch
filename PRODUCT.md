@@ -63,7 +63,7 @@ Nothing blocks these. Each starts when the maintainer says so, and only if it ma
 
 ## Constraints
 
-- **Never lose a word.** The latest text is always safe, the writer can always go back, and older moments thin out with age. A piece put away can come back for 30 days.
+- **Never lose a word.** The latest text is saved as you write, the writer can always go back, and older moments thin out with age. A piece put away can come back for 30 days.
 - **Offline, private, no account.** It works fully offline. No writing leaves the device unless the writer connects a place. No cookies, no tracking in the editor; analytics, if any, are cookieless, page-level and off for self-hosters by default (docs/decisions/0014).
 - **Free forever and open source** under the MIT License, as a static site anyone can host.
 - **Each piece has its own language**, for hyphenation and spellcheck.
