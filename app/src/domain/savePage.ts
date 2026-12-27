@@ -1,0 +1,216 @@
+// Saving a page (docs/decisions/0020): a save replaces only the words it was written from. This is the one place
+// that decides which words win when a section turns out to have two sets of them, and where the others go.
+
+import { countWords } from './markdown'
+import type { Outline, Piece, Screen, Working } from './model'
+import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt } from './pieces'
+import type { Tx } from './ports'
+
+/** What a page holds of its section: its words, and the titles it has a field for. */
+export interface PageWords {
+  words: string
+  /** A chapter's title. Left out where the page has none to give: a day's is its date, an essay's is the piece's name. */
+  title?: string
+  /** The piece's subtitle, on the page that carries its title page. */
+  subtitle?: string
+}
+
+export interface PageSave {
+  /** The piece as the page knows it: a piece or a section never stored is written from this. */
+  draft: Piece
+  sectionId: string
+  /** What the page holds now. */
+  holds: PageWords
+  /**
+   * What that was written from: what the page read as it opened or last stored, and each earlier try of its own
+   * that may have landed, for a save reported as refused can have been stored all the same.
+   */
+  from: PageWords[]
+  /**
+   * The piece's name, when it changed on this page. A name keeps the way it has (0010): it is stored as given
+   * with the page's words, never compared, and no reason by itself to keep both.
+   */
+  name?: string
+  /** The section's page count as the page lays it out, stored with its words. */
+  pages?: { screen: Screen; count: number }
+  /** Whether this is the open page of the window that holds the piece. Asked inside the transaction. */
+  open(): boolean
+  /** Whether the same page has stored newer words since this try began. Asked inside the transaction. */
+  replaced?(): boolean
+}
+
+export interface PageSaved {
+  /** The piece as it now stands. */
+  piece: Piece | undefined
+  /** Whether what the page holds is the section's text and titles now. False: nothing on the page changed. */
+  stored: boolean
+  /** Other words were stored, or the same under other titles: both are kept, one as a kept moment of the section. */
+  kept?: 'words' | 'titles'
+}
+
+/**
+ * Stores a page's words, titles and page count, in one transaction, by the rule of 0020:
+ *
+ * | What is stored                       | What happens                 |
+ * |--------------------------------------|------------------------------|
+ * | what the save was written from       | its words become the text    |
+ * | the save's own words already         | nothing                      |
+ * | anything else                        | both are kept                |
+ *
+ * When both are kept, the open page of the window that holds the piece stays the text, and what was stored becomes
+ * a kept moment. Any other save leaves the text as it is, and its own words become the kept moment, under the
+ * titles of its page. The same words are never kept twice. A chapter that has left the book is not put back: words
+ * for it become a kept moment of the chapter that left. A try the same page has replaced since writes nothing.
+ * Safe to run twice.
+ */
+export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
+  return deps.store.transaction(async (tx) => {
+    const { draft, sectionId, holds } = save
+    const pieceId = draft.id
+    const now = async (stored: boolean, kept?: 'words' | 'titles'): Promise<PageSaved> => ({ piece: await tx.piece(pieceId), stored, ...(kept ? { kept } : {}) })
+    const found = await tx.piece(pieceId)
+    if (save.replaced?.()) return now(false)
+
+    const listed = found?.sections.find((s) => s.sectionId === sectionId)
+    const known = listed || (await tx.working(sectionId)) || (await tx.versionsOf(sectionId)).length > 0
+    // A piece or a section never stored has no other words.
+    if (!found || !known) {
+      await store(tx, deps, save)
+      return now(true)
+    }
+    const there: PageWords = { words: (await current(tx, sectionId)).content, ...(listed ? { title: listed.title } : {}), subtitle: found.subtitle ?? '' }
+    if (!listed) {
+      if (there.words === holds.words) return now(false)
+      await keepBeside(tx, deps, found, sectionId, { words: holds.words })
+      return now(false, 'words')
+    }
+    if (same(there, holds) || save.from.some((from) => same(there, from))) {
+      await store(tx, deps, save)
+      return now(true)
+    }
+
+    const kept = there.words === holds.words ? 'titles' : 'words'
+    if (save.open()) {
+      await keepStored(tx, deps, found, sectionId, { ...there, name: found.title })
+      await store(tx, deps, save)
+      return now(true, kept)
+    }
+    await keepBeside(tx, deps, found, sectionId, { ...holds, ...(save.name === undefined ? {} : { name: save.name }) })
+    return now(false, kept)
+  })
+}
+
+/** Whether what is stored is what a page held: its words, and each title that page has. */
+function same(there: PageWords, page: PageWords): boolean {
+  if (there.words !== page.words) return false
+  if (page.title !== undefined && there.title !== undefined && page.title !== there.title) return false
+  return page.subtitle === undefined || page.subtitle === there.subtitle
+}
+
+/**
+ * The page's words, titles, name and page count become the section's, with one write of the piece. A section new in
+ * the draft joins the piece with its first words or its first title, so one left empty was never here; a journal
+ * never stored is stored by its name alone, and its day waits for its first words. Only what differs is written.
+ */
+async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise<void> {
+  const { draft, sectionId, holds, name, pages } = save
+  const stamp = deps.clock.now()
+  const stored = await tx.piece(draft.id)
+  const working = await tx.working(sectionId)
+  const lists = (piece: Piece | undefined): boolean => !!piece?.sections.some((s) => s.sectionId === sectionId)
+  let piece = stored
+  let changed = false
+
+  const noWordsYet = holds.words === '' && (stored ? !lists(stored) : draft.kind === 'journal')
+  if (!noWordsYet && !(stored && working?.content === holds.words)) {
+    const base = stored ?? draft
+    piece = { ...base, sections: joined(base, draft, sectionId), words: { ...base.words, [sectionId]: countWords(holds.words) } }
+    await tx.putWorking({ sectionId, pieceId: draft.id, content: holds.words, baseVersionId: working?.baseVersionId ?? null, updatedAt: stamp })
+    changed = true
+  }
+  if (holds.title !== undefined && piece) {
+    const { title } = holds
+    const sections = joined(piece, draft, sectionId)
+    const had = sections.find((s) => s.sectionId === sectionId)
+    if (had && had.title !== title) {
+      piece = { ...piece, sections: sections.map((s) => (s.sectionId === sectionId ? { ...s, title } : s)) }
+      changed = true
+    }
+  }
+  if (name !== undefined && piece?.title !== name) {
+    piece = { ...(piece ?? firstStored(draft)), title: name }
+    changed = true
+  }
+  if (holds.subtitle !== undefined && (piece?.subtitle ?? '') !== holds.subtitle) {
+    piece = { ...(piece ?? firstStored(draft)), subtitle: holds.subtitle }
+    changed = true
+  }
+  if (!piece) return
+  if (changed) piece = { ...piece, updatedAt: stamp }
+  // A page count is not a change to the piece: its date stays. A section not stored yet keeps none: left empty, it would stay behind.
+  if (pages && lists(piece) && piece.pages?.[pages.screen]?.[sectionId] !== pages.count) {
+    piece = { ...piece, pages: { ...piece.pages, [pages.screen]: { ...piece.pages?.[pages.screen], [sectionId]: pages.count } } }
+    changed = true
+  }
+  if (changed) await tx.putPiece(piece)
+}
+
+/** Words to keep, with the titles they stood under. */
+interface Kept extends PageWords {
+  name?: string
+}
+
+/** The section's working copy, or the one its latest version stands for. */
+async function workingOf(tx: Tx, pieceId: string, sectionId: string): Promise<Working> {
+  const working = await tx.working(sectionId)
+  if (working) return working
+  const head = latest(await tx.versionsOf(sectionId))
+  return { sectionId, pieceId, content: head?.content ?? '', baseVersionId: head?.id ?? null, updatedAt: head?.createdAt ?? 0 }
+}
+
+/** Whether the section already has these words as a kept moment, under these titles: the same words are never kept twice. */
+async function alreadyKept(tx: Tx, pieceId: string, sectionId: string, kept: Kept): Promise<boolean> {
+  const versions = (await tx.versionsOf(sectionId)).filter((v) => v.kept && v.content === kept.words)
+  if (versions.length === 0) return false
+  const outlines = await tx.outlinesOf(pieceId)
+  const under = (o: Outline | undefined): boolean =>
+    (kept.title === undefined || o?.sections.find((s) => s.sectionId === sectionId)?.title === kept.title) &&
+    (kept.subtitle === undefined || (!!o && (o.subtitle ?? '') === kept.subtitle)) &&
+    (kept.name === undefined || o?.title === kept.name)
+  return versions.some((v) => under(outlineAt(outlines, v.createdAt)))
+}
+
+/**
+ * What is stored becomes a kept moment, before the open page's words go over it: a moment like any other (0005),
+ * with the section's version written whatever it holds, and marked `kept` for it alone.
+ */
+async function keepStored(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, piece: Piece, sectionId: string, stored: Kept): Promise<void> {
+  if (await alreadyKept(tx, piece.id, sectionId, stored)) return
+  await tx.putWorking(await workingOf(tx, piece.id, sectionId))
+  await momentIn(tx, deps, piece.id, { keepSection: sectionId })
+}
+
+/**
+ * Words that are not to be the text become a kept moment beside it, in two moments stamped by the rule of every
+ * moment (0005). In the first they stand as the section's, under their own titles, marked `kept` for that section
+ * alone. In the second, later than it whatever the clock says, the text and the titles as stored stand again: so
+ * they are still the newest, and the outline in force at the kept moment is the other page's. The working copy and
+ * the piece end as they were, but for the versions they rest on.
+ */
+async function keepBeside(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, piece: Piece, sectionId: string, other: Kept): Promise<void> {
+  if (await alreadyKept(tx, piece.id, sectionId, other)) return
+  const working = await workingOf(tx, piece.id, sectionId)
+  await tx.putWorking({ ...working, content: other.words })
+  await tx.putPiece({
+    ...piece,
+    ...(other.name === undefined ? {} : { title: other.name }),
+    ...(other.subtitle === undefined ? {} : { subtitle: other.subtitle }),
+    sections: piece.sections.map((s) => (s.sectionId === sectionId && other.title !== undefined ? { ...s, title: other.title } : s)),
+  })
+  await momentIn(tx, deps, piece.id, { keepSection: sectionId })
+
+  const kept = (await tx.working(sectionId))!
+  await tx.putWorking({ ...working, baseVersionId: kept.baseVersionId })
+  await tx.putPiece({ ...piece, outlineId: (await tx.piece(piece.id))!.outlineId })
+  await momentIn(tx, deps, piece.id)
+}

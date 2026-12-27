@@ -27,16 +27,22 @@ const theTextIs = (words: string, test: typeof it | typeof it.fails = it.fails):
     expect(await app.text()).toBe(words)
   })
 
-const isKept = (words: string): void =>
-  it.fails(`"${words}" is a kept moment`, async () => {
+const isKept = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
+  test(`"${words}" is a kept moment`, async () => {
     expect(await app.keptMoments()).toContain(words)
   })
 
 /** The loss itself: they are not the text, nor a moment, nor put aside. */
-const isNotLost = (words: string): void =>
-  it.fails(`"${words}" is not lost`, async () => {
+const isNotLost = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
+  test(`"${words}" is not lost`, async () => {
     expect(await app.everywhere()).toContain(words)
   })
+
+/** What a late save must leave as it found it, also once the page has tried again and the app is launched anew. */
+async function andLater(): Promise<void> {
+  await app.later(10_000)
+  await app.launch()
+}
 
 /** The second window opens the piece on what it finds, takes it, and writes after that. Its words are stored. */
 async function secondWrites(finds: string): Promise<{ window: TestWindow; page: TestPage }> {
@@ -118,11 +124,15 @@ describe('words', () => {
       const { save } = await firstHangs()
       await secondWrites(START)
       await save.land()
+      await andLater()
     },
     () => {
-      isNotLost(since(START))
-      theTextIs(since(START))
-      isKept(FIRST)
+      isNotLost(since(START), it)
+      theTextIs(since(START), it)
+      isKept(FIRST, it)
+      it('and nothing else is', async () => {
+        expect(await app.keptMoments()).toEqual([FIRST])
+      })
     },
   )
 
@@ -137,11 +147,12 @@ describe('words', () => {
       await app.later(1500)
       expect(await app.text()).toBe(MORE)
       await save.land()
+      await andLater()
     },
     () => {
-      isNotLost(MORE)
-      theTextIs(MORE)
-      isKept(FIRST)
+      isNotLost(MORE, it)
+      theTextIs(MORE, it)
+      isKept(FIRST, it)
     },
   )
 
@@ -250,27 +261,19 @@ describe('words', () => {
   known(
     '6. a closed page starts one more save after another window took the piece',
     async () => {
-      app = await startApp()
-      const window = await app.window()
-      const page = await window.open()
-      // Its words are stored: what hangs is what the same save does after that, so its landing changes nothing.
-      const rest = page.hold(2)
-      page.type({ markdown: FIRST })
-      await app.later(1000)
-      expect(await app.text()).toBe(FIRST)
-      // Before anything more is typed: with nothing left to hang there, the next save would be the one held, which is case 1.
-      expect(rest.waits()).toBe(true)
+      // A save is one transaction now, so what hangs is the save before: the closed page's last one waits behind it,
+      // and starts only once it lands, after the other window took the piece.
+      const { window, page, save } = await firstHangs()
       page.type({ markdown: MORE })
       await window.leave()
       await secondWrites(MORE)
-      await rest.land()
-      await app.later(10_000)
-      await app.launch()
+      await save.land()
+      await andLater()
     },
     () => {
-      isNotLost(since(MORE))
-      theTextIs(since(MORE))
-      isKept(MORE)
+      isNotLost(since(MORE), it)
+      theTextIs(since(MORE), it)
+      isKept(MORE, it)
     },
   )
 })

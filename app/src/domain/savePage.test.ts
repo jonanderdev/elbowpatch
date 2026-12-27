@@ -1,0 +1,410 @@
+import { describe, expect, it } from 'vitest'
+import { memoryStore } from '../adapters/memory-store'
+import { exportAll } from './archive'
+import { bringBack, momentsOf } from './lookBack'
+import type { Piece } from './model'
+import {
+  newPiece,
+  openPiece,
+  putAway,
+  rejoinChapter,
+  removeChapter,
+  renameSection,
+  setSubtitle,
+  startChapterAt,
+  storedPiece,
+  takeMoment,
+  withChapter,
+  withDay,
+  write,
+} from './pieces'
+import { type PageSave, type PageWords, savePage } from './savePage'
+import { thin } from './thinning'
+
+// A save replaces only the words it was written from (docs/decisions/0020). Each test looks at what the writer can
+// reach: the text, what the Time Machine lists, the export.
+
+const MIN = 60_000
+const DAY = 86_400_000
+
+const START = 'Salt on the windows.'
+const MINE = `${START} Typed on this page.`
+const THEIRS = `${START} Stored from elsewhere.`
+
+function setup() {
+  let t = 10 * DAY
+  let n = 0
+  const clock = { now: () => t, set: (v: number) => (t = v), pass: (ms: number) => (t += ms) }
+  const ids = { next: () => `id${++n}` }
+  const store = memoryStore()
+  return { store, clock, deps: { store, clock, ids } }
+}
+type Setup = ReturnType<typeof setup>
+
+/** A book of two chapters, "One" holding START, with a moment behind it. */
+async function book(s: Setup) {
+  const draft = newPiece(s.deps, 'book', 'en')
+  const sectionId = draft.sections[0]!.sectionId
+  await write(s.deps, draft, sectionId, START)
+  await renameSection(s.deps, draft, sectionId, 'One')
+  const second = withChapter(s.deps, (await storedPiece(s.deps, draft.id))!)
+  await write(s.deps, second.piece, second.sectionId, 'The ferry at seven.')
+  await renameSection(s.deps, second.piece, second.sectionId, 'Two')
+  await takeMoment(s.deps, draft.id)
+  s.clock.pass(MIN)
+  const piece = (await storedPiece(s.deps, draft.id))!
+  const text = async (id = sectionId): Promise<string> => (await openPiece(s.deps, piece.id))!.sections.find((c) => c.sectionId === id)?.content ?? ''
+  const moments = (id = sectionId) => momentsOf(s.deps, piece.id, id)
+  const kept = async (id = sectionId) => (await moments(id)).filter((m) => m.kept).map((m) => ({ content: m.content, title: m.title }))
+  const versions = (id = sectionId) => s.store.transaction((tx) => tx.versionsOf(id))
+  /** A save of this chapter's page: written from START under "One", by the open page of the window that holds the piece, unless said. */
+  const save = (holds: Partial<PageWords> & { words: string }, more: Partial<PageSave> = {}) =>
+    savePage(s.deps, { draft: piece, sectionId, holds: { title: 'One', ...holds }, from: [{ words: START, title: 'One' }], open: () => true, ...more })
+  const late = (holds: Partial<PageWords> & { words: string }, more: Partial<PageSave> = {}) => save(holds, { open: () => false, ...more })
+  /** Stored meanwhile by something else, as any save written from what it found. */
+  const elsewhere = async (words: string, title = 'One'): Promise<void> => {
+    const found = { words: await text(), title: (await storedPiece(s.deps, piece.id))!.sections[0]!.title }
+    await savePage(s.deps, { draft: piece, sectionId, holds: { words, title }, from: [found], open: () => true })
+    s.clock.pass(MIN)
+  }
+  return { piece, sectionId, second: second.sectionId, text, moments, kept, versions, save, late, elsewhere }
+}
+
+/** The first chapter with no words and no title, as one that can be removed. */
+async function emptied(s: Setup, b: Awaited<ReturnType<typeof book>>): Promise<void> {
+  await write(s.deps, b.piece, b.sectionId, '')
+  await renameSection(s.deps, b.piece, b.sectionId, '')
+  await takeMoment(s.deps, b.piece.id)
+  s.clock.pass(MIN)
+}
+
+describe('a save written from what is stored', () => {
+  it('becomes the text, with its title, its subtitle and its page count, and takes no moment', async () => {
+    const s = setup()
+    const b = await book(s)
+    const before = (await b.versions()).length
+    const saved = await b.save({ words: MINE, title: 'One, again', subtitle: 'A year by the sea' }, { pages: { screen: 'phone', count: 3 } })
+    expect(saved).toMatchObject({ stored: true })
+    expect(saved.kept).toBeUndefined()
+    expect(await b.text()).toBe(MINE)
+    const piece = (await storedPiece(s.deps, b.piece.id))!
+    expect(piece).toEqual(saved.piece)
+    expect(piece.sections[0]!.title).toBe('One, again')
+    expect(piece.subtitle).toBe('A year by the sea')
+    expect(piece.pages?.phone?.[b.sectionId]).toBe(3)
+    expect(piece.words?.[b.sectionId]).toBe(8)
+    expect((await b.versions()).length).toBe(before)
+  })
+
+  it('whoever saves it: a closed page’s last save too', async () => {
+    const s = setup()
+    const b = await book(s)
+    expect(await b.late({ words: MINE })).toMatchObject({ stored: true })
+    expect(await b.text()).toBe(MINE)
+  })
+
+  it('stores the piece’s name as given, and that alone when nothing else changed', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.save({ words: START }, { name: 'The harbour' })
+    expect((await storedPiece(s.deps, b.piece.id))!.title).toBe('The harbour')
+    expect(await b.text()).toBe(START)
+  })
+
+  it('stores a new chapter by its first words, where the draft has it', async () => {
+    const s = setup()
+    const b = await book(s)
+    const added = withChapter(s.deps, b.piece, b.sectionId)
+    const page = { draft: added.piece, sectionId: added.sectionId, from: [{ words: '', title: '' }], open: () => true }
+    await savePage(s.deps, { ...page, holds: { words: '', title: '' } })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections).toHaveLength(2)
+    await savePage(s.deps, { ...page, holds: { words: 'Between the two.', title: '' } })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.sectionId)).toEqual([b.sectionId, added.sectionId, b.second])
+    expect(await b.text(added.sectionId)).toBe('Between the two.')
+  })
+
+  it('stores a new chapter by its title alone', async () => {
+    const s = setup()
+    const b = await book(s)
+    const added = withChapter(s.deps, b.piece)
+    await savePage(s.deps, { draft: added.piece, sectionId: added.sectionId, holds: { words: '', title: 'Three' }, from: [{ words: '', title: '' }], open: () => true })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
+  })
+
+  it('stores a journal never stored by its name alone, and its day by its first words', async () => {
+    const s = setup()
+    const { piece: draft, sectionId } = withDay(s.deps, newPiece(s.deps, 'journal', 'en'), '2026-10-04')
+    const page = { draft, sectionId, from: [{ words: '' }], open: () => true }
+    await savePage(s.deps, { ...page, holds: { words: '' } })
+    expect(await storedPiece(s.deps, draft.id)).toBeUndefined()
+    await savePage(s.deps, { ...page, holds: { words: '' }, name: 'Dream journal' })
+    expect(await storedPiece(s.deps, draft.id)).toMatchObject({ title: 'Dream journal', sections: [] })
+    await savePage(s.deps, { ...page, holds: { words: 'Written late.' }, name: 'Dream journal' })
+    expect((await openPiece(s.deps, draft.id))!.sections).toMatchObject([{ title: '2026-10-04', content: 'Written late.' }])
+  })
+})
+
+describe('a save that finds its own words stored', () => {
+  it('writes nothing: run twice, it leaves what the first run left', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.save({ words: MINE })
+    const once = await s.store.transaction((tx) => tx.working(b.sectionId))
+    s.clock.pass(MIN)
+    expect(await b.save({ words: MINE })).toMatchObject({ stored: true })
+    expect(await s.store.transaction((tx) => tx.working(b.sectionId))).toEqual(once)
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('an earlier try of the same page, refused but landed, is no other words', async () => {
+    const s = setup()
+    const b = await book(s)
+    // The page was told this one failed.
+    await b.save({ words: MINE })
+    const before = (await b.versions()).length
+    const next = `${MINE} And on.`
+    const saved = await b.save({ words: next }, { from: [{ words: START, title: 'One' }, { words: MINE, title: 'One' }] })
+    expect(saved).toMatchObject({ stored: true })
+    expect(saved.kept).toBeUndefined()
+    expect(await b.text()).toBe(next)
+    expect((await b.versions()).length).toBe(before)
+  })
+
+  it('a try the page has replaced since writes nothing, and is not kept', async () => {
+    const s = setup()
+    const b = await book(s)
+    const next = `${MINE} And on.`
+    await b.save({ words: next })
+    await b.elsewhere(THEIRS)
+    const before = await b.versions()
+    expect(await b.late({ words: MINE }, { replaced: () => true })).toMatchObject({ stored: false })
+    expect(await b.text()).toBe(THEIRS)
+    expect(await b.versions()).toEqual(before)
+  })
+})
+
+describe('a late save that finds other words stored', () => {
+  it('changes nothing on the page, and its words are a kept moment with their own title', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS, 'One, renamed')
+    const saved = await b.late({ words: MINE, title: 'One, as typed' }, { pages: { screen: 'phone', count: 9 }, name: 'A name typed there' })
+    expect(saved).toMatchObject({ stored: false, kept: 'words' })
+    expect(await b.text()).toBe(THEIRS)
+    const piece = (await storedPiece(s.deps, b.piece.id))!
+    expect(piece).toEqual(saved.piece)
+    expect(piece.sections[0]!.title).toBe('One, renamed')
+    expect(piece.title).toBe('')
+    expect(piece.pages?.phone?.[b.sectionId]).toBeUndefined()
+    expect(await b.kept()).toEqual([{ content: MINE, title: 'One, as typed' }])
+  })
+
+  it('the text and the outline are still the newest after it', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS, 'One, renamed')
+    await b.late({ words: MINE })
+    expect((await b.moments()).map((m) => [m.content, m.title])).toEqual([
+      [START, 'One'],
+      [MINE, 'One'],
+      [THEIRS, 'One, renamed'],
+    ])
+    // Nothing more to write: the next moment finds the history whole.
+    expect(await takeMoment(s.deps, b.piece.id)).toBe(0)
+  })
+
+  it('also when the clock was set back', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS, 'One, renamed')
+    await takeMoment(s.deps, b.piece.id)
+    s.clock.set(2 * DAY)
+    await b.late({ words: MINE })
+    expect((await b.moments()).map((m) => [m.content, m.title])).toEqual([
+      [START, 'One'],
+      [THEIRS, 'One, renamed'],
+      [MINE, 'One'],
+      [THEIRS, 'One, renamed'],
+    ])
+    const at = (await b.moments()).map((m) => m.at)
+    expect(at).toEqual([...at].sort((a, c) => a - c))
+    expect(new Set(at).size).toBe(at.length)
+  })
+
+  it('the kept moment can be brought back', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    await b.late({ words: MINE })
+    const moment = (await b.moments()).find((m) => m.kept)!
+    await bringBack(s.deps, b.piece.id, { sectionId: b.sectionId, at: moment.at, content: moment.content, writes: () => true })
+    expect(await b.text()).toBe(MINE)
+  })
+
+  it('survives thinning at any age, with its title', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS, 'One, renamed')
+    await b.late({ words: MINE, title: 'One, as typed' })
+    for (const age of [2 * 3_600_000, 3 * DAY, 60 * DAY, 800 * DAY]) {
+      s.clock.set(10 * DAY + age)
+      await b.elsewhere(`${THEIRS} ${age}`, `Renamed at ${age}`)
+      await takeMoment(s.deps, b.piece.id)
+      await thin(s.deps)
+      expect(await b.kept()).toEqual([{ content: MINE, title: 'One, as typed' }])
+    }
+  })
+
+  it('is in the export', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    await b.late({ words: MINE })
+    const files = await exportAll(s.deps)
+    expect(files.filter((f) => f.path.includes('/history/') && f.text === MINE)).toHaveLength(1)
+  })
+
+  it('the same words are not kept twice, by a transaction run twice or a save tried again', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    await b.late({ words: MINE })
+    const once = await b.versions()
+    s.clock.pass(MIN)
+    expect(await b.late({ words: MINE })).toMatchObject({ stored: false, kept: 'words' })
+    expect(await b.versions()).toEqual(once)
+    expect(await b.text()).toBe(THEIRS)
+  })
+
+  it('words in an ordinary moment still get one that is never thinned', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    // START is the chapter's first moment, an ordinary one.
+    await b.late({ words: START })
+    expect(await b.kept()).toEqual([{ content: START, title: 'One' }])
+  })
+
+  it('with the same words and another title or subtitle, it is kept the same way', async () => {
+    const s = setup()
+    const b = await book(s)
+    await setSubtitle(s.deps, b.piece, 'A year by the sea')
+    await renameSection(s.deps, b.piece, b.sectionId, 'One, renamed')
+    expect(await b.late({ words: START, title: 'One, as typed', subtitle: '' }, { from: [{ words: START, title: 'One', subtitle: '' }] })).toMatchObject({
+      stored: false,
+      kept: 'titles',
+    })
+    const piece = (await storedPiece(s.deps, b.piece.id))!
+    expect([piece.sections[0]!.title, piece.subtitle]).toEqual(['One, renamed', 'A year by the sea'])
+    expect(await b.kept()).toEqual([{ content: START, title: 'One, as typed' }])
+    expect((await b.moments()).at(-1)).toMatchObject({ content: START, title: 'One, renamed' })
+  })
+
+  it('does not put back a removed chapter: its words are a kept moment of the chapter that left', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    expect(await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })).toBeDefined()
+    const without = (await storedPiece(s.deps, b.piece.id))!
+    const left = await s.store.transaction((tx) => tx.working(b.sectionId))
+    s.clock.pass(MIN)
+    expect(await b.late({ words: MINE })).toMatchObject({ stored: false, kept: 'words' })
+    const piece = (await storedPiece(s.deps, b.piece.id))!
+    expect(piece.sections).toEqual(without.sections)
+    expect((await b.kept()).map((m) => m.content)).toEqual([MINE])
+    // Its copy stays as the removal left it: words put aside for it earlier are still older.
+    expect(await s.store.transaction((tx) => tx.working(b.sectionId))).toMatchObject({ content: left!.content, updatedAt: left!.updatedAt })
+  })
+
+  it('nor does the open page of a chapter that left the book', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    expect(await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })).toBeDefined()
+    expect(await b.save({ words: MINE })).toMatchObject({ stored: false, kept: 'words' })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['Two'])
+  })
+
+  it('does not bring back a piece put away', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    await putAway(s.deps, b.piece.id)
+    await b.late({ words: MINE })
+    expect((await storedPiece(s.deps, b.piece.id))!.putAwayAt).toBeDefined()
+    expect(await b.text()).toBe(THEIRS)
+  })
+
+  it('does not go over what a bring back wrote', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    await takeMoment(s.deps, b.piece.id)
+    const first = (await b.moments())[0]!
+    await bringBack(s.deps, b.piece.id, { sectionId: b.sectionId, at: first.at, content: first.content, writes: () => true })
+    await b.late({ words: MINE }, { from: [{ words: THEIRS, title: 'One' }] })
+    expect(await b.text()).toBe(START)
+    expect((await b.kept()).map((m) => m.content)).toContain(MINE)
+  })
+
+  it('does not go over what a split wrote, or a rejoin', async () => {
+    const s = setup()
+    const b = await book(s)
+    const whole = `${START} The gulls.`
+    await b.elsewhere(whole)
+    await startChapterAt(s.deps, b.piece.id, { sectionId: b.sectionId, whole, before: START, after: ' The gulls.', title: '', newSectionId: 'new' })
+    await b.late({ words: `${whole} Typed late.` }, { from: [{ words: whole, title: 'One' }] })
+    expect(await b.text()).toBe(START)
+    expect(await b.text('new')).toBe(' The gulls.')
+    const piece = (await storedPiece(s.deps, b.piece.id))!
+    const draft: Piece = { ...piece }
+    await rejoinChapter(s.deps, b.piece.id, { sectionId: 'new', into: b.sectionId, whole: ' The gulls.', seam: { front: 'apart', ending: START, raw: false, escaped: false } })
+    const joined = await b.text()
+    await savePage(s.deps, { draft, sectionId: 'new', holds: { words: ' The gulls. Typed late.', title: '' }, from: [{ words: ' The gulls.', title: '' }], open: () => false })
+    expect(await b.text()).toBe(joined)
+    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.sectionId)).toEqual([b.sectionId, b.second])
+    expect((await b.kept('new')).map((m) => m.content)).toEqual([' The gulls. Typed late.'])
+  })
+})
+
+describe('the open page of the window that holds the piece, finding other words stored', () => {
+  it('keeps its own as the text, and the stored ones become a kept moment with their titles', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS, 'One, renamed')
+    const saved = await b.save({ words: MINE, title: 'One, as typed' }, { pages: { screen: 'desktop', count: 2 } })
+    expect(saved).toMatchObject({ stored: true, kept: 'words' })
+    expect(await b.text()).toBe(MINE)
+    const piece = (await storedPiece(s.deps, b.piece.id))!
+    expect(piece.sections[0]!.title).toBe('One, as typed')
+    expect(piece.pages?.desktop?.[b.sectionId]).toBe(2)
+    expect(await b.kept()).toEqual([{ content: THEIRS, title: 'One, renamed' }])
+    expect((await b.moments()).map((m) => [m.content, m.title])).toEqual([
+      [START, 'One'],
+      [THEIRS, 'One, renamed'],
+      [MINE, 'One, as typed'],
+    ])
+  })
+
+  it('whether the lock is its own is asked inside the transaction', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    let holds = true
+    const saving = b.save({ words: MINE }, { open: () => holds })
+    holds = false
+    await saving
+    expect(await b.text()).toBe(THEIRS)
+  })
+
+  it('stored words already kept are not kept again', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    await takeMoment(s.deps, b.piece.id, { kept: true })
+    const before = (await b.versions()).length
+    await b.save({ words: MINE })
+    expect(await b.text()).toBe(MINE)
+    expect((await b.versions()).length).toBe(before)
+  })
+})

@@ -61,7 +61,7 @@ export function write(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece, section
 }
 
 /** A piece stored by its name alone: a journal's open day still waits for its first words. */
-const firstStored = (draft: Piece): Piece => (draft.kind === 'journal' ? { ...draft, sections: [] } : draft)
+export const firstStored = (draft: Piece): Piece => (draft.kind === 'journal' ? { ...draft, sections: [] } : draft)
 
 /** Saves the piece's title like a working copy; the next moment keeps it in an outline version. */
 export function rename(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece, title: string): Promise<void> {
@@ -307,12 +307,13 @@ export function takeMoment(deps: Deps, pieceId: string, opts: { kept?: boolean }
 /**
  * One moment inside a transaction already running (`takeMoment` is this alone). `beforeBringBack` names the section
  * about to be replaced: its version is written even if nothing changed, and marked, like `kept` but for it alone.
+ * `keepSection` names one whose words are kept beside others (0020): written and marked `kept`, for it alone.
  */
 export async function momentIn(
   tx: Tx,
   deps: Pick<Deps, 'clock' | 'ids'>,
   pieceId: string,
-  opts: { kept?: boolean; beforeBringBack?: string } = {},
+  opts: { kept?: boolean; beforeBringBack?: string; keepSection?: string } = {},
 ): Promise<number> {
   const piece = await tx.piece(pieceId)
   if (!piece) return 0
@@ -325,7 +326,8 @@ export async function momentIn(
     const parent = working.baseVersionId ? await tx.version(working.baseVersionId) : undefined
     if (parent) at = Math.max(at, parent.createdAt + 1)
     const unchanged = parent ? parent.content === working.content : working.content === ''
-    if (!unchanged || (opts.kept && parent) || (opts.beforeBringBack === working.sectionId && parent)) changes.push({ working, parent })
+    const asked = opts.keepSection === working.sectionId || ((opts.kept || opts.beforeBringBack === working.sectionId) && parent)
+    if (!unchanged || asked) changes.push({ working, parent })
   }
   const outline = piece.outlineId ? await tx.outline(piece.outlineId) : undefined
   const outlineChanged =
@@ -343,7 +345,7 @@ export async function momentIn(
       seq: (parent?.seq ?? 0) + 1,
       createdAt: at,
       content: working.content,
-      ...(opts.kept ? { kept: true } : {}),
+      ...(opts.kept || opts.keepSection === working.sectionId ? { kept: true } : {}),
       ...(opts.beforeBringBack === working.sectionId ? { beforeBringBack: true } : {}),
     }
     await tx.putVersion(version)
@@ -706,7 +708,7 @@ export function outlineAt(outlines: Outline[], at: number): Outline | undefined 
  * The stored sections, with this one added from the draft if it is new: journal days in date order,
  * anything else where the draft has it, before the next section that is stored, else at the end.
  */
-function joined(stored: Piece, draft: Piece, sectionId: string): Piece['sections'] {
+export function joined(stored: Piece, draft: Piece, sectionId: string): Piece['sections'] {
   const known = (id: string): boolean => stored.sections.some((s) => s.sectionId === id)
   if (known(sectionId)) return stored.sections
   const at = draft.sections.findIndex((s) => s.sectionId === sectionId)
