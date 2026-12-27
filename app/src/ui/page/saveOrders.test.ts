@@ -1257,7 +1257,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     let settledSlowly = 0
     let named = 0
     for (let seed = 1; seed <= 600; seed++) {
-      const run = await play(seed, 60)
+      const run = await play(seed, 70)
       const failed = run.wrong.length + run.lost.length > 0
       expect({ seed, wrong: run.wrong, lost: run.lost, ...(failed ? { told: run.told } : {}) }).toEqual({ seed, wrong: [], lost: [] })
       saves += run.saves
