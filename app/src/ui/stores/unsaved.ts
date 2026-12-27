@@ -235,7 +235,7 @@ export const unsaved = {
   },
   /**
    * Whether the library says these words cannot be saved: their page was told so, or settling them was refused
-   * here, or the version before left them. Never an entry in the ordinary second before its save lands.
+   * here, or the version before left them, or they are odd. Never an entry in the ordinary second before its save lands.
    */
   said: (u: Unsaved): boolean => (u.refused === true || u.from === undefined || u.odd === true || failed.has(markOf(u))) && !copied.has(markOf(u)),
   /** The piece has a newer name than any typed on its page and waiting here: only the words, and its chapters' titles, still wait. */
