@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Piece, Place } from '../../domain/model'
@@ -22,6 +22,7 @@ import { settleAside } from '../app/settle'
 import { closingAfter, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
+import { toSay } from '../stores/toSay'
 import { copyOf, unsaved } from '../stores/unsaved'
 import { fillTitleFields, startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
@@ -54,6 +55,7 @@ async function openBook() {
     readOnly: false,
     failed: false,
     place: undefined as Place | undefined,
+    heard: undefined as ((failed: boolean) => void) | undefined,
   }
   const saving = createSaving({
     deps,
@@ -67,6 +69,7 @@ async function openBook() {
     onStored: () => {},
     onFailed: (failed) => {
       page.failed = failed
+      page.heard?.(failed)
     },
     closing: () => Promise.resolve(),
   })
@@ -76,9 +79,12 @@ async function openBook() {
   return { deps, store, piece, sectionId, page, saving, split, texts }
 }
 
+// Time passes as it does, but on timers that end with the test: a page left open would else put its words aside, a
+// second or five later, in the middle of another test.
+beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }))
 afterEach(() => {
-  forgetAside()
   vi.useRealTimers()
+  forgetAside()
 })
 
 describe('a day of a journal, stored only by its first words', () => {
@@ -944,9 +950,13 @@ describe('a name given elsewhere while the page is open', () => {
   it('typed here, refused though it had landed, and typed back: the one typed last is stored', async () => {
     vi.useFakeTimers()
     const { deps, store, piece, page, saving } = await openBook()
-    await rename(deps, piece, 'Tried')
     page.held = { ...page.held, bookTitle: 'Tried' }
-    store.failNext(new Error('full'))
+    const { transaction } = store
+    store.transaction = async (fn) => {
+      store.transaction = transaction
+      await transaction(fn)
+      throw new Error('full')
+    }
     saving.touch()
     await vi.advanceTimersByTimeAsync(1100)
     page.held = { ...page.held, bookTitle: '' }
@@ -1021,7 +1031,8 @@ describe('a name given elsewhere while the page is open', () => {
     const { deps, piece, page, saving } = await openBook()
     names.keep(piece, 'Given')
     // A step of the typing takes its place, and the library stores that.
-    expect(names.typed(piece.id, 'Typed')).toBe(true)
+    names.typed(piece.id, 'Typed')
+    expect(names.get(piece.id)?.title).toBe('Typed')
     page.held = { ...page.held, bookTitle: 'Typed' }
     saving.nameTyped('Typed')
     saving.touch()
@@ -1185,10 +1196,7 @@ describe('what a page types', () => {
     expect(unsaved.all()).toEqual([])
   })
 
-  it.each([
-    ['never lands', false],
-    ['had landed', true],
-  ])('while a save hangs is put aside too, a second later; the window dies, the hung save %s, and the last words are the text', async (_, landed) => {
+  it('while a save hangs is put aside too, a second later; the window dies, and the last words are the text', async () => {
     vi.useFakeTimers()
     const b = await openBook()
     const save = hang(b.store)
@@ -1197,11 +1205,11 @@ describe('what a page types', () => {
     typed(b, `${WHOLE} First. And on.`)
     expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} First.`])
     await vi.advanceTimersByTimeAsync(1000)
-    // It says the hung save may be what is stored.
-    expect(unsaved.all()).toMatchObject([{ markdown: `${WHOLE} First. And on.`, from: [{ print: printOf(WHOLE) }, { print: printOf(`${WHOLE} First.`) }] }])
+    // The hung save has stored nothing, and would store what the page holds by then: only what was there may be stored.
+    expect(unsaved.all()).toMatchObject([{ markdown: `${WHOLE} First. And on.`, from: [{ print: printOf(WHOLE) }] }])
+    expect(unsaved.all()[0]!.from).toHaveLength(1)
 
     const deps = { ...b.deps, store: save.through }
-    if (landed) await write(deps, b.piece, b.sectionId, `${WHOLE} First.`)
     // The window is gone, and the app is launched again.
     unsaved.closed(unsaved.all()[0]!.page!)
     void settleAside({ deps, lock })
@@ -1211,22 +1219,52 @@ describe('what a page types', () => {
     expect(unsaved.all()).toEqual([])
   })
 
-  it('typed while a save hangs stays put aside when that save lands: the entry holds words the save did not store', async () => {
+  it('while a save hangs is stored by that save, when it lands: also on a page closed since', async () => {
     vi.useFakeTimers()
     const b = await openBook()
     const save = hang(b.store)
     typed(b, `${WHOLE} First.`)
     await vi.advanceTimersByTimeAsync(1000)
     typed(b, `${WHOLE} First. And on.`)
-    // The page closes, and its last save waits behind the one that hangs.
     void b.saving.close().catch(() => {})
     expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} First. And on.`])
-    // The first lands, and the last hangs in its turn, for good.
+    // The first lands, and whatever the page asks next hangs in its turn, for good.
     save.land()
     const next = hang(b.store)
     await vi.advanceTimersByTimeAsync(5000)
-    expect((await openPiece({ ...b.deps, store: next.through }, b.piece.id))!.sections.map((c) => c.content)).toEqual([`${WHOLE} First.`])
+    expect((await openPiece({ ...b.deps, store: next.through }, b.piece.id))!.sections.map((c) => c.content)).toEqual([`${WHOLE} First. And on.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('once the store has got to a save stays put aside when that save lands, which stored older words; and says those may be stored', async () => {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const { transaction } = b.store
+    let answer = (): void => {}
+    b.store.transaction = async (fn) => {
+      const saved = await transaction(fn)
+      await new Promise<void>((go) => {
+        answer = go
+      })
+      return saved
+    }
+    typed(b, `${WHOLE} First.`)
+    await vi.advanceTimersByTimeAsync(1000)
+    typed(b, `${WHOLE} First. And on.`)
+    await vi.advanceTimersByTimeAsync(1000)
+    const waits = [{ markdown: `${WHOLE} First. And on.`, from: [{ print: printOf(WHOLE) }, { print: printOf(`${WHOLE} First.`) }] }]
+    expect(unsaved.all()).toMatchObject(waits)
+    b.store.transaction = () => new Promise(() => {})
+    answer()
+    await vi.advanceTimersByTimeAsync(100)
     expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} First. And on.`])
+    // The window dies: it was written from what is stored.
+    unsaved.closed(unsaved.all()[0]!.page!)
+    void settleAside({ deps: { ...b.deps, store: { transaction } }, lock })
+    await vi.advanceTimersByTimeAsync(100)
+    const deps = { ...b.deps, store: { transaction } }
+    expect((await openPiece(deps, b.piece.id))!.sections.map((c) => c.content)).toEqual([`${WHOLE} First. And on.`])
+    expect((await momentsOf(deps, b.piece.id, b.sectionId)).filter((m) => m.kept)).toEqual([])
   })
 
   it('is stored by its last save as the page held it when it closed, though its fields are gone by then', async () => {
@@ -1336,6 +1374,758 @@ describe('what a page types', () => {
     await b.saving.flush()
     expect(unsaved.all()).toEqual([])
     expect(await b.texts()).toEqual([WHOLE])
+  })
+})
+
+describe('a save that is stuck', () => {
+  /** A book whose page's transactions wait, each until it is let go, while `hanging`. `through`: the store past that. */
+  async function openStuck() {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const { transaction } = b.store
+    const waiting: { go(): void; refuse(): void }[] = []
+    const gate = { hanging: true }
+    b.store.transaction = (fn) =>
+      gate.hanging
+        ? new Promise<void>((go, no) => waiting.push({ go, refuse: () => no(new Error('The disk is full.')) })).then(() => transaction(fn))
+        : transaction(fn)
+    const deps = { ...b.deps, store: { transaction } as Store }
+    const later = async (ms: number): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms))
+    return {
+      ...b,
+      gate,
+      waiting,
+      through: deps,
+      later,
+      type(more: Partial<Held>): void {
+        b.page.held = { ...b.page.held, ...more }
+        b.saving.touch()
+      },
+      async let(which: number, how: 'go' | 'refuse' = 'go'): Promise<void> {
+        waiting[which]![how]()
+        await later(0)
+      },
+      text: async () => (await openPiece(deps, b.piece.id))!.sections.find((c) => c.sectionId === b.sectionId)!.content,
+      kept: async () => (await momentsOf(deps, b.piece.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content),
+      moments: async () => (await momentsOf(deps, b.piece.id, b.sectionId)).map((m) => m.content),
+    }
+  }
+  const FIRST = `${WHOLE} First.`
+  const MORE = `${FIRST} And on.`
+
+  it('is said after 5 seconds, not before, and its words are then said in the library too', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(1000 + 4900)
+    expect(b.waiting).toHaveLength(1)
+    expect(b.page.failed).toBe(false)
+    expect(unsaved.all().map(unsaved.said)).toEqual([false])
+    await b.later(200)
+    expect(b.page.failed).toBe(true)
+    expect(unsaved.all().map(unsaved.said)).toEqual([true])
+  })
+
+  it('that lands within 5 seconds says nothing', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(1000 + 4900)
+    await b.let(0)
+    await b.later(60_000)
+    expect(b.page.failed).toBe(false)
+    expect(await b.text()).toBe(FIRST)
+  })
+
+  it('is not waited for: the page tries again, and again, and the line goes when one of them lands', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(60_000)
+    expect(b.waiting.length).toBeGreaterThan(3)
+    expect(b.page.failed).toBe(true)
+    b.gate.hanging = false
+    await b.later(60_000)
+    expect(b.page.failed).toBe(false)
+    expect(await b.text()).toBe(FIRST)
+    expect(unsaved.all()).toEqual([])
+    // Those stuck land at last, in any order: nothing changes, and no moment is made of them.
+    const before = await b.moments()
+    for (const which of b.waiting.keys()) await b.let(b.waiting.length - 1 - which)
+    await b.later(30_000)
+    expect(await b.text()).toBe(FIRST)
+    expect(await b.moments()).toEqual(before)
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('landing after a newer try did writes nothing, and keeps no moment', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(7000)
+    b.type({ markdown: MORE })
+    b.gate.hanging = false
+    await b.later(6000)
+    expect(await b.text()).toBe(MORE)
+    const before = await b.moments()
+    await b.let(0)
+    expect(await b.text()).toBe(MORE)
+    expect(await b.moments()).toEqual(before)
+    expect(await b.kept()).toEqual([])
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('stuck alone, it holds up nothing: once a newer one has landed, words are stored a second after typing again', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(7000)
+    b.gate.hanging = false
+    await b.later(6000)
+    expect(await b.text()).toBe(FIRST)
+    b.type({ markdown: MORE })
+    await b.later(1100)
+    expect(await b.text()).toBe(MORE)
+    await b.let(0)
+    expect(await b.text()).toBe(MORE)
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('landing after a newer try that landed and was reported refused changes nothing, and that is no other text to it', async () => {
+    const b = await openStuck()
+    const { transaction } = b.through.store
+    b.type({ markdown: FIRST })
+    await b.later(7000)
+    // The next lands, and the page is told it was refused.
+    b.store.transaction = async (fn) => {
+      await transaction(fn)
+      throw new DOMException('The disk is full.', 'QuotaExceededError')
+    }
+    b.type({ markdown: MORE })
+    await b.later(5500)
+    expect(await b.text()).toBe(MORE)
+    expect(b.page.failed).toBe(true)
+    b.store.transaction = transaction
+    await b.let(0)
+    expect(await b.text()).toBe(MORE)
+    expect(b.page.failed).toBe(false)
+    await b.later(30_000)
+    expect(await b.text()).toBe(MORE)
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('stores the newest words when it lands, not those it was asked with, and the line goes', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(6500)
+    b.type({ markdown: MORE })
+    await b.let(0)
+    expect(await b.text()).toBe(MORE)
+    expect(b.page.failed).toBe(false)
+    expect(unsaved.all()).toEqual([])
+    await b.later(60_000)
+    expect(await b.kept()).toEqual([])
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('that stored older words when the store got to it leaves the line, which goes with the newest: they are tried at once', async () => {
+    const b = await openStuck()
+    const { transaction } = b.through.store
+    let answer = (): void => {}
+    b.store.transaction = async (fn) => {
+      const saved = await transaction(fn)
+      await new Promise<void>((go) => {
+        answer = go
+      })
+      return saved
+    }
+    b.type({ markdown: FIRST })
+    await b.later(6500)
+    expect(b.page.failed).toBe(true)
+    b.type({ markdown: MORE })
+    b.store.transaction = transaction
+    answer()
+    await b.later(0)
+    expect(await b.text()).toBe(FIRST)
+    expect(b.page.failed).toBe(true)
+    await b.later(1100)
+    expect(await b.text()).toBe(MORE)
+    expect(b.page.failed).toBe(false)
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('landing with the newest words, the line goes, and a try of the same words still stuck brings it back no more', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(14_000)
+    expect(b.waiting).toHaveLength(2)
+    await b.let(0)
+    expect(await b.text()).toBe(FIRST)
+    expect(b.page.failed).toBe(false)
+    await b.later(60_000)
+    expect(b.page.failed).toBe(false)
+    expect(unsaved.all()).toEqual([])
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('and others with it land in any order: the newest words are the text from the first on, and none is a conflict', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(30_000)
+    expect(b.waiting).toHaveLength(3)
+    b.type({ markdown: MORE })
+    await b.let(1)
+    expect(await b.text()).toBe(MORE)
+    b.type({ markdown: `${MORE} And on.` })
+    await b.let(0)
+    expect(await b.text()).toBe(`${MORE} And on.`)
+    await b.let(2)
+    expect(await b.text()).toBe(`${MORE} And on.`)
+    expect(await b.kept()).toEqual([])
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('and others with it, after another window took the piece and wrote: they leave one kept moment, of the last words (F2)', async () => {
+    const b = await openStuck()
+    for (let i = 1; i <= 24; i++) {
+      b.type({ markdown: `${WHOLE} ${i}.` })
+      await b.later(5000)
+    }
+    b.page.readOnly = true
+    await write(b.through, b.piece, b.sectionId, 'From the other window.')
+    const all = b.waiting.length
+    expect(all).toBeGreaterThan(1)
+    for (let i = 0; i < all; i++) await b.let(i)
+    await b.later(120_000)
+    expect(await b.text()).toBe('From the other window.')
+    expect(await b.kept()).toEqual([`${WHOLE} 24.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it.each([
+    ['nobody types', false],
+    ['the writer types on', true],
+  ])('for an hour is tried ever further apart, and holds no copy of the text for each try, while %s (F3)', async (_, typing) => {
+    const b = await openStuck()
+    for (let s = 0; s < 3600; s += 5) {
+      if (typing || s === 0) b.type({ markdown: `${WHOLE} ${s}.` })
+      await b.later(5000)
+    }
+    expect(b.waiting.length).toBeGreaterThan(20)
+    expect(b.waiting.length).toBeLessThan(70)
+    expect(b.page.failed).toBe(true)
+    // What is put aside says what it was written from: not every text typed in that hour.
+    expect(unsaved.all()[0]!.from!.length).toBeLessThan(3)
+    const last = b.page.held.markdown
+    b.gate.hanging = false
+    await b.let(0)
+    expect(await b.text()).toBe(last)
+    for (let i = 1; i < b.waiting.length; i++) await b.let(i)
+    await b.later(120_000)
+    expect(await b.text()).toBe(last)
+    expect(await b.kept()).toEqual([])
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('whose answer comes after a newer one’s does not have the page believe older words are stored (F4)', async () => {
+    const b = await openStuck()
+    const { transaction } = b.through.store
+    const answers: (() => void)[] = []
+    // Each lands at once, and its answer waits.
+    b.store.transaction = async (fn) => {
+      const answer = await transaction(fn)
+      await new Promise<void>((go) => answers.push(go))
+      return answer
+    }
+    b.type({ markdown: FIRST })
+    await b.later(6500)
+    b.type({ markdown: MORE })
+    await b.later(12_000)
+    expect(await b.text()).toBe(MORE)
+    expect(answers.length).toBeGreaterThan(1)
+    answers[1]!()
+    await b.later(0)
+    answers[0]!()
+    await b.later(0)
+    b.store.transaction = transaction
+    b.type({ markdown: `${MORE} And on.` })
+    await b.later(2000)
+    expect(await b.text()).toBe(`${MORE} And on.`)
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('only because the window slept is not said: its answer is there as the window wakes (F5)', async () => {
+    const b = await openStuck()
+    const said: boolean[] = []
+    b.page.heard = (failed) => void said.push(failed)
+    b.type({ markdown: FIRST })
+    await b.later(2000)
+    // Asleep for a minute: the timer that was due fires first, and the answer comes right after.
+    vi.setSystemTime(Date.now() + 60_000)
+    await b.later(4001)
+    await b.let(0)
+    await b.later(10_000)
+    expect(said).toEqual([])
+    expect(await b.text()).toBe(FIRST)
+  })
+
+  it.each([
+    ['before the store gets to it', 'before'],
+    ['once it is written', 'after'],
+  ])('no more than others, each save taking 12 seconds %s: they never pile up, and words typed without a pause are stored all along (F6)', async (_, when) => {
+    const b = await openStuck()
+    const { transaction } = b.through.store
+    let under = 0
+    let most = 0
+    let queue: Promise<unknown> = Promise.resolve()
+    b.store.transaction = (fn) => {
+      most = Math.max(most, ++under)
+      const slow = () => new Promise((r) => setTimeout(r, 12_000))
+      const run = queue.then(async () => {
+        if (when === 'before') await slow()
+        const answer = await transaction(fn)
+        if (when === 'after') await slow()
+        return answer
+      })
+      queue = run.catch(() => {})
+      return run.finally(() => under--)
+    }
+    const stored = new Set<string>()
+    for (let i = 1; i <= 600; i++) {
+      b.type({ markdown: `${WHOLE} ${i}` })
+      await b.later(500)
+      stored.add(await b.text())
+    }
+    expect(stored.size).toBeGreaterThan(12)
+    expect(most).toBeLessThan(4)
+    await b.later(120_000)
+    expect(await b.text()).toBe(`${WHOLE} 600`)
+    expect(await b.kept()).toEqual([])
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('and never ends does not hold up a closed page whose words are stored since (S1)', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(7000)
+    b.gate.hanging = false
+    await b.later(10_000)
+    expect(await b.text()).toBe(FIRST)
+    let closed = false
+    void b.saving.close().then(() => {
+      closed = true
+    })
+    await b.later(1000)
+    expect(closed).toBe(true)
+    // It lands long after, and writes nothing over what came since.
+    await write(b.through, b.piece, b.sectionId, 'Written since.')
+    await b.let(0)
+    expect(await b.text()).toBe('Written since.')
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('is said again for words typed once the line has gone, 5 seconds after they began to wait behind one that is still stuck', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(180_000)
+    // One lands, with all there is, and the line goes. The rest are still stuck.
+    await b.let(0)
+    expect(b.page.failed).toBe(false)
+    b.type({ markdown: MORE })
+    await b.later(5500)
+    expect(b.page.failed).toBe(false)
+    await b.later(1000)
+    expect(b.page.failed).toBe(true)
+    expect(unsaved.all().map((u) => [u.markdown, unsaved.said(u)])).toEqual([[MORE, true]])
+    await b.let(1)
+    expect(b.page.failed).toBe(false)
+    expect(await b.text()).toBe(MORE)
+  })
+
+  it('with another behind it, that stored older words: the newest are tried again beside both, with nothing typed', async () => {
+    const b = await openStuck()
+    const { transaction } = b.through.store
+    const hangs = b.store.transaction
+    let answer = (): void => {}
+    b.store.transaction = async (fn) => {
+      const saved = await transaction(fn)
+      await new Promise<void>((go) => {
+        answer = go
+      })
+      return saved
+    }
+    b.type({ markdown: FIRST })
+    await b.later(6500)
+    b.store.transaction = hangs
+    b.type({ markdown: MORE })
+    await b.later(11_500)
+    expect(b.waiting).toHaveLength(1)
+    answer()
+    await b.later(0)
+    expect(b.page.failed).toBe(true)
+    b.gate.hanging = false
+    await b.later(10_000)
+    expect(await b.text()).toBe(MORE)
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('and has the next try far off does not keep the writer waiting who asks for one: a tab hidden, or a moment kept', async () => {
+    for (const ask of ['flush', 'keep'] as const) {
+      const b = await openStuck()
+      b.type({ markdown: FIRST })
+      await b.later(120_000)
+      const before = b.waiting.length
+      void b.saving[ask]()
+      await b.later(0)
+      expect(b.waiting.length).toBe(before + 1)
+      vi.useRealTimers()
+    }
+  })
+
+  it('that stored older words leaves the newer ones to be put aside as the tab closes', async () => {
+    const b = await openStuck()
+    const { transaction } = b.through.store
+    let answer = (): void => {}
+    b.store.transaction = async (fn) => {
+      const saved = await transaction(fn)
+      await new Promise<void>((go) => {
+        answer = go
+      })
+      return saved
+    }
+    b.type({ markdown: FIRST })
+    await b.later(6500)
+    b.type({ markdown: MORE })
+    answer()
+    await b.later(0)
+    b.saving.journal()
+    expect(unsaved.all().map((u) => u.markdown)).toEqual([MORE])
+  })
+
+  it('after the page stored its words once more for others settled, takes the line away as it lands, like any', async () => {
+    const b = await openStuck()
+    unsaved.put('elsewhere', {
+      piece: b.piece,
+      pieceId: b.piece.id,
+      sectionId: b.sectionId,
+      name: 'x.md',
+      markdown: `${WHOLE} Typed elsewhere.`,
+      title: null,
+      titles: {},
+      from: [{ print: printOf(WHOLE) }],
+    })
+    const settle = () => settleAside({ deps: b.through, lock, holds: () => true }, [b.sectionId])
+    b.gate.hanging = false
+    expect(await b.saving.reshape(async () => undefined, settle)).toBe(false)
+    b.gate.hanging = true
+    b.type({ markdown: MORE })
+    await b.later(6500)
+    expect(b.page.failed).toBe(true)
+    await b.let(0)
+    expect(b.page.failed).toBe(false)
+  })
+
+  it('landing after its page was split writes nothing over the new text, and keeps no moment', async () => {
+    const b = await openStuck()
+    b.type({ markdown: MORE })
+    await b.later(7000)
+    b.gate.hanging = false
+    await b.later(10_000)
+    expect(await b.text()).toBe(MORE)
+    expect(await b.saving.reshape((w) => b.split(w))).toBe(true)
+    const split = await b.texts()
+    // The page shows the first part by now.
+    b.page.held = { ...b.page.held, markdown: 'Something else on the page.' }
+    await b.let(0)
+    expect(await b.texts()).toEqual(split)
+    expect(await b.kept()).toEqual([])
+  })
+
+  describe('and the line that says both were kept', () => {
+    beforeEach(() => toSay.done(toSay.all()))
+    const notes = () => toSay.all().map((n) => n.what)
+
+    /** Its saves land at once from here on, and what each answers waits. */
+    function answersWait(b: Awaited<ReturnType<typeof openStuck>>) {
+      const answers: (() => void)[] = []
+      b.store.transaction = async (fn) => {
+        const answer = await b.through.store.transaction(fn)
+        await new Promise<void>((go) => answers.push(go))
+        return answer
+      }
+      return async (which: number) => {
+        answers[which]!()
+        await b.later(0)
+      }
+    }
+
+    it('is never brought up by the page’s own earlier tries, in whatever order they land and answer', async () => {
+      const b = await openStuck()
+      const answer = answersWait(b)
+      b.type({ markdown: FIRST })
+      await b.later(6500)
+      b.type({ markdown: MORE })
+      await b.later(12_000)
+      b.type({ markdown: `${MORE} And on.` })
+      await b.later(20_000)
+      await answer(1)
+      await answer(2)
+      await answer(0)
+      await b.later(60_000)
+      expect(await b.text()).toBe(`${MORE} And on.`)
+      expect(notes()).toEqual([])
+    })
+
+    it('is said when the try that wrote over other words answers after a newer one', async () => {
+      const b = await openStuck()
+      await write(b.through, b.piece, b.sectionId, 'From elsewhere.')
+      const answer = answersWait(b)
+      b.type({ markdown: FIRST })
+      await b.later(6500)
+      b.type({ markdown: MORE })
+      await b.later(12_000)
+      expect(await b.kept()).toEqual(['From elsewhere.'])
+      await answer(1)
+      await answer(0)
+      expect(notes()).toEqual(['kept'])
+    })
+
+    it.each([
+      ['as they landed', [0, 1]],
+      ['the other way round', [1, 0]],
+    ])('is said once for the same words, though several tries land that kept them, and answer %s', async (_, order) => {
+      const b = await openStuck()
+      const answers: (() => void)[] = []
+      const hangs = b.store.transaction
+      b.store.transaction = async (fn) => {
+        const answer = await hangs(fn)
+        await new Promise<void>((go) => answers.push(go))
+        return answer
+      }
+      b.type({ markdown: FIRST })
+      await b.later(13_000)
+      expect(b.waiting).toHaveLength(2)
+      b.page.readOnly = true
+      await write(b.through, b.piece, b.sectionId, 'From the other window.')
+      await b.let(0)
+      await b.let(1)
+      expect(answers).toHaveLength(2)
+      let said = 0
+      for (const which of order) {
+        answers[which]!()
+        await b.later(0)
+        said += notes().length
+        // A page says it.
+        toSay.done(toSay.all())
+      }
+      expect(said).toBe(1)
+      expect(await b.kept()).toEqual([FIRST])
+    })
+  })
+
+  it('puts its words aside under the name of the file they would make, for an entry damaged since (F14)', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST, title: 'The ferry', bookTitle: 'The harbour' })
+    await b.later(1000)
+    expect(unsaved.all()[0]!.name).toBe('The harbour, The ferry.md')
+    expect(copyOf({ ...unsaved.all()[0]!, odd: true }).name).toBe('The harbour, The ferry.md')
+  })
+
+  it('refused in the end, after a newer try landed, says nothing', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(7000)
+    b.gate.hanging = false
+    await b.later(10_000)
+    expect(b.page.failed).toBe(false)
+    await b.let(0, 'refuse')
+    await b.later(10_000)
+    expect(b.page.failed).toBe(false)
+    expect(await b.text()).toBe(FIRST)
+  })
+
+  it('on a page closed meanwhile counts as refused by the same 5 seconds, and the page is not done closing while it may still land', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(1000)
+    let closed = false
+    void b.saving.close().then(() => {
+      closed = true
+    })
+    await b.later(4900)
+    expect(unsaved.all().map(unsaved.said)).toEqual([false])
+    b.gate.hanging = false
+    await b.later(200)
+    expect(unsaved.all().map((u) => [u.markdown, unsaved.said(u)])).toEqual([[FIRST, true]])
+    await b.later(60_000)
+    expect(closed).toBe(false)
+    await b.let(0)
+    await b.later(1000)
+    expect(closed).toBe(true)
+    expect(await b.text()).toBe(FIRST)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('on a page closed meanwhile, whose words were settled since, puts them aside no second time', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(1000)
+    void b.saving.close()
+    void settleAside({ deps: b.through, lock })
+    await b.later(100)
+    expect(await b.text()).toBe(FIRST)
+    expect(unsaved.all()).toEqual([])
+    await b.later(10_000)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('landing after a split of the words stored since writes nothing', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST })
+    await b.later(14_000)
+    expect(b.waiting).toHaveLength(2)
+    // The older of two lands, with the newest words; the other is still stuck as the chapter is split.
+    await b.let(0)
+    b.gate.hanging = false
+    await b.later(5000)
+    const done = b.saving.reshape((whole) =>
+      startChapterAt(b.through, b.piece.id, {
+        sectionId: b.sectionId,
+        whole,
+        before: BEFORE,
+        after: whole.slice(BEFORE.length),
+        title: '',
+        newSectionId: 'new',
+      }),
+    )
+    await b.later(2000)
+    expect(await done).toBe(true)
+    await b.let(1)
+    await b.later(30_000)
+    expect(await b.text()).toBe(BEFORE)
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('carrying an older name does not end over one given elsewhere, on the page open or closed since', async () => {
+    for (const close of [false, true]) {
+      const b = await openStuck()
+      b.type({ bookTitle: 'Typed first' })
+      await b.later(7000)
+      b.page.held = { ...b.page.held, bookTitle: 'Given' }
+      b.gate.hanging = false
+      await rename(b.through, b.piece, 'Given')
+      b.saving.named('Given')
+      await b.later(1000)
+      if (close) void b.saving.close()
+      await b.let(0)
+      await b.later(20_000)
+      expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Given')
+      forgetAside()
+    }
+  })
+
+  it('stores the name typed last, with the words, whichever of several lands first', async () => {
+    for (const first of [0, 1]) {
+      const b = await openStuck()
+      const names = (title: string, markdown: string): void => {
+        b.saving.nameTyped(title)
+        b.type({ bookTitle: title, markdown })
+      }
+      names('Typed first', FIRST)
+      await b.later(12_000)
+      names('Typed last', MORE)
+      expect(b.waiting.length).toBeGreaterThan(1)
+      await b.let(first)
+      expect(await storedPiece(b.through, b.piece.id)).toMatchObject({ title: 'Typed last' })
+      expect(await b.text()).toBe(MORE)
+      await b.let(1 - first)
+      await b.later(20_000)
+      expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Typed last')
+      expect(await b.kept()).toEqual([])
+      forgetAside()
+    }
+  })
+
+  it.each(['closes', 'loses the piece'] as const)(
+    'landing late, leaves a name waiting that it was asked too early to store, though the page %s first',
+    async (how) => {
+      const b = await openStuck()
+      b.saving.nameTyped('Typed here')
+      b.type({ bookTitle: 'Typed here', markdown: FIRST })
+      await b.later(12_000)
+      expect(b.waiting).toHaveLength(2)
+      // From another page, and not heard of here: the second save finds it.
+      await rename(b.through, b.piece, 'From another page')
+      await b.let(1)
+      expect(unsaved.of(b.sectionId)).toMatchObject([{ bookTitle: 'Typed here', nameFrom: ['From another page'] }])
+      let closed: Promise<void> | undefined
+      if (how === 'closes') closed = b.saving.close()
+      else b.page.readOnly = true
+      await b.let(0)
+      expect(unsaved.of(b.sectionId)).toMatchObject([{ bookTitle: 'Typed here' }])
+      // Its last save, or whoever holds the piece now, stores it.
+      b.gate.hanging = false
+      for (const w of b.waiting.slice(2)) w.go()
+      await b.later(20_000)
+      await closed
+      if (how === 'loses the piece') {
+        unsaved.closed(unsaved.of(b.sectionId)[0]!.page!)
+        await settleAside({
+          deps: b.through,
+          lock: { hold: async () => ({ release() {}, lost: new Promise(() => {}) }), take: async () => ({ release() {}, lost: new Promise(() => {}) }) },
+          holds: () => true,
+        })
+      }
+      expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Typed here')
+      expect(unsaved.all()).toEqual([])
+      expect(await b.kept()).toEqual([])
+    },
+  )
+
+  it('that kept other words says so though its answer comes last, after the same words were stored again', async () => {
+    const b = await openStuck()
+    b.gate.hanging = false
+    const { transaction } = b.store
+    let answer = (): void => {}
+    b.store.transaction = async (fn) => {
+      b.store.transaction = transaction
+      const answered = await transaction(fn)
+      await new Promise<void>((go) => {
+        answer = go
+      })
+      return answered
+    }
+    await write(b.through, b.piece, b.sectionId, 'From another window.')
+    b.type({ markdown: FIRST })
+    await b.later(1000)
+    expect(await b.kept()).toEqual(['From another window.'])
+    for (const markdown of [MORE, FIRST]) {
+      b.type({ markdown })
+      await b.later(12_000)
+      expect(await b.text()).toBe(markdown)
+    }
+    expect(toSay.all()).toEqual([])
+    answer()
+    await b.later(0)
+    expect(toSay.all()).toMatchObject([{ sectionId: b.sectionId, what: 'kept' }])
+  })
+
+  it('goes over no name it had not heard of, however many are under way', async () => {
+    const b = await openStuck()
+    b.saving.nameTyped('Typed')
+    b.type({ bookTitle: 'Typed', markdown: FIRST })
+    await b.later(12_000)
+    expect(b.waiting.length).toBeGreaterThan(1)
+    // Given in another window, and not heard of here yet: each save asked before the page found it leaves it.
+    await rename(b.through, b.piece, 'Given')
+    await b.let(0)
+    expect(await b.text()).toBe(FIRST)
+    expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Given')
+    await b.let(1)
+    expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Given')
+    // Heard of now: it stays, whatever else is saved.
+    b.page.held = { ...b.page.held, bookTitle: 'Given' }
+    b.saving.named('Given')
+    b.gate.hanging = false
+    b.type({ markdown: MORE })
+    await b.later(20_000)
+    expect(await b.text()).toBe(MORE)
+    expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Given')
   })
 })
 

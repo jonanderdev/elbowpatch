@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { caretToEnd, lastPiece, openTools, pieceNamed, saved, savedName, write } from './helpers'
 import { type Run, readPdf } from './pdf'
+import { seedBook } from './seeded'
 
 // Browsers hyphenate differently, so these tests never expect the same line breaks from two of them.
 // Within one browser the same piece must make the same pages, whatever the screen: that is what is compared.
@@ -764,4 +765,33 @@ test.describe('when the PDF cannot be fetched', () => {
     await page.getByRole('button', { name: /PDF/ }).click()
     expect(savedName(await download)).toBe('Try again.pdf')
   })
+})
+
+test('when storage refuses to be read, both files hold the open chapter alone, and are called so', async ({ page }) => {
+  await seedBook(page, {
+    chapters: [
+      { title: 'Salt', text: SENTENCE.trim() },
+      { title: 'The ferry', text: 'Eleven boats went out.' },
+    ],
+    place: { chapter: 1, paragraph: 0 },
+  })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toContainText('Eleven boats')
+  await page.evaluate(() => {
+    IDBDatabase.prototype.transaction = () => {
+      throw new DOMException('The disk is full.', 'QuotaExceededError')
+    }
+  })
+  const { file, pdf } = await makePdf(page)
+  expect(savedName(file)).toBe('The harbour in winter, The ferry.pdf')
+  const text = pdf.pages.flatMap((p) => p.lines).join(' ')
+  expect(text).toContain('Eleven boats went out.')
+  expect(text).not.toContain('nobody asked why')
+  await expect(page.getByText('Saved as The harbour in winter, The ferry.pdf.').first()).toBeVisible()
+
+  await openExport(page)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Markdown/ }).click()
+  expect(savedName(await download)).toBe('The harbour in winter, The ferry.md')
+  await expect(page.getByText('Saved as The harbour in winter, The ferry.md.').first()).toBeVisible()
 })

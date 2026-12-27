@@ -53,11 +53,11 @@ export const toSay = {
    * - The save that wrote the kept moment says it, and so does a page that wrote over stored words, whenever they were kept.
    * - A save whose own words were kept already says it only if they were still waiting (`waited`: it ended their entry),
    *   for whoever kept them had then not come to say so.
-   * It is said on the day the save was for, if the journal lists that date under another id.
+   * It is said on the day the save was for, if the journal lists that date under another id. True if there is something to say.
    */
-  add(pieceId: string, saveOf: string, { stored, kept, back, already, day }: Omit<PageSaved, 'piece'>, waited: boolean): void {
+  add(pieceId: string, saveOf: string, { stored, kept, back, already, day }: Omit<PageSaved, 'piece'>, waited: boolean): boolean {
     const what = back ?? (kept === 'words' && (!already || stored || waited) ? 'kept' : undefined)
-    if (!what) return
+    if (!what) return false
     const sectionId = day ?? saveOf
     const key = `${PREFIX}${back ? 'back' : 'kept'}.${sectionId}`
     const raw = JSON.stringify({ pieceId, sectionId, what })
@@ -67,6 +67,7 @@ export const toSay = {
       memory.set(key, raw)
     }
     changed()
+    return true
   },
   /** A page has said these, or they are no longer so. */
   done(said: Pick<ToSay, 'key'>[]): void {

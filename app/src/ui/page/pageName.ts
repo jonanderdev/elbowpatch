@@ -54,7 +54,8 @@ export function pageName(opened: string): PageNames {
     trying(holds) {
       const name: PageName | undefined = changed(holds) ? { holds, from: from() } : undefined
       const givenThen = given
-      if (name) add(holds)
+      // The newest of them, though typed before: an earlier save heard of late then takes nothing of this one along.
+      if (name) maybe = [...maybe.filter((m) => m.title !== holds), { title: holds, at: ++count }]
       const countThen = count
       return {
         asked: () => (given === givenThen ? name : undefined),

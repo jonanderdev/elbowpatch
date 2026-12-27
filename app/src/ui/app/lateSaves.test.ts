@@ -2,10 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Kind } from '../../domain/model'
 import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
-// The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it should end
-// (docs/decisions/0020). `it.fails` marks what is not so yet, case 9: it goes red once the case is fixed, and
-// then loses its `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be
-// played is red too.
+// The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it ends now
+// that a save replaces only what it was written from (docs/decisions/0020). What happens is played in `beforeAll`, and
+// each test then looks at how it ended.
 
 const FIRST = `${START} Typed in the first window.`
 const MORE = `${FIRST} And typed on.`
@@ -139,7 +138,7 @@ describe('with nothing held, windows and pages take turns', () => {
     await app.later(100)
     expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, true])
 
-    expect(await other.saveCopy()).toEqual([{ name: 'New name.md', text: `# New name\n\n*New subtitle*\n\n## New title\n\n${FIRST}\n` }])
+    expect(await other.saveCopy()).toEqual([{ name: 'New name, New title.md', text: `# New name\n\n*New subtitle*\n\n## New title\n\n${FIRST}\n` }])
     expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, false])
     // Pressed again, there is nothing more to hand over, and nothing was removed.
     expect(await other.saveCopy()).toEqual([])
@@ -629,7 +628,7 @@ describe('what is said', () => {
       says = page.saysCannotSave()
     },
     () =>
-      it.fails('the page says it can’t save', () => {
+      it('the page says it can’t save', () => {
         expect(says).toBe(true)
       }),
   )

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, openTools, saved } from './helpers'
+import { caretToEnd, openTools, saved, savedName } from './helpers'
+import { seedBook } from './seeded'
 
 test('a second window opens the piece read-only, and Write here hands it over', async ({ page, context }) => {
   await page.goto('./')
@@ -120,3 +121,49 @@ test('losing the piece to another window while looking back turns bring back off
   await expect(page.getByRole('button', { name: 'Write here' })).toBeVisible()
   await expect(page.locator('.body')).toContainText('Later words.')
 })
+
+test('a window that only reads exports the titles as the other window has stored them', async ({ page, context }) => {
+  await seedBook(page, {
+    subtitle: 'A year',
+    chapters: [
+      { title: 'Salt', text: 'Salt on the windows.' },
+      { title: 'The ferry', text: 'Eleven boats went out.' },
+    ],
+    place: { chapter: 0, paragraph: 0 },
+  })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  const second = await context.newPage()
+  await second.goto('./#/p/book')
+  await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+
+  await page.locator('.subtitle').fill('Two years')
+  await page.locator('.title').fill('The ice')
+  await expect.poll(() => bookTitles(second)).toEqual(['Two years', 'The ice'])
+
+  await openTools(second)
+  await second.getByRole('button', { name: 'Export' }).filter({ visible: true }).first().click()
+  const coming = second.waitForEvent('download')
+  await second.getByRole('button', { name: /Markdown/ }).click()
+  const file = await coming
+  expect(savedName(file)).toBe('The harbour in winter.md')
+  let text = ''
+  for await (const chunk of (await file.createReadStream()) as unknown as AsyncIterable<Uint8Array>) text += new TextDecoder().decode(chunk)
+  expect(text).toBe('# The harbour in winter\n\n*Two years*\n\n## The ice\n\nSalt on the windows.\n\n## The ferry\n\nEleven boats went out.\n')
+})
+
+/** The book's subtitle and its first chapter's title, as stored. */
+const bookTitles = (page: Page): Promise<string[]> =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const found = open.result.transaction('pieces').objectStore('pieces').get('book')
+          found.onsuccess = () => {
+            open.result.close()
+            done([found.result.subtitle, found.result.sections[0].title])
+          }
+        }
+      }),
+  )

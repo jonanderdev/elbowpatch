@@ -1,18 +1,21 @@
 // Saving one open section (docs/decisions/0005, 0010, 0020): its words about a second after typing,
 // at most every five; its titles with them; a moment when the writer pauses or leaves. What was typed
 // is put aside first, in this page's own place, before the database is asked and at once when the page
-// hides or closes, so nothing is lost if the save never ends. Plain TypeScript: useSaving makes one per section.
+// hides or closes, so nothing is lost if the save never ends. One that takes 5 seconds counts as refused, and is
+// tried again beside it, further and further apart. A save takes what the page holds only once the store gets to it: so
+// those that wait hold no text, whichever is first stores the newest words, and the others then find none. The piece's
+// name goes by itself, in pageName.ts, and is taken in the same instant. Plain TypeScript: useSaving makes one per section.
 
 import { debounced, moments, type Scheduled } from '../../adapters/schedule'
-import { pieceAsMarkdown } from '../../domain/export'
+import { fileName } from '../../domain/export'
 import type { Piece, Place, Screen } from '../../domain/model'
 import { type Deps, openPiece, savePlace, takeMoment, withOpenSection } from '../../domain/pieces'
-import { type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
-import { settledWithin } from '../app/settled'
+import { type PageSave, type PageSaved, type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
+import { inTime, STUCK, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
-import { pageName } from './pageName'
+import { type NameTry, pageName } from './pageName'
 
 /** What the page holds now. A title is null when the page has no such field. */
 export interface Held {
@@ -88,6 +91,21 @@ export interface Saving {
 /** How long a split waits for the words to be stored, and earlier pages to finish, before leaving the text as it is. */
 const SPLIT_WAIT = 1500
 
+/** The longest a page waits between two tries while a save of it is stuck. */
+const RARELY = 60_000
+
+/** One save of the page, from when it is asked to when it ends. */
+interface Try {
+  /** Its place in the order they were asked. */
+  asked: number
+  /** Its place in the order the store got to them, which is the order they land in; 0 until then. */
+  turn: number
+  /** What it stores: what the page held then. Nothing, when nothing waited. */
+  took: { held: Held; holds: PageWords; name: NameTry | undefined; typed: { at: number } | null } | null
+  /** Settles once it has ended, however it did. */
+  gone: Promise<void>
+}
+
 export function createSaving(o: SavingOptions): Saving {
   const stored: Stored = { ...o.stored }
   let piece = o.piece
@@ -98,25 +116,38 @@ export function createSaving(o: SavingOptions): Saving {
   let retry: ReturnType<typeof setTimeout> | undefined
   /** The writer's last change here not stored yet, made while this window held the piece. Without one, a page that loses the piece puts no words aside. */
   let typed: { at: number } | null = null
-  /** Words this page tried to store and was told were refused: they may have landed all the same (0020). */
-  let tried: PageWords[] = []
-  /** Each save here in its turn, and the last one known to have landed: an earlier one landing after it writes nothing. */
-  let tries = 0
+  /** The saves not ended yet, stuck ones too. */
+  const under = new Set<Try>()
+  /** How many were asked. */
+  let asked = 0
+  /** How many the store has got to, and the newest of those known to have landed: the answer of one before it says nothing any more. */
+  let reached = 0
   let landed = 0
+  /** Words the store was given and this page was not told are stored: they may be all the same (0020). By their fingerprint. */
+  let tried: { turn: number; words: WrittenFrom }[] = []
+  /** While a save is stuck, no other is asked before this, whatever is typed: it will take that along. */
+  let nextAt = 0
+  let gap = STUCK
+  /** What was last stored, or kept as a moment beside the text: it waits for nothing more, though the piece may have another name, or the section other words. */
+  let done: Held | null = null
+  /** Words of this page that were kept as a moment, and are said to be. */
+  let saidKept: Held | null = null
+  /** How many saves were asked as the page last found a name it had not heard of: none of those goes over it (0020). */
+  let askedAsFound = 0
+  /** What another page put aside may have become the text under this one: what this page holds is stored once more, changed or not. */
+  let again = false
   /** This page, among all that put words aside: its entry is its own, and no other page's is ever touched from here. */
   const page = unsaved.opened()
   /** What this page's entry holds, while it has one. */
   let aside: { held: Held; at: number } | null = null
-  /** The words of a save under way: it may land, whatever becomes of this page. */
-  let trying: PageWords | null = null
-  /** What the page held as it closed: its fields are gone by the time its last save reads them. */
-  let heldAtClose: Held | null = null
+  /** What the page held as it closed, and its page count: its fields are gone by the time its last save reads them. */
+  let atClose: { held: Held; pages: ReturnType<SavingOptions['pages']> } | null = null
 
   /** A subtitle typed here that the book did not take, having a newer one than it was written from (0020). */
   let notTaken: string | null = null
   /** What the page holds. A subtitle the book did not take is not this page's to store, as if it had no field, until another is typed. */
   const reads = (): Held => {
-    const held = heldAtClose ?? o.read()
+    const held = atClose?.held ?? o.read()
     if (held.subtitle !== notTaken) notTaken = null
     return notTaken === null ? held : { ...held, subtitle: null }
   }
@@ -144,26 +175,32 @@ export function createSaving(o: SavingOptions): Saving {
     wordsOf({ ...stored, title: h.title === null ? null : stored.title, subtitle: h.subtitle === null ? null : stored.subtitle })
   const printed = ({ words, ...titles }: PageWords): WrittenFrom => ({ print: printOf(words), ...titles })
 
+  /** Whether anything of what the page holds waits to be stored. */
+  const waits = (h: Held): boolean => typed !== null || again || (changed(h) && !(done && sameHeld(done, h)))
+
   /**
    * Puts what the page holds aside, in this page's own place, with what it was written from: what the page read or
-   * last stored, each try it was told was refused, and a save under way, since any of those may be what is stored.
+   * last stored, and each text the store was given since, for any of those may be what is stored.
    */
   function putAside(h: Held, at: number, refused = failed): void {
     const { words: _, ...titles } = wordsOf(h)
+    // What its file is called if the entry is damaged: it holds this section alone, under the names typed here.
+    const title = titles.title ?? piece.sections.find((s) => s.sectionId === o.sectionId)?.title ?? ''
+    const called = { ...piece, title: (essay ? h.title : h.bookTitle) ?? piece.title }
     unsaved.put(
       page,
       {
         piece,
         pieceId: o.piece.id,
         sectionId: o.sectionId,
-        name: pieceAsMarkdown(piece, []).name,
+        name: fileName(called, [{ sectionId: o.sectionId, title, content: '' }], 'md', false),
         markdown: h.markdown,
         title: titleChanged(h) ? h.title : null,
         bookTitle: !essay && nameChanged(h) ? h.bookTitle : null,
         nameFrom: name.from(),
         subtitle: h.subtitle !== null && h.subtitle !== stored.subtitle ? h.subtitle : null,
         titles,
-        from: [storedFor(h), ...tried, ...(trying ? [trying] : [])].map(printed),
+        from: [printed(storedFor(h)), ...tried.map((t) => t.words)],
         ...(refused ? { refused: true } : {}),
       },
       at,
@@ -183,47 +220,69 @@ export function createSaving(o: SavingOptions): Saving {
   /** A name was given elsewhere: it stands in place of this page's own in all the page still holds. */
   function hears(title: string): void {
     piece = { ...piece, title }
-    if (heldAtClose) heldAtClose = named(heldAtClose, title)
+    if (atClose) atClose = { ...atClose, held: named(atClose.held, title) }
     if (aside) aside = { ...aside, held: named(aside.held, title) }
+    if (done) done = named(done, title)
     name.given(title)
   }
 
-  async function saveWords(): Promise<void> {
-    if (sealed) return
-    const { deps, sectionId } = o
-    // Read everything before the first await: the page may close while this runs.
+  /** Whether a save may still write: the store has not got to it, and something waits, or it has, and no later one is known to have landed. */
+  const canWrite = (t: Try): boolean => (t.turn === 0 ? !sealed && waits(reads()) : t.turn > landed)
+  /** Settles once no save here can write any more. */
+  async function writesNoMore(): Promise<void> {
+    for (let still = [...under].filter(canWrite); still.length > 0; still = [...under].filter(canWrite)) await Promise.race(still.map((t) => t.gone))
+  }
+
+  /** The store has got to a save, inside its transaction: what it stores is what the page holds now. */
+  function take(t: Try): PageSave | undefined {
+    t.turn = ++reached
+    t.took = null
+    if (sealed) return undefined
     const held = reads()
-    const pages = o.pages()
-    const typedThen = typed
-    if (o.readOnly()) {
-      // Another window writes this piece now, and nothing is saved here, whatever asked for it. Words typed before
-      // it took over are put aside: whoever holds the piece settles them, as the text or a kept moment (0020).
-      if (typed && changed(held)) putAside(held, typed.at)
-      typed = null
+    if (!waits(held)) return undefined
+    // Typed since it was last put aside, and stored now: what is put aside must not be older than what is stored.
+    if (typed && !closed && !(aside && sameHeld(aside.held, held))) putAside(held, typed.at)
+    const holds = wordsOf(held)
+    // The name and what it was written from are taken with the words. Not by a save asked before the page found another
+    // name there: it may hear of that one yet.
+    const itsName = nameIn(held)
+    const nameTry = itsName === null || t.asked <= askedAsFound ? undefined : name.trying(itsName)
+    const pages = atClose ? atClose.pages : o.pages()
+    // Only the titles this page has a field for: the others are not its to compare.
+    const from = [storedFor(held), ...tried.map((t) => t.words)]
+    const words = printed(holds)
+    tried = [...tried.filter((t) => !samePrint(t.words, words)), { turn: t.turn, words }]
+    t.took = { held, holds, name: nameTry, typed }
+    return {
+      draft: piece,
+      sectionId: o.sectionId,
+      holds,
+      from,
+      ...(nameTry ? { name: nameTry.asked } : {}),
+      ...(pages ? { pages } : {}),
+      // A page closed since, or one whose window lost the piece, never goes over what is stored.
+      open: () => !closed && !sealed && !o.readOnly(),
+    }
+  }
+
+  /** A save has landed, in time or long after. */
+  function answered(mine: Try, saved: PageSaved, late: boolean): void {
+    const { turn, took } = mine
+    // A later one is known to have landed: this says what was stored before that, and only what it kept is still news,
+    // unless a later one found these same words of its own kept, and said so.
+    if (turn < landed) {
+      if (took && (saved.stored || !(saidKept && sameHeld(saidKept, took.held)))) toSay.add(piece.id, o.sectionId, saved, false)
       return
     }
-    // Before the database is asked: the save may never end. Not once closed: what it held then is put aside already.
-    if (typed && !closed) putAside(held, typed.at)
-    const holds = wordsOf(held)
-    const itsName = nameIn(held)
-    const nameTry = itsName === null ? undefined : name.trying(itsName)
-    const mine = ++tries
-    trying = holds
-    try {
-      // One transaction, which holds the rule: these words replace only what they were written from (0020).
-      const saved = await savePage(deps, {
-        draft: piece,
-        sectionId,
-        holds,
-        // Only the titles this page has a field for: the others are not its to compare.
-        from: [storedFor(held), ...tried],
-        ...(nameTry ? { name: nameTry.asked } : {}),
-        ...(pages ? { pages } : {}),
-        // A page closed since, or one whose window lost the piece, never goes over what is stored.
-        open: () => !closed && !sealed && !o.readOnly(),
-        replaced: () => landed > mine,
-      })
-      landed = Math.max(landed, mine)
+    landed = turn
+    clearTimeout(retry)
+    // Storage works. One asked after this comes next, and takes whatever is typed until then: no other is asked beside
+    // it, unless it is stuck in its turn. One asked before this is stuck alone, and holds up nothing.
+    const next = [...under].some((t) => t.turn === 0 && t.asked > mine.asked)
+    gap = STUCK
+    nextAt = next ? Date.now() + gap : 0
+    if (took) {
+      const { held, holds } = took
       if (saved.stored) {
         stored.markdown = held.markdown
         // A journal day's title is its date, never written here.
@@ -233,51 +292,117 @@ export function createSaving(o: SavingOptions): Saving {
           stored.subtitle = saved.piece?.subtitle ?? ''
           if (stored.subtitle !== held.subtitle) notTaken = held.subtitle
         }
-        tried = []
+        tried = tried.filter((t) => t.turn > turn)
+        again = false
       }
-      // Stored, or kept as a moment: either way these words wait for nothing more. Not a try replaced since, which wrote nothing.
+      // Stored, or kept as a moment: either way these words wait for nothing more.
       if (saved.stored || saved.kept) {
-        // Another name was there, which this page had not heard of. The one typed here goes over it with the next save,
-        // written from it then, unless it is heard of meanwhile. A page that writes no more leaves the piece as it is.
+        // Another name was there, which this page had not heard of. The one typed here goes over it with a save asked a
+        // second from now, written from it then, unless it is heard of meanwhile. A page that writes no more leaves
+        // the piece as it is.
         let went = false
         const writes = !closed && !sealed && !o.readOnly()
-        if (saved.piece && nameTry?.found(saved.piece.title, writes)) {
-          journal()
-          save.touch()
+        if (saved.piece && took.name?.found(saved.piece.title, writes)) askedAsFound = asked
+        // A save that left the name alone answers for the words only, closed or not: the name still waits, put aside.
+        if ((writes || !took.name) && nameChanged(reads()) && mine.asked <= askedAsFound) {
+          if (writes) {
+            journal()
+            save.touch()
+          }
         } else {
-          if (typed === typedThen) typed = null
+          // As it is by now, if a name was given meanwhile.
+          const now = took.name?.overtaken() ? named(held, name.from()[0]!) : held
+          done = now
+          if (typed === took.typed) typed = null
           // Only these words: newer ones put aside meanwhile stay.
-          went = settled(nameTry?.overtaken() ? named(held, name.from()[0]!) : held)
+          went = settled(now)
         }
         // Said by whichever page shows the section, or the book, next.
-        toSay.add(piece.id, sectionId, saved, went)
+        if (toSay.add(piece.id, o.sectionId, saved, went) && !saved.stored) saidKept = held
       }
       if (saved.piece) {
         // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.
         // A chapter that has left the book is not one of those: the draft never brings it back, only something new does (0020).
-        if (saved.stored) piece = withOpenSection(saved.piece, piece, sectionId)
+        if (saved.stored) piece = withOpenSection(saved.piece, piece, o.sectionId)
         o.onStored(saved.piece, saved.stored ? saved.day : undefined)
       }
-      if (failed) {
-        failed = false
-        o.onFailed(false)
+    }
+    const more = !closed && !sealed && waits(reads())
+    if (more && next) retry = setTimeout(() => save.touch(), gap)
+    else if (more && late) save.touch()
+    // One in time says so at once: what was typed since is an ordinary save. After a late one, the line goes only if nothing newer waits.
+    if (more && late) return
+    if (late && !closed && !sealed) save.cancel()
+    said(false)
+  }
+
+  /**
+   * The words stay; the page says so, and tries again while it is open (0010). What is put aside now says it was
+   * refused, and what else it may have been written from. A closed page hands it on and asks no more.
+   */
+  function refused(tryAfter: number): void {
+    // Not once somebody settled them, as a closed page's may be by now.
+    if (aside && !unsaved.of(o.sectionId).some((u) => u.page === page)) aside = null
+    if (aside) putAside(aside.held, aside.at, true)
+    if (closed) return
+    said(true)
+    clearTimeout(retry)
+    retry = setTimeout(() => save.touch(), tryAfter)
+  }
+
+  async function saveWords(): Promise<void> {
+    if (sealed) return
+    // Read before the first await: the page may close while this runs.
+    const held = reads()
+    if (o.readOnly()) {
+      // Another window writes this piece now, and nothing is saved here, whatever asked for it. Words typed before
+      // it took over are put aside: whoever holds the piece settles them, as the text or a kept moment (0020).
+      if (typed && changed(held)) putAside(held, typed.at)
+      typed = null
+      return
+    }
+    if (!waits(held)) {
+      said(false)
+      return
+    }
+    // Before the database is asked: the save may never end. Not once closed: what it held then is put aside already.
+    if (typed && !closed) putAside(held, typed.at)
+    if (under.size > 0 && Date.now() < nextAt) {
+      // One under way will take these words, or another is asked later. Said already, there is nothing to wait for here.
+      if (!failed && (await inTime(Promise.race([...under].map((t) => t.gone))))) return saveWords()
+      if (!failed && waits(reads())) refused(Math.max(0, nextAt - Date.now()))
+      throw new Error('A save is stuck, and another is asked later.')
+    }
+
+    let late = false
+    const mine: Try = { asked: ++asked, turn: 0, took: null, gone: Promise.resolve() }
+    // One transaction, which holds the rule: these words replace only what they were written from (0020).
+    const landing = savePage(o.deps, { pieceId: o.piece.id, reached: () => take(mine) }).then((saved) => answered(mine, saved, late))
+    under.add(mine)
+    mine.gone = landing.catch(() => {}).then(() => void under.delete(mine))
+    try {
+      if (!(await inTime(landing))) {
+        late = true
+        throw new Error('The save is stuck.')
       }
+      await landing
     } catch (error) {
-      // Refused, as far as this page is told: they may be stored all the same, and are then no other words to it.
-      if (!tried.some((t) => t.words === holds.words && t.title === holds.title && t.subtitle === holds.subtitle)) tried.push(holds)
-      // The words stay; say so, and keep trying while this page is open (0010). What is put aside now says it was
-      // refused, and what else it may have been written from. A closed page hands it on and never writes again.
-      if (aside) putAside(aside.held, aside.at, true)
-      if (!closed) {
-        failed = true
-        o.onFailed(true)
-        clearTimeout(retry)
-        retry = setTimeout(() => save.touch(), 5000)
+      // Not when another try has stored what the page holds meanwhile: then nothing waits.
+      if (!waits(reads())) return
+      refused(late ? gap : STUCK)
+      if (late && !closed) {
+        nextAt = Date.now() + gap
+        gap = Math.min(gap * 2, RARELY)
       }
       throw error
-    } finally {
-      if (trying === holds) trying = null
     }
+  }
+
+  /** The page says that it can't save, or no longer. */
+  function said(now: boolean): void {
+    if (failed === now) return
+    failed = now
+    o.onFailed(now)
   }
 
   async function keepMoment(): Promise<void> {
@@ -296,6 +421,8 @@ export function createSaving(o: SavingOptions): Saving {
   const moment: Scheduled = moments(keepMoment)
 
   const flush = async (): Promise<void> => {
+    // Asked for: tried now, though a save is stuck.
+    nextAt = 0
     moment.touch()
     await moment.flush()
   }
@@ -317,6 +444,7 @@ export function createSaving(o: SavingOptions): Saving {
     },
     flush,
     async keep(): Promise<boolean> {
+      nextAt = 0
       await save.flush().catch(() => {})
       if (failed || sealed || o.readOnly()) return false
       return takeMoment(o.deps, o.piece.id, { kept: true }).then(
@@ -331,16 +459,19 @@ export function createSaving(o: SavingOptions): Saving {
       // From here on nothing else puts its words aside as the tab closes, and the last save may never end.
       journal()
       // Its fields go with the page: the last save stores what they held now.
-      heldAtClose = reads()
+      atClose = { held: reads(), pages: o.pages() }
       // Its entry, if it leaves one, is for whoever settles words put aside.
       unsaved.closed(page)
+      // Done only once nothing here can write any more. A stuck save still can, unless nothing waits for it to store.
       // Nor does it hear of a name given since, but for this: its last saves, and what they put aside, then leave the name alone.
       const unheard = names.onGiven((k) => k.piece.id === o.piece.id && hears(k.title))
-      const last = flush().finally(() => {
-        unheard()
-        save.cancel()
-        moment.cancel()
-      })
+      const last = flush()
+        .then(writesNoMore)
+        .finally(() => {
+          unheard()
+          save.cancel()
+          moment.cancel()
+        })
       closed = true
       return last
     },
@@ -359,7 +490,9 @@ export function createSaving(o: SavingOptions): Saving {
       if (closed || sealed || o.readOnly()) return false
       // Text read differently from how it is stored counts as a change too: it is stored first. So is the page's
       // text when words settled just now may have taken its place.
-      if (changed(reads()) || (others && settle)) save.touch()
+      if (others && settle) again = true
+      if (changed(reads()) || again) save.touch()
+      nextAt = 0
       const [closedBehind, stored] = await Promise.all([
         settledWithin(o.closing(), SPLIT_WAIT),
         Promise.race([
@@ -394,8 +527,7 @@ export function createSaving(o: SavingOptions): Saving {
         return true
       } catch {
         sealed = false
-        failed = true
-        o.onFailed(true)
+        said(true)
         retry = setTimeout(() => save.touch(), 5000)
         return false
       }
@@ -404,3 +536,5 @@ export function createSaving(o: SavingOptions): Saving {
 }
 
 const sameHeld = (a: Held, b: Held): boolean => a.markdown === b.markdown && a.title === b.title && a.bookTitle === b.bookTitle && a.subtitle === b.subtitle
+const samePrint = (a: WrittenFrom, b: WrittenFrom): boolean =>
+  'print' in a && 'print' in b && a.print === b.print && a.title === b.title && a.subtitle === b.subtitle

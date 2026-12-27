@@ -1,9 +1,9 @@
 import { type Deps, sectionIn, storedPiece, storedSection } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
-import { type PageSaved, savePage } from '../../domain/savePage'
+import { type PageSave, type PageSaved, savePage } from '../../domain/savePage'
 import { toSay } from '../stores/toSay'
 import { nameIn, type Unsaved, unsaved } from '../stores/unsaved'
-import { settledWithin } from './settled'
+import { inTime } from './settled'
 
 /** Where the app stands to settle words put aside. */
 export interface SettleSeams {
@@ -14,9 +14,6 @@ export interface SettleSeams {
   /** An entry went, its words stored or kept. */
   settled?(u: Unsaved): void
 }
-
-/** How long one entry may take before the next is tried. A save that lands later still settles it. */
-const WAIT = 5000
 
 /** Entries being settled now, by where they wait: a stuck one is not asked again on top of itself. */
 const under = new Set<string>()
@@ -31,7 +28,8 @@ const under = new Set<string>()
  * draft could not be stored safely (unsaved.ts), which stays for *Save a copy*. A closed page's last save and this do the same by the rule, in either order, and
  * neither keeps the words twice.
  *
- * Refused by storage, an entry stays and the library says so. Never throws. `only`: the entries of these sections.
+ * Refused by storage, an entry stays and the library says so; so too when its save is stuck, and the next is then
+ * tried. A save that lands later still settles it. Never throws. `only`: the entries of these sections.
  */
 export async function settleAside(seams: SettleSeams, only?: string[]): Promise<void> {
   const waiting = unsaved.all().filter((u) => !only || only.includes(u.sectionId))
@@ -42,7 +40,7 @@ export async function settleAside(seams: SettleSeams, only?: string[]): Promise<
     if (u.odd || !unsaved.still(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
     under.add(u.key)
     const settling = settle(seams, u).finally(() => under.delete(u.key))
-    await settledWithin(settling, WAIT)
+    if (!(await inTime(settling))) unsaved.failed(u)
   }
 }
 
@@ -77,11 +75,7 @@ function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
  * An entry from the version before does not say what it was written from. The newer of the two stays the text, by
  * date, as that version had it, and now the other is kept as a moment.
  */
-async function storeFromBefore(
-  deps: Deps,
-  u: Unsaved,
-  save: Pick<Parameters<typeof savePage>[1], 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>,
-): Promise<PageSaved> {
+async function storeFromBefore(deps: Deps, u: Unsaved, save: Pick<PageSave, 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>): Promise<PageSaved> {
   const piece = await storedPiece(deps, u.pieceId)
   const { working } = await storedSection(deps, u.pieceId, piece ? sectionIn(piece, u.piece, u.sectionId) : u.sectionId)
   const newer = !working || working.updatedAt < u.at

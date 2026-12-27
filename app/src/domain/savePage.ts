@@ -76,8 +76,17 @@ export interface PageSave {
   pages?: { screen: Screen; count: number }
   /** Whether this is the open page of the window that holds the piece. Asked inside the transaction. */
   open(): boolean
-  /** Whether the same page has stored newer words since this try began. Asked inside the transaction. */
+  /** Whether what is to be stored waits no more: settled, or put aside anew, since it was read. Asked inside the transaction. */
   replaced?(): boolean
+}
+
+/**
+ * A save that says what it stores only once the store gets to it, inside the transaction: however long it waited, it
+ * is then what the page holds. Nothing, when nothing of the page waits to be stored by then. Asked again if run twice.
+ */
+export interface SaveOnceReached {
+  pieceId: string
+  reached(): PageSave | undefined
 }
 
 export interface PageSaved {
@@ -86,7 +95,7 @@ export interface PageSaved {
   /**
    * Whether nothing of what the page holds waits any more: it is the section's text and titles now, or, for a chapter
    * that has left the book and stays out, there was nothing new in it to write. False: the text is not this page's.
-   * Either both are kept, or the page has replaced this try since and it wrote nothing.
+   * Either both are kept, or nothing waited to be stored any more and nothing was written.
    */
   stored: boolean
   /**
@@ -113,7 +122,7 @@ export interface PageSaved {
  *
  * When both are kept, the open page of the window that holds the piece stays the text, and what was stored becomes
  * a kept moment. Any other save leaves the text as it is, and its own words become the kept moment, under the
- * titles of its page. The same words are never kept twice. A try the same page has replaced since writes nothing.
+ * titles of its page. The same words are never kept twice. What waits no more by the time the store is reached is not written.
  * The piece's name goes by the first two rows alone: over any other name it is not written, and nothing is kept for it.
  *
  * A page is compared only on the titles it has a field for. A chapter that has left the book, by being removed or
@@ -123,20 +132,23 @@ export interface PageSaved {
  * A day is its date: a save for a journal's day not listed, whose date is listed under another id, is a save for the
  * day listed, by the same rule. A day left empty was never here, and is not.
  */
-export function savePage(deps: Deps, asked: PageSave): Promise<PageSaved> {
+export function savePage(deps: Deps, asked: PageSave | SaveOnceReached): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
-    const { draft, holds } = asked
-    const pieceId = draft.id
+    const pieceId = 'reached' in asked ? asked.pieceId : asked.draft.id
     const found = await tx.piece(pieceId)
+    const mine = 'reached' in asked ? asked.reached() : asked
+    if (!mine) return { piece: found, stored: false }
+    const { draft, holds } = mine
     // One left empty was never here (`store`): it is no save for the day listed either.
-    const neverWritten = holds.words === '' && asked.from.every((from) => wordsAre(from, ''))
-    const sectionId = found && !neverWritten ? sectionIn(found, draft, asked.sectionId) : asked.sectionId
-    const save = { ...asked, sectionId }
+    const neverWritten = holds.words === '' && mine.from.every((from) => wordsAre(from, ''))
+    // Looked for by each save as it lands: another of the same page, or another window, may have stored the day since it was asked.
+    const sectionId = found && !neverWritten ? sectionIn(found, draft, mine.sectionId) : mine.sectionId
+    const save = { ...mine, sectionId }
     const now = async (stored: boolean, both: Pick<PageSaved, 'kept' | 'already'> = {}): Promise<PageSaved> => ({
       piece: await tx.piece(pieceId),
       stored,
       ...both,
-      ...(sectionId === asked.sectionId ? {} : { day: sectionId }),
+      ...(sectionId === mine.sectionId ? {} : { day: sectionId }),
     })
     if (save.replaced?.()) return now(false)
 

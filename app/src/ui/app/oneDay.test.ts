@@ -43,30 +43,57 @@ describe('a page open on a day the journal got under another id', () => {
     expect(page.contents()).toHaveLength(3)
   })
 
-  it('is that day as soon as its words are saved there, though they were deleted meanwhile', async () => {
+  /** How long before the page hears: at once, or with a second save of it tried meanwhile, and heard with the first. */
+  const waits = [
+    ['one save', 1000],
+    ['two saves', 7000],
+  ] as const
+
+  it.each(waits)('is that day as soon as its words are saved there, though they were deleted before it heard of %s', async (_, ms) => {
     const { app, page } = await todayTwice()
-    const save = page.hold()
+    const answers = page.holdAnswers()
     page.type({ markdown: MINE })
-    await app.later(1000)
+    await app.later(ms)
+    expect(await app.today()).toEqual([{ text: MINE, kept: [THEIRS] }])
     page.type({ markdown: '' })
-    await save.land()
+    await answers.land()
+    await app.later(100)
+    expect(page.section()).toBe((await app.piece()).sections.at(-1)!.sectionId)
+    // After a late one, "Can't save right now" goes first: once the emptied page is stored too.
+    await app.later(1500)
+    expect(page.says()).toBe(LINE)
+    await app.later(20_000)
+    expect(await app.today()).toEqual([{ text: '', kept: [THEIRS] }])
+  })
+
+  it.each(waits)('is not that day yet when an empty save lands, though something was typed before it heard of %s', async (_, ms) => {
+    const { app, page } = await todayTwice()
+    const own = page.section()
+    const answers = page.holdAnswers()
+    page.type({ markdown: '' })
+    await app.later(ms)
+    page.type({ markdown: 'F' })
+    await answers.land()
+    expect(page.section()).toBe(own)
+    expect(await app.today()).toEqual([{ text: THEIRS, kept: [] }])
+    await app.later(1100)
+    expect(page.section()).toBe((await app.piece()).sections.at(-1)!.sectionId)
+    expect(await app.today()).toEqual([{ text: 'F', kept: [THEIRS] }])
+  })
+
+  it('is that day once the first of several stuck saves lands with what it holds by then, and nothing of its own is kept', async () => {
+    const { app, page } = await todayTwice()
+    const saves = page.hold()
+    page.type({ markdown: MINE })
+    await app.later(12_000)
+    page.type({ markdown: `${MINE} Then it came.` })
+    await saves.land()
     await app.later(100)
     expect(page.section()).toBe((await app.piece()).sections.at(-1)!.sectionId)
     expect(page.says()).toBe(LINE)
-  })
-
-  it('is not that day yet when an empty save lands, though something was typed meanwhile', async () => {
-    const { app, page } = await todayTwice()
-    const own = page.section()
-    const save = page.hold()
-    page.type({ markdown: '' })
-    await app.later(1000)
-    page.type({ markdown: 'F' })
-    await save.land()
-    await app.later(100)
-    expect(page.section()).toBe(own)
-    await app.later(1000)
-    expect(page.section()).toBe((await app.piece()).sections.at(-1)!.sectionId)
+    await app.later(20_000)
+    expect(await app.today()).toEqual([{ text: `${MINE} Then it came.`, kept: [THEIRS] }])
+    expect(page.saysCannotSave()).toBe(false)
   })
 
   it('left empty, changes nothing of that day', async () => {

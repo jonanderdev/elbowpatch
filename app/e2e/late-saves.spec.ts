@@ -3,9 +3,7 @@ import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
 import { seedBook, seedEssay } from './seeded'
 
 // The known ways to lose words (docs/decisions/0010, Known limits), on the built app, by their numbers in
-// src/ui/app/lateSaves.test.ts. Cases 1, 2, 3, 5 and 8 are fixed, and are ordinary tests of what docs/decisions/0020
-// says. Case 9 plays what happens today, then `test.fail()`, then what should be so: what comes before must hold,
-// and the test goes red once the case is fixed.
+// src/ui/app/lateSaves.test.ts. All are fixed, and are ordinary tests of what docs/decisions/0020 says.
 //
 // A save hangs before its transaction starts: the connection has dropped, and opening the database again takes for
 // ever. The window waits for that with everything it asks after, its next tries too. `alone`: the browser also says the
@@ -16,15 +14,18 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'the connection is dr
 const START = 'Salt on the windows.'
 
 interface Late {
-  /** The next transaction hangs: with all that follow, or alone. */
-  drop?: 'all' | 'alone' | undefined
+  /** The save of these words hangs: with all that follow, or alone. */
+  drop?: { what: 'all' | 'alone'; words: string } | undefined
   /** Every transaction is refused. */
   broken?: boolean
   hung?: IDBOpenDBRequest
 }
 type WithLate = Window & { late: Late }
 
-/** Every window here can have a save hang, and does nothing of its own when idle, so the next transaction is the save. */
+/**
+ * Every window here can have a save hang. It is told by its words, which are put aside before the database is asked:
+ * nothing else a window does meanwhile hangs in its place, such as settling what others put aside.
+ */
 test.beforeEach(({ context }) =>
   context.addInitScript(() => {
     window.requestIdleCallback = () => 0
@@ -34,8 +35,10 @@ test.beforeEach(({ context }) =>
     const { open } = IDBFactory.prototype
     IDBDatabase.prototype.transaction = function (...args) {
       if (late.broken) throw new DOMException('The disk is full.', 'QuotaExceededError')
-      if (!late.drop) return transaction.apply(this, args)
       const { drop } = late
+      const saves = (words: string): boolean =>
+        Object.keys(localStorage).some((key) => key.startsWith('elbowpatch.unsaved.') && localStorage.getItem(key)!.includes(words))
+      if (!drop || !saves(drop.words)) return transaction.apply(this, args)
       late.drop = undefined
       IDBFactory.prototype.open = function (...name) {
         IDBFactory.prototype.open = open
@@ -45,7 +48,7 @@ test.beforeEach(({ context }) =>
         late.hung = request
         return request
       }
-      if (drop === 'alone') setTimeout(() => this.dispatchEvent(new Event('close')))
+      if (drop.what === 'alone') setTimeout(() => this.dispatchEvent(new Event('close')))
       throw new DOMException('The connection is gone.', 'InvalidStateError')
     }
   }),
@@ -53,9 +56,12 @@ test.beforeEach(({ context }) =>
 
 /** Types, and the save of it hangs. */
 async function typeAndHang(page: Page, words: string, what: 'all' | 'alone' = 'all'): Promise<void> {
-  await page.evaluate((what) => {
-    ;(window as unknown as WithLate).late.drop = what
-  }, what)
+  await page.evaluate(
+    (drop) => {
+      ;(window as unknown as WithLate).late.drop = drop
+    },
+    { what, words },
+  )
   await page.keyboard.type(words)
   await page.waitForFunction(() => (window as unknown as WithLate).late.hung !== undefined)
   // Past the longest any save waits: none but the one that hangs would store them.
@@ -163,6 +169,7 @@ test('2. a closed page’s save that lands late does not go over what was writte
   await expect(page.locator('.body')).toContainText('Before leaving.')
   await toWrite(page)
   await page.keyboard.type(' Written since.')
+  await expect(page.locator('.body')).toHaveText(`${START} Before leaving. Written since.`)
   await saved(page, 'Written since.')
   await land(page)
   await page.waitForTimeout(1000)
@@ -257,7 +264,7 @@ for (const [how, end] of [
     // Leaving the text saves by itself: that is done before the save that hangs.
     await page.waitForTimeout(1500)
     await page.evaluate(() => {
-      ;(window as unknown as WithLate).late.drop = 'alone'
+      ;(window as unknown as WithLate).late.drop = { what: 'alone', words: 'Older name' }
     })
     await page.keyboard.type('Older name')
     await page.waitForFunction(() => (window as unknown as WithLate).late.hung !== undefined)
@@ -280,13 +287,96 @@ for (const [how, end] of [
     await expect(pieceNamed(page, 'Older name')).toHaveCount(0)
   })
 
-test('9. a save that hangs for a minute is said on the page', async ({ page }) => {
-  await page.clock.install()
-  await firstWindow(page)
-  await typeAndHang(page, ' Not stored.')
-  await page.clock.runFor(60_000)
-  expect(await text(page)).not.toContain('Not stored.')
+test.describe('9. a save that hangs is said after 5 seconds', () => {
+  const said = (page: Page) => page.getByRole('alert')
+  const LINE = "Can't save right now. Your words are still here."
 
-  test.fail()
-  await expect(page.getByRole('alert')).toContainText("Can't save right now")
+  /** Presses *Save a copy* while storage hangs, with the page's clock held. */
+  async function copyWhileHung(page: Page): Promise<{ name: string; text: string }> {
+    const coming = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save a copy' }).click()
+    await page.clock.runFor(3000)
+    const file = await coming
+    const chunks: Uint8Array[] = []
+    for await (const chunk of (await file.createReadStream()) as unknown as AsyncIterable<Uint8Array>) chunks.push(chunk)
+    const decoder = new TextDecoder()
+    return { name: file.suggestedFilename(), text: chunks.map((c) => decoder.decode(c, { stream: true })).join('') + decoder.decode() }
+  }
+
+  test('and a copy of a book saved while it hangs holds the open chapter, with the names typed there, and is called so', async ({ page }) => {
+    await page.clock.install()
+    await firstWindow(page, 'book')
+    await typeAndHang(page, ' Not stored.')
+    await page.clock.runFor(6000)
+    await expect(said(page)).toContainText(LINE)
+    const type = (label: string, words: string) => page.getByLabel(label, { exact: true }).fill(words)
+    await type('Book title', 'The ice')
+    await type('Subtitle', 'A year')
+    await type('Title', 'Salt')
+    expect(await copyWhileHung(page)).toEqual({ name: 'The ice, Salt.md', text: `# The ice\n\n*A year*\n\n## Salt\n\n${START} Not stored.\n` })
+    await land(page)
+    await saved(page, 'Not stored.')
+    await page.clock.runFor(2000)
+    await expect(said(page)).toHaveCount(0)
+  })
+
+  test('on the page, for as long as it hangs, and the line goes once the newest words are stored', async ({ page }) => {
+    await page.clock.install()
+    await firstWindow(page)
+    await typeAndHang(page, ' Not stored.')
+    await expect(said(page)).toHaveCount(0)
+    await page.clock.runFor(6000)
+    await expect(said(page)).toContainText(LINE)
+    await expect(page.getByRole('button', { name: 'Save a copy' })).toBeVisible()
+    // Pressed while everything hangs, it gives the words as the page holds them.
+    expect(await copyWhileHung(page)).toEqual({ name: 'The harbour.md', text: `# The harbour\n\n${START} Not stored.\n` })
+    // The writer goes back to the text and on, and every try hangs with the first.
+    await caretToEnd(page)
+    await page.keyboard.type(' And on.')
+    await page.clock.runFor(60_000)
+    await expect(said(page)).toContainText(LINE)
+    expect(await text(page)).not.toContain('Not stored.')
+    await expect(page.locator('.body')).toHaveText(`${START} Not stored. And on.`)
+    // All of them land, in their order.
+    await land(page)
+    await saved(page, 'And on.')
+    await expect(said(page)).toHaveCount(0)
+    await page.clock.runFor(20_000)
+    await expect(said(page)).toHaveCount(0)
+    const { text: now, kept, aside } = await everywhere(page)
+    expect({ now, kept, aside }).toEqual({ now: `${START} Not stored. And on.`, kept: [], aside: [] })
+  })
+
+  test('and the page tries again without waiting for it; landing at last, it changes nothing', async ({ page }) => {
+    test.slow()
+    await firstWindow(page)
+    await typeAndHang(page, ' First.', 'alone')
+    await expect(said(page)).toContainText(LINE, { timeout: 10_000 })
+    await expect(said(page)).toHaveCount(0, { timeout: 10_000 })
+    expect(await text(page)).toBe(`${START} First.`)
+    await page.keyboard.type(' And on.')
+    await saved(page, 'And on.')
+    const before = await everywhere(page)
+    await land(page)
+    await page.waitForTimeout(1000)
+    const after = await everywhere(page)
+    expect(after.text).toBe(`${START} First. And on.`)
+    expect(after.kept).toEqual([])
+    expect(after.moments.filter((m) => !before.moments.includes(m) && m !== after.text)).toEqual([])
+    await expect(said(page)).toHaveCount(0)
+  })
+
+  test('in the library, for the words of a page closed meanwhile', async ({ page }) => {
+    test.slow()
+    await firstWindow(page)
+    await typeAndHang(page, ' Before leaving.')
+    await page.locator('.head .home').click()
+    await expect(library(page)).toBeVisible()
+    await expect(said(page)).toHaveCount(0)
+    await expect(said(page)).toContainText(LINE, { timeout: 10_000 })
+    await land(page)
+    await expect(said(page)).toHaveCount(0, { timeout: 10_000 })
+    const { text: now, kept, aside } = await everywhere(page)
+    expect({ now, kept, aside }).toEqual({ now: `${START} Before leaving.`, kept: [], aside: [] })
+  })
 })
