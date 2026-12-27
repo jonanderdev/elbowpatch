@@ -1,6 +1,7 @@
-import { type Deps, openPiece, withDay } from '../../domain/pieces'
+import type { Piece } from '../../domain/model'
+import { type Deps, neverStored, openPiece, withDay } from '../../domain/pieces'
 import { isoDay } from '../../domain/words'
-import type { Opened } from '../page/fields'
+import { type Opened, startsFrom } from '../page/fields'
 import { named, names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 
@@ -27,8 +28,7 @@ export async function openAt(deps: Deps, pieceId: string, wanted?: string): Prom
     const day = piece.sections.find((s) => s.sectionId === wanted)?.title ?? (wanted && DATE.test(wanted) ? wanted : isoDay(new Date()))
     // A day not stored yet that words wait for, put aside by a page that had it in its draft, is that day again:
     // under an id of its own it would open empty, and be a second day of that date once both are stored.
-    const waits = unsaved.all().find((u) => !u.odd && u.pieceId === pieceId && u.piece.sections.some((s) => s.sectionId === u.sectionId && s.title === day))
-    ;({ piece, sectionId } = withDay(deps, piece, day, waits?.sectionId))
+    ;({ piece, sectionId } = withDay(deps, piece, day, dayWaiting(pieceId, day)))
   } else {
     const sections = piece.sections
     const there = (id: string | undefined): boolean => sections.some((s) => s.sectionId === id)
@@ -36,4 +36,19 @@ export async function openAt(deps: Deps, pieceId: string, wanted?: string): Prom
   }
   const section = found.sections.find((s) => s.sectionId === sectionId)
   return { piece, sectionId, content: section?.content ?? '', updatedAt: section?.updatedAt, readAt: nextReading() }
+}
+
+/** The section words wait for as a journal's day of this date, put aside by a page that had it in its draft. */
+const dayWaiting = (pieceId: string, day: string): string | undefined =>
+  unsaved.all().find((u) => !u.odd && u.pieceId === pieceId && u.piece.sections.some((s) => s.sectionId === u.sectionId && s.title === day))?.sectionId
+
+/**
+ * A piece nothing stores yet, opened on a section: a journal's day joins an empty draft, by its date; a book keeps
+ * its first chapter. A day words already wait for is that day again, and starts from them, as one of a stored journal does.
+ */
+export async function openUnstored(deps: Deps, draft: Piece, wanted: string): Promise<Opened> {
+  const journal = draft.kind === 'journal'
+  const unstored = journal ? withDay(deps, { ...draft, sections: [] }, wanted, dayWaiting(draft.id, wanted)) : { piece: neverStored(draft), sectionId: wanted }
+  const aside = journal ? startsFrom({ sectionId: unstored.sectionId, content: '' }, await unsaved.openElsewhere()) : undefined
+  return { ...unstored, content: '', readAt: nextReading(), ...(aside ? { aside } : {}) }
 }

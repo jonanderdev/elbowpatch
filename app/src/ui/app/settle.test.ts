@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Piece } from '../../domain/model'
@@ -7,10 +7,12 @@ import type { Store, WriterLock } from '../../domain/ports'
 import { printOf } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
 import { startsFrom } from '../page/fields'
-import { removeSettled } from '../page/useRemoveChapter'
+import { heldFor, removeSettled } from '../page/useRemoveChapter'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { copyOf, type PutAside, unsaved } from '../stores/unsaved'
+import { openUnstored } from './openAt'
 import { settleAside } from './settle'
+import { settleRound } from './useSettling'
 
 // Words put aside are settled through the rule of 0020, as a page's save is: at launch and later. What is checked is
 // what is stored, what the Time Machine lists and what the library says, never an entry for its own sake.
@@ -410,6 +412,22 @@ describe('an entry whose draft could not be stored safely (F2)', () => {
     localStorage.removeItem('elbowpatch.unsaved.never stored')
   })
 
+  it('stops no removal: Contents still offers to take out the empty chapter it waits for (F8)', async () => {
+    const b = await book()
+    const third = b.ids[2]!
+    localStorage.setItem(`elbowpatch.unsaved.${third}`, JSON.stringify({ sectionId: third, markdown: 'Words of an odd entry.', at: 5 }))
+    b.aside('a', 'Words that will be stored.', '', { sectionId: b.ids[1]! })
+    expect([...heldFor(unsaved.all())]).toEqual([b.ids[1]])
+    expect(await removeSettled(b.deps, b.piece.id, third, async () => {})).toBeDefined()
+    localStorage.removeItem(`elbowpatch.unsaved.${third}`)
+  })
+
+  it('is known for odd as soon as it is put aside, whoever puts it (F11)', async () => {
+    const b = await book()
+    b.aside('a', 'Words.', '', { piece: { ...b.piece, sections: [] } })
+    expect(unsaved.all().map((u) => u.odd)).toEqual([true])
+  })
+
   it('a draft that lists the section, for a piece never stored, is stored as before', async () => {
     const b = await book()
     leftByVersionBefore({ piece: full('new', 'its chapter') as unknown as Piece, sectionId: 'its chapter', markdown: 'First words.' }, 5)
@@ -543,5 +561,69 @@ describe('words put aside by the version before', () => {
     const b = await book()
     leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Left.` }, 1)
     expect(unsaved.all().map(unsaved.said)).toEqual([true])
+  })
+})
+
+describe('a round that tries again', () => {
+  it('has the library read again when it stored something, also when that took longer than the round waits (F10)', async () => {
+    vi.useFakeTimers()
+    try {
+      const b = await book()
+      b.aside('a', `${START} Typed.`, START)
+      let go = (): void => {}
+      const waits = new Promise<void>((done) => {
+        go = done
+      })
+      const slow: Store = { transaction: (fn) => waits.then(() => b.deps.store.transaction(fn)) }
+      let read = 0
+      const round = settleRound({ deps: { ...b.deps, store: slow }, lock: free }, () => void read++)
+      await vi.advanceTimersByTimeAsync(6000)
+      await round
+      expect(read).toBe(0)
+      go()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(await b.text()).toBe(`${START} Typed.`)
+      expect(read).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('a journal never stored, opened on a day (F9)', () => {
+  it('is the day words already wait for, and starts from them, never a second day of that date', async () => {
+    let n = 0
+    const deps = { store: memoryStore(), clock: { now: () => 1 }, ids: { next: () => `day${++n}` } }
+    const journal = newPiece(deps, 'journal', 'en')
+    const first = await openUnstored(deps, journal, '2026-12-27')
+    expect(first.content).toBe('')
+    unsaved.put('a', {
+      piece: first.piece,
+      pieceId: journal.id,
+      sectionId: first.sectionId,
+      name: 'x.md',
+      markdown: 'Written today.',
+      title: null,
+      titles: {},
+      from: [{ print: printOf('') }],
+      refused: true,
+    })
+    // Another day, and back.
+    const other = await openUnstored(deps, first.piece, '2026-12-26')
+    expect(other.sectionId).not.toBe(first.sectionId)
+    expect(other.aside).toBeUndefined()
+    const again = await openUnstored(deps, other.piece, '2026-12-27')
+    expect(again.sectionId).toBe(first.sectionId)
+    expect(again.aside?.markdown).toBe('Written today.')
+    expect(again.piece.sections).toEqual([{ sectionId: first.sectionId, title: '2026-12-27' }])
+  })
+
+  it('a book never stored keeps its first chapter', async () => {
+    let n = 0
+    const deps = { store: memoryStore(), clock: { now: () => 1 }, ids: { next: () => `id${++n}` } }
+    const draft = withChapter(deps, newPiece(deps, 'book', 'en')).piece
+    const opened = await openUnstored(deps, draft, draft.sections[1]!.sectionId)
+    expect(opened.piece.sections).toEqual(draft.sections.slice(0, 1))
+    expect(opened.aside).toBeUndefined()
   })
 })

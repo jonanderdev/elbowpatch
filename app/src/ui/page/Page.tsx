@@ -42,7 +42,7 @@ import { usePager } from './usePager'
 import { usePageTurns } from './usePageTurns'
 import { useRail } from './useRail'
 import { useRejoin } from './useRejoin'
-import { heldIn, useRemoveChapter } from './useRemoveChapter'
+import { heldFor, useRemoveChapter } from './useRemoveChapter'
 import { useSaving } from './useSaving'
 import { FieldBar, SelectionMenu, useKeyboard, WritingBar } from './Writing'
 
@@ -641,8 +641,7 @@ export function Page({
   // The chapters Contents offers to take out, and the rest of what it lists, on a screen's page.
   function listed(on: 'phone' | 'desktop'): ReturnType<typeof contents> & { removable: ReadonlySet<string> } {
     const list = contents(live.outline, on, laidOut ? { sectionId, title: heading, pages: count } : undefined)
-    const held = new Set(waiting.filter((u) => heldIn(u).some((text) => text.trim())).map((u) => u.sectionId))
-    return { ...list, removable: readOnly ? NOTHING : removableChapters(list.chapters, live.chapters, { sectionId, blank }, held) }
+    return { ...list, removable: readOnly ? NOTHING : removableChapters(list.chapters, live.chapters, { sectionId, blank }, heldFor(waiting)) }
   }
   // A chapter gone from under a key press: the focus goes to the chapter on the page, not to nothing.
   function remove(chosen: string): void {
