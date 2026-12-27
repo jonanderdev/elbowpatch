@@ -131,25 +131,26 @@ async function desk() {
     }
     return rows
   }
-  /** A book, but for some chapters. */
-  const without = (rows: Row[], but: Set<string>): string => JSON.stringify(rows.filter(([id]) => !but.has(id)))
+  /** A book, with some chapters only as far as their place in it: not their titles, nor their words. */
+  const without = (rows: Row[], but: Set<string>): string => JSON.stringify(rows.map((row) => (but.has(row[0]) ? [row[0]] : row)))
   /**
    * Every transaction, whoever runs it: at each tick it writes, a version of any chapter or an outline of the book,
    * the Time Machine shows the chapters, titles and words the book had as the transaction began, or as it ended. A
-   * version kept for good may stand under a title of its own (0020), which an outline of that tick gives it: at its
-   * tick every chapter but its own is compared.
+   * version kept for good may stand under a title of its own (0020), which an outline of that tick gives it. At its
+   * tick its chapter shows the kept words, which are not the book's: so every other chapter is compared whole, and
+   * its own by whether the book lists it, and where.
    */
   const store: Store = {
     transaction: (fn) =>
       inner.transaction(async (tx) => {
         const before = await bookNow(tx)
-        const ticks: { at: number; of: string; kept?: string }[] = []
+        const ticks: { at: number; of: string; kept?: string; words?: string }[] = []
         const answer = await fn(
           new Proxy(tx, {
             get(target, key, receiver) {
               if (key === 'putVersion')
                 return (v: Parameters<Tx['putVersion']>[0]) => {
-                  ticks.push({ at: v.createdAt, of: `a tick of ${v.sectionId}`, ...(v.kept ? { kept: v.sectionId } : {}) })
+                  ticks.push({ at: v.createdAt, of: `a tick of ${v.sectionId}`, ...(v.kept ? { kept: v.sectionId, words: v.content } : {}) })
                   return target.putVersion(v)
                 }
               if (key === 'putOutline')
@@ -164,7 +165,11 @@ async function desk() {
         const after = await bookNow(tx)
         for (const tick of ticks) {
           const but = new Set(ticks.flatMap((t) => (t.kept && t.at === tick.at ? [t.kept] : [])))
-          const shown = without(await bookAt(tx, tick.at), but)
+          const at = await bookAt(tx, tick.at)
+          // Where it is listed at its own tick, a kept chapter shows the words kept.
+          const own = at.find(([id]) => id === tick.kept)
+          if (own && own[2] !== tick.words) misstamped.push(`${tick.of}, kept, shows "${own[2]}", not the words kept, "${tick.words}"`)
+          const shown = without(at, but)
           if (shown !== without(before, but) && shown !== without(after, but))
             misstamped.push(
               `${tick.of}${but.size ? `, but for ${[...but]} kept then,` : ''} shows ${shown}; the book was ${without(before, but)}, then ${without(after, but)}`,
