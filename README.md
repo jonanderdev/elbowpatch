@@ -1,7 +1,7 @@
 <div align="center">
   <p><img src="docs/brand/logo.svg" alt="Elbowpatch" width="200"></p>
   <p><strong>Elbowpatch</strong></p>
-  <p><strong>A quiet place to write, with a memory. <br/> Local-first and private: your words stay with you, and you never lose one.</strong></p>
+  <p><strong>A quiet place to write, with a memory. <br/> Local-first and private: your words stay with you, saved as you write.</strong></p>
 </div>
 
 ***
