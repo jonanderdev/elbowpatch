@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from '../adapters/memory-store'
 import { exportAll } from './archive'
-import { bringBack, momentsOf } from './lookBack'
+import { bringBack, listingOf, momentsOf, shapeAt, timeOf } from './lookBack'
 import type { Piece } from './model'
 import {
   newPiece,
@@ -314,6 +314,42 @@ describe('a late save that finds other words stored', () => {
     expect((await b.moments()).at(-1)).toMatchObject({ content: START, title: 'One, renamed' })
   })
 
+  it('with only another subtitle, it shows as a moment of its own, under that subtitle', async () => {
+    const s = setup()
+    const b = await book(s)
+    await setSubtitle(s.deps, b.piece, 'A year by the sea')
+    await takeMoment(s.deps, b.piece.id)
+    s.clock.pass(MIN)
+    await b.late({ words: START, title: 'One', subtitle: 'Typed late' }, { from: [{ words: START, title: 'One', subtitle: '' }] })
+    const moments = await b.moments()
+    const kept = moments.filter((m) => m.kept)
+    expect(kept).toHaveLength(1)
+    const listing = (await listingOf(s.deps, b.piece.id))!
+    expect(shapeAt(listing, timeOf(moments, moments.indexOf(kept[0]!))!).subtitle).toBe('Typed late')
+    expect(shapeAt(listing, timeOf(moments, moments.length - 1)!).subtitle).toBe('A year by the sea')
+    expect((await storedPiece(s.deps, b.piece.id))!.subtitle).toBe('A year by the sea')
+  })
+
+  it('a subtitle changed elsewhere is no other words to a page with no field for it', async () => {
+    const s = setup()
+    const b = await book(s)
+    await setSubtitle(s.deps, b.piece, 'A year by the sea')
+    const before = (await b.versions(b.second)).length
+    // The page of chapter two holds no subtitle, whatever it is told it was written from.
+    const saved = await savePage(s.deps, {
+      draft: b.piece,
+      sectionId: b.second,
+      holds: { words: 'The ferry at seven. And on.', title: 'Two' },
+      from: [{ words: 'The ferry at seven.', title: 'Two', subtitle: '' }],
+      open: () => false,
+    })
+    expect(saved).toMatchObject({ stored: true })
+    expect(saved.kept).toBeUndefined()
+    expect(await b.text(b.second)).toBe('The ferry at seven. And on.')
+    expect((await b.versions(b.second)).length).toBe(before)
+    expect((await storedPiece(s.deps, b.piece.id))!.subtitle).toBe('A year by the sea')
+  })
+
   it('does not put back a removed chapter: its words are a kept moment of the chapter that left', async () => {
     const s = setup()
     const b = await book(s)
@@ -330,13 +366,51 @@ describe('a late save that finds other words stored', () => {
     expect(await s.store.transaction((tx) => tx.working(b.sectionId))).toMatchObject({ content: left!.content, updatedAt: left!.updatedAt })
   })
 
-  it('nor does the open page of a chapter that left the book', async () => {
+  it('a title typed late for a removed chapter is kept with it, and the chapter keeps the title it left with', async () => {
     const s = setup()
     const b = await book(s)
     await emptied(s, b)
-    expect(await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })).toBeDefined()
-    expect(await b.save({ words: MINE })).toMatchObject({ stored: false, kept: 'words' })
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    const without = (await storedPiece(s.deps, b.piece.id))!.sections
+    s.clock.pass(MIN)
+    expect(await b.late({ words: '', title: 'Typed late' }, { from: [{ words: '', title: '' }] })).toMatchObject({ stored: false, kept: 'titles' })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections).toEqual(without)
+    expect(await b.kept()).toEqual([{ content: '', title: 'Typed late' }])
+    expect((await b.moments()).at(-1)).toMatchObject({ content: '', title: '' })
+    // Run twice, or tried again, it is not kept again.
+    const once = await b.versions()
+    await b.late({ words: '', title: 'Typed late' }, { from: [{ words: '', title: '' }] })
+    expect(await b.versions()).toEqual(once)
+  })
+
+  it('the open page of a chapter that left the book goes on writing it, out of the book, and keeps no moment at each save', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    const page = { words: '', title: '' }
+    expect(await b.save({ words: MINE, title: '' }, { from: [page] })).toMatchObject({ stored: true })
+    expect(await b.save({ words: `${MINE} And on.`, title: '' }, { from: [{ words: MINE, title: '' }] })).toMatchObject({ stored: true })
     expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['Two'])
+    expect(await b.kept()).toEqual([])
+    expect((await b.moments()).at(-1)).toMatchObject({ content: `${MINE} And on.` })
+    // A title it types is the chapter's from then on: kept once, with the words it stood over.
+    const titled = { words: `${MINE} And on.`, title: 'Typed there' }
+    expect(await b.save(titled, { from: [{ words: `${MINE} And on.`, title: '' }] })).toMatchObject({ stored: true, kept: 'titles' })
+    await b.save({ ...titled, words: `${MINE} And on, and on.` }, { from: [titled] })
+    expect(await b.kept()).toEqual([{ content: `${MINE} And on.`, title: 'Typed there' }])
+    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['Two'])
+  })
+
+  it('other words stored for a chapter that left are kept before its open page writes on', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    await b.save({ words: THEIRS, title: '' }, { from: [{ words: '', title: '' }] })
+    expect(await b.save({ words: MINE, title: '' }, { from: [{ words: '', title: '' }] })).toMatchObject({ stored: true, kept: 'words' })
+    expect((await b.kept()).map((m) => m.content)).toEqual([THEIRS])
+    expect((await b.moments()).at(-1)).toMatchObject({ content: MINE })
   })
 
   it('does not bring back a piece put away', async () => {
