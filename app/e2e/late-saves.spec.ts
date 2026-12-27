@@ -1,0 +1,242 @@
+import { type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
+import { seedBook, seedEssay } from './seeded'
+
+// The known ways to lose words (docs/decisions/0010, Known limits), on the built app, by their numbers in
+// src/ui/app/lateSaves.test.ts. Each plays the case as it happens today, then `test.fail()`, then what should be so
+// (docs/decisions/0020): what comes before must hold, and the test goes red once the case is fixed.
+//
+// A save hangs before its transaction starts: the connection has dropped, and opening the database again takes for
+// ever. Everything asked after it goes through a connection of its own, as when the browser says the first is gone.
+
+test.skip(({ browserName }) => browserName !== 'chromium', 'the connection is dropped by hand, and tried in Chromium alone')
+
+const START = 'Salt on the windows.'
+
+interface Late {
+  /** The next transaction hangs. */
+  drop: boolean
+  hung?: IDBOpenDBRequest
+}
+type WithLate = Window & { late: Late }
+
+/** Every window here can have a save hang, and does nothing of its own when idle, so the next transaction is the save. */
+test.beforeEach(({ context }) =>
+  context.addInitScript(() => {
+    window.requestIdleCallback = () => 0
+    const late: Late = { drop: false }
+    ;(window as unknown as WithLate).late = late
+    const { transaction } = IDBDatabase.prototype
+    const { open } = IDBFactory.prototype
+    IDBDatabase.prototype.transaction = function (...args) {
+      if (!late.drop) return transaction.apply(this, args)
+      late.drop = false
+      IDBFactory.prototype.open = function (...name) {
+        IDBFactory.prototype.open = open
+        const request = open.apply(this, name)
+        // It has opened, and does not say so until it is let go.
+        request.addEventListener('success', (e) => e.isTrusted && e.stopImmediatePropagation())
+        late.hung = request
+        return request
+      }
+      setTimeout(() => this.dispatchEvent(new Event('close')))
+      throw new DOMException('The connection is gone.', 'InvalidStateError')
+    }
+  }),
+)
+
+/** Types, and the save of it hangs. */
+async function typeAndHang(page: Page, words: string): Promise<void> {
+  await page.evaluate(() => {
+    ;(window as unknown as WithLate).late.drop = true
+  })
+  await page.keyboard.type(words)
+  await page.waitForFunction(() => (window as unknown as WithLate).late.hung !== undefined)
+  // Past the longest any save waits: none but the one that hangs would store them.
+  await page.waitForTimeout(1500)
+  expect(await text(page)).not.toContain(words)
+}
+const end = (how: 'success' | 'error') => (page: Page) =>
+  page.evaluate((how) => void (window as unknown as WithLate).late.hung!.dispatchEvent(new Event(how)), how)
+const land = end('success')
+const refuse = end('error')
+
+/** All the app has of the section written in: its text, its moments, and what is put aside. */
+const everywhere = (page: Page): Promise<{ text: string; moments: string[]; aside: string[] }> =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['working', 'versions'])
+          const working = tx.objectStore('working').getAll()
+          const versions = tx.objectStore('versions').getAll()
+          tx.oncomplete = () => {
+            open.result.close()
+            const here = (all: { sectionId: string; content: string }[]) => all.filter((w) => w.sectionId === 'ch0').map((w) => w.content)
+            const aside = Object.keys(localStorage)
+              .filter((key) => key.startsWith('elbowpatch.unsaved.'))
+              .map((key) => localStorage.getItem(key)!)
+            done({ text: here(working.result)[0]!, moments: here(versions.result), aside })
+          }
+        }
+      }),
+  )
+const text = async (page: Page): Promise<string> => (await everywhere(page)).text
+
+/** Whatever became of the words, they are somewhere. */
+const has = async (page: Page, words: string): Promise<boolean> => {
+  const { text, moments, aside } = await everywhere(page)
+  return [text, ...moments, ...aside].some((held) => held.includes(words))
+}
+
+async function toWrite(page: Page): Promise<void> {
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true', { timeout: 10_000 })
+  await caretToEnd(page)
+}
+
+/** The piece in a first window, its writer at the end of the text. */
+async function firstWindow(page: Page, kind: 'essay' | 'book' = 'essay'): Promise<void> {
+  if (kind === 'essay') await seedEssay(page, 'The harbour', START)
+  else
+    await seedBook(page, {
+      chapters: [
+        { title: 'One', text: START },
+        { title: 'Two', text: 'The ferry at seven.' },
+      ],
+      place: { chapter: 0, paragraph: 0 },
+    })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toContainText(START)
+  await toWrite(page)
+}
+
+/** Another window takes the piece from one that does not answer, and writes in it. */
+async function secondWindow(context: BrowserContext, words: string): Promise<Page> {
+  const page = await context.newPage()
+  await page.goto('./#/p/book')
+  await page.getByRole('button', { name: 'Write here' }).click()
+  await toWrite(page)
+  await page.keyboard.type(words)
+  await saved(page, words)
+  return page
+}
+
+test('1. a save that lands late does not go over what another window wrote', async ({ page, context }) => {
+  await firstWindow(page)
+  await typeAndHang(page, ' From the first.')
+  const second = await secondWindow(context, ' From the second.')
+  await land(page)
+  await page.waitForTimeout(1000)
+  await second.reload()
+  await expect(second.locator('.body')).toContainText(START)
+
+  test.fail()
+  await expect(second.locator('.body')).toContainText('From the second.')
+})
+
+test('2. a closed page’s save that lands late does not go over what was written since in the same window', async ({ page }) => {
+  await firstWindow(page)
+  await typeAndHang(page, ' Before leaving.')
+  await page.locator('.head .home').click()
+  await expect(library(page)).toBeVisible()
+  await write(page, 'Essay')
+  await expect(page.locator('.title')).toBeFocused()
+  await page.locator('.head .home').click()
+  await pieceNamed(page, 'The harbour').click()
+  await expect(page.locator('.body')).toContainText('Before leaving.')
+  await toWrite(page)
+  await page.keyboard.type(' Written since.')
+  await saved(page, 'Written since.')
+  await land(page)
+  await page.waitForTimeout(1000)
+  await page.reload()
+  await expect(page.locator('.body')).toContainText('Before leaving.')
+
+  test.fail()
+  await expect(page.locator('.body')).toContainText('Written since.')
+})
+
+test('3. words typed while a save hangs are kept when another window takes the piece and the save fails', async ({ page, context }) => {
+  test.slow()
+  await firstWindow(page)
+  await typeAndHang(page, ' The first words.')
+  await page.keyboard.type(' The words after.')
+  const second = await secondWindow(context, ' From the second.')
+  await refuse(page)
+  // It tries again after 5 seconds, and a second later that is done.
+  await page.waitForTimeout(8000)
+  await page.close()
+  expect(await has(second, 'The first words.')).toBe(true)
+
+  test.fail()
+  expect(await has(second, 'The words after.')).toBe(true)
+})
+
+test.describe('5. words waiting for Save a copy are kept when the writer types in that section', () => {
+  /** " Waiting." is put aside, older than what the second window wrote; the writer goes on typing there. */
+  async function typesWhileWaiting(page: Page, context: BrowserContext, kind?: 'book'): Promise<Page> {
+    test.slow()
+    await firstWindow(page, kind)
+    await typeAndHang(page, ' Waiting.')
+    const second = await secondWindow(context, ' From the second.')
+    await refuse(page)
+    await page.waitForTimeout(8000)
+    await page.close()
+    expect(await has(second, 'Waiting.')).toBe(true)
+    return second
+  }
+
+  test('and hides the tab', async ({ page, context }) => {
+    const second = await typesWhileWaiting(page, context)
+    await second.keyboard.type(' And more.')
+    await second.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await saved(second, 'And more.')
+    await second.waitForTimeout(1000)
+
+    test.fail()
+    expect(await has(second, 'Waiting.')).toBe(true)
+  })
+
+  test('and goes to another chapter at once', async ({ page, context }) => {
+    const second = await typesWhileWaiting(page, context, 'book')
+    // Contents is a rail on desktop and a sheet on a phone, which takes longer to reach: a page turned past the end is as quick on both.
+    await second.keyboard.type(' And more.')
+    await second.keyboard.press('PageDown')
+    await expect(second.locator('.body')).toContainText('The ferry at seven.')
+    await saved(second, 'And more.')
+    await second.waitForTimeout(1000)
+
+    test.fail()
+    expect(await has(second, 'Waiting.')).toBe(true)
+  })
+
+  test('and goes to another piece during a slow save', async ({ page, context }) => {
+    const second = await typesWhileWaiting(page, context)
+    await typeAndHang(second, ' And more.')
+    await second.locator('.head .home').click()
+    await expect(library(second)).toBeVisible()
+    await write(second, 'Essay')
+    await expect(second.locator('.title')).toBeFocused()
+    await land(second)
+    await saved(second, 'And more.')
+    await second.waitForTimeout(1000)
+
+    test.fail()
+    expect(await has(second, 'Waiting.')).toBe(true)
+  })
+})
+
+test('9. a save that hangs for a minute is said on the page', async ({ page }) => {
+  await page.clock.install()
+  await firstWindow(page)
+  await typeAndHang(page, ' Not stored.')
+  await page.clock.runFor(60_000)
+  expect(await text(page)).not.toContain('Not stored.')
+
+  test.fail()
+  await expect(page.getByRole('alert')).toContainText("Can't save right now")
+})
