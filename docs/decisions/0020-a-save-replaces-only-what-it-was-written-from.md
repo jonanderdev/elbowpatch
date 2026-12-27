@@ -85,6 +85,6 @@ The database and the export stay as they are. A kept moment is a version like an
 - The rule needs no lock to protect words. The lock still decides which words stay on the page.
 - Now and then the Time Machine has one more moment, which is never thinned.
 - A window that wakes up can believe for an instant that it still holds the piece. Its words can then become the text, and the other window's the moment. Both are kept.
-- Names given in the library keep their own way (0010). Two given to one piece in two windows, before either hears of the other or finds it stored, can still end on the older one: closing that would take a date stored with every name.
+- Names given in the library keep their own way (0010). Two given to one piece in two windows, before either hears of the other or finds it stored, can still end on the older one: closing that would take a date stored with every name. So can one typed on a page, when that page closes, or loses the piece, before a save of its own finds the older one stored.
 - In a browser without window locks, two pages can both write, and neither hears of a name typed on the other. As with words, the page still open stays, so a name typed there earlier can go over a newer one typed on the other.
 - It cannot help where nothing can be stored: a crash in the second before a save, a browser that clears its storage, or a device that refuses both the database and `localStorage` until the tab closes.
