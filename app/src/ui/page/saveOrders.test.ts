@@ -58,7 +58,7 @@ interface DeskPage {
   /** Its next transaction is run twice, as after a dropped connection. */
   twice(): void
   transactions: number
-  /** What it opened on, and all of its own that storage took since: words, title, and the subtitle if it has that field. */
+  /** What its words are written from: what it opened on or last stored, and each try of its own that storage took though the page was told it was refused. Words, title, and the subtitle if it has that field. */
   knows: Set<string>
 }
 
@@ -158,7 +158,9 @@ async function desk() {
               const answer = await fn(tx)
               // A page's save answers whether its words are stored: nothing else the page asks does.
               const saves = typeof answer === 'object' && answer !== null && 'stored' in answer
-              seen = saves ? { before, after: await there(tx, me.sectionId), open: !me.closed && !me.readOnly, knew: me.knows.has(seenBy(me, before)) } : undefined
+              seen = saves
+                ? { before, after: await there(tx, me.sectionId), open: !me.closed && !me.readOnly, knew: me.knows.has(seenBy(me, before)) }
+                : undefined
               return answer
             })
             if (seen) {
@@ -170,6 +172,8 @@ async function desk() {
             lie = false
             throw new DOMException('The disk is full.', 'QuotaExceededError')
           }
+          // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
+          if (seen && seenBy(me, seen.after) === heldBy(me, holds)) me.knows = new Set([heldBy(me, holds)])
           return result
         },
       },
@@ -565,16 +569,9 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
   it(`every text and title storage took is the section's or a moment kept for good, unless a page that knew it wrote over it; and nothing else is kept (not played: ${NOT_PLAYED})`, async () => {
     let saves = 0
     let kept = 0
-    const SURVEY: Record<string, number[]> = {}
     for (let seed = 1; seed <= 600; seed++) {
       const run = await play(seed, 40)
       const failed = run.wrong.length + run.lost.length > 0
-      if (process.env.SURVEY) {
-        for (const w of [...run.wrong.map((x) => x.replace(/^save \d+, of page \d+ on chapter (\d)/, 'ch$1').replace(/(left|found|held) \[.*$/, '$1')), ...run.lost.map((x) => `LOST ${x.replace(/^.*\], save \d+, of page \d+: /, '')}`)]) (SURVEY[w] ??= []).push(seed)
-        if (seed === 600) console.log(Object.entries(SURVEY).map(([k, v]) => `${k}: ${v.length} seeds, e.g. ${v.slice(0, 4)}`).join('\n'))
-        if (Number(process.env.SURVEY) === seed) console.log(run.told.join('\n'), run.wrong, run.lost)
-        continue
-      }
       expect({ seed, wrong: run.wrong, lost: run.lost, ...(failed ? { told: run.told } : {}) }).toEqual({ seed, wrong: [], lost: [] })
       saves += run.saves
       kept += run.kept

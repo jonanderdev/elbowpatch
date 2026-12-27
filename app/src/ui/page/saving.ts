@@ -156,7 +156,8 @@ export function createSaving(o: SavingOptions): Saving {
         draft: piece,
         sectionId,
         holds,
-        from: [wordsOf(stored), ...tried],
+        // Only the titles this page has a field for: the others are not its to compare.
+        from: [wordsOf({ ...stored, title: held.title === null ? null : stored.title, subtitle: held.subtitle === null ? null : stored.subtitle }), ...tried],
         ...(name === null ? {} : { name }),
         ...(pages ? { pages } : {}),
         // A page closed since, or one whose window lost the piece, never goes over what is stored.
