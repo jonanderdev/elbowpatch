@@ -186,7 +186,11 @@ function webLocks(current: () => Tab) {
     next(ask.name)
   }
   return {
-    request(name: string, options: { signal?: AbortSignal; steal?: boolean; ifAvailable?: boolean }, use: (lock: object | null) => Promise<unknown>): Promise<unknown> {
+    request(
+      name: string,
+      options: { signal?: AbortSignal; steal?: boolean; ifAvailable?: boolean },
+      use: (lock: object | null) => Promise<unknown>,
+    ): Promise<unknown> {
       const tab = current()
       if (options.ifAvailable && asks.some((a) => a.name === name)) return tab.run(async () => use(null))
       return new Promise((resolve, reject) => {
@@ -218,7 +222,10 @@ function webLocks(current: () => Tab) {
         next(name)
       })
     },
-    query: async () => ({ held: asks.filter((a) => a.granted).map(({ name }) => ({ name })), pending: asks.filter((a) => !a.granted).map(({ name }) => ({ name })) }),
+    query: async () => ({
+      held: asks.filter((a) => a.granted).map(({ name }) => ({ name })),
+      pending: asks.filter((a) => !a.granted).map(({ name }) => ({ name })),
+    }),
     letGoOf(tab: Tab): void {
       const names = new Set(asks.map((a) => a.name))
       asks = asks.filter((a) => a.tab !== tab)
