@@ -1,3 +1,6 @@
+/** How long a save may take, in ms, before it counts as refused: it is said, and tried again. It may still land (0020). */
+export const STUCK = 5000
+
 /** Whether a promise settled within `wait` ms. False means it may still land. Never rejects. */
 export function settledWithin(p: Promise<unknown>, wait: number): Promise<boolean> {
   return Promise.race([

@@ -196,6 +196,31 @@ describe('words put aside, settled', () => {
     expect(unsaved.all()).toEqual([])
   })
 
+  it('stay, and the library says so after 5 seconds, when settling them is stuck; it still lands, and then says nothing', async () => {
+    vi.useFakeTimers()
+    try {
+      const b = await book()
+      b.aside('a', `${START} Typed.`, START)
+      let go = (): void => {}
+      const stuck = new Promise<void>((done) => {
+        go = done
+      })
+      const store: Store = { transaction: (fn) => stuck.then(() => b.deps.store.transaction(fn)) }
+      const settling = settleAside({ deps: { ...b.deps, store }, lock: free })
+      await vi.advanceTimersByTimeAsync(4900)
+      expect(unsaved.all().map(unsaved.said)).toEqual([false])
+      await vi.advanceTimersByTimeAsync(200)
+      expect(unsaved.all().map(unsaved.said)).toEqual([true])
+      await settling
+      go()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(await b.text()).toBe(`${START} Typed.`)
+      expect(unsaved.all()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('are left alone while another window holds their piece, or while their page is open in this one', async () => {
     const b = await book()
     b.aside('a', `${START} Typed.`, START)

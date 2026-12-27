@@ -19,6 +19,7 @@ import type { Store, Tx, WriterLock } from '../../domain/ports'
 import { printOf } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
 import { settleAside } from '../app/settle'
+import { STUCK } from '../app/settled'
 import { settleLastSession } from '../app/settleLastSession'
 import { forgetAside, ownStorage, windowGone } from '../stores/testAside'
 import { unsaved } from '../stores/unsaved'
@@ -26,7 +27,8 @@ import { createSaving, type Held, type Saving } from './saving'
 
 // A save replaces only the words it was written from (docs/decisions/0020), as the page's own saving goes by it:
 // several pages over one store, each reaching it through a gate of its own, where a save can be held and land late,
-// land and be reported as refused, or run twice. Words are put aside as the pages do it, and settled as the app does:
+// land and be reported as refused, or run twice. A save that hangs counts as refused after 5 seconds and the page tries
+// again beside it, so several of one page's are under way, and land in any order. Words are put aside as the pages do it, and settled as the app does:
 // while it runs, and at a launch after every window has gone unheard.
 
 const START = 'Salt on the windows.'
@@ -69,6 +71,10 @@ interface Landed {
   from: Compared[]
   /** The page knew what it found: it is one of those. */
   knew: boolean
+  /** A newer try of the same page had reached the store before it. */
+  replaced: boolean
+  /** It had counted as refused, being stuck, before it landed. */
+  late: boolean
   /** What the save answered. */
   answer: { stored: boolean; kept?: string; back?: string }
 }
@@ -81,11 +87,18 @@ interface DeskPage {
   closed: boolean
   /** Its window is gone, unheard: it stores nothing more, and puts nothing more aside. */
   dead: boolean
+  /** It was open when its window went: a save already on its way lands as an open page's. */
+  openToTheEnd: boolean
   saving: Saving
   /** Its transactions wait from now on, until `land`. */
   hold(): void
   holds(): boolean
   land(): void
+  /** How many of its transactions wait, and one of them landing, whichever, while the others wait on. */
+  waiting(): number
+  landOne(which: number): void
+  /** What it asks for from now on goes through, and what waits waits on. */
+  letNewThrough(): void
   /** Its next transaction lands, and the page is told storage refused it. */
   refuseOnceLanded(): void
   /** Its next transaction is run twice, as after a dropped connection. */
@@ -95,8 +108,17 @@ interface DeskPage {
   read: Compared
   /** A subtitle it typed that the book did not take: not its to store, as if it had no field, until another is typed. */
   notTaken: string | null
-  /** Each try since that it was told was refused: storage may have taken it all the same. */
-  tried: Compared[]
+  /** Each try since that counts as refused: storage may have taken it all the same, or still may. */
+  tried: { by: number; holds: Compared }[]
+  /** Its saves so far, and the newest that has reached the store. */
+  tries: number
+  reached: number
+  /** It has asked for a save, which reaches the store next. */
+  asks: boolean
+  /** It says that it can't save. */
+  says: boolean
+  /** What it held as it was last typed on, until that is stored: typing back what is stored is a change like any other. */
+  typedNow: Held | null
 }
 
 /** What a page compares: its words and chapter title, and the subtitle where it has a field for it. */
@@ -256,7 +278,9 @@ async function desk() {
   }
 
   /** The store as one page reaches it. */
-  function gate(page: () => DeskPage): Pick<DeskPage, 'hold' | 'holds' | 'land' | 'refuseOnceLanded' | 'twice'> & { store: Store } {
+  function gate(
+    page: () => DeskPage,
+  ): Pick<DeskPage, 'hold' | 'holds' | 'land' | 'waiting' | 'landOne' | 'letNewThrough' | 'refuseOnceLanded' | 'twice'> & { store: Store } {
     let held = false
     let lie = false
     let again = false
@@ -269,7 +293,18 @@ async function desk() {
           if (me.held.subtitle !== me.notTaken) me.notTaken = null
           const holds = me.notTaken === null ? me.held : { ...me.held, subtitle: null }
           const as = { held: holds }
-          const from = [me.read, ...me.tried]
+          const from = [me.read, ...me.tried.map((t) => t.holds)]
+          const { asks, held: heldThen } = me
+          me.asks = false
+          const by = asks ? ++me.tries : 0
+          let ended = false
+          let late = false
+          if (asks)
+            setTimeout(() => {
+              if (ended) return
+              late = true
+              me.tried.push({ by, holds: compared(holds) })
+            }, STUCK)
           if (held) await new Promise<void>((go) => waiting.push(go))
           if (me.dead) return new Promise(() => {})
           const runs = again ? 2 : 1
@@ -279,14 +314,19 @@ async function desk() {
           for (let run = 0; run < runs; run++) {
             result = await store.transaction(async (tx) => {
               const before = await there(tx, me.sectionId)
+              const replaced = asks && me.reached > by
+              if (asks) me.reached = Math.max(me.reached, by)
               const answer = await fn(tx)
               // A page's save answers whether its words are stored: nothing else the page asks does.
               const saves = typeof answer === 'object' && answer !== null && 'stored' in answer
+              if (saves !== asks) misstamped.push(`the check took ${me.name} to ${asks ? 'save' : 'do something else'}, and it did not`)
               seen = saves
                 ? {
+                    replaced,
+                    late,
                     before,
                     after: await there(tx, me.sectionId),
-                    open: !me.closed && !me.readOnly,
+                    open: (!me.closed || me.openToTheEnd) && !me.readOnly,
                     from,
                     knew: from.some((f) => seenBy(as, f) === seenBy(as, before)),
                     answer: answer as Landed['answer'],
@@ -296,16 +336,18 @@ async function desk() {
             })
             if (seen) landed.push({ page: me, held: holds, ...seen })
           }
+          ended = true
           if (lie) {
             lie = false
-            if (seen) me.tried.push(compared(holds))
+            if (seen && !late) me.tried.push({ by, holds: compared(holds) })
             throw new DOMException('The disk is full.', 'QuotaExceededError')
           }
           // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
           if (seen?.answer.stored) {
             me.read = { ...compared(holds), subtitle: seen.after.subtitle }
             if (holds.subtitle !== null && holds.subtitle !== seen.after.subtitle) me.notTaken = holds.subtitle
-            me.tried = []
+            me.tried = me.tried.filter((t) => t.by > by)
+            if (me.typedNow === heldThen) me.typedNow = null
           }
           return result
         },
@@ -319,6 +361,13 @@ async function desk() {
         const those = waiting
         waiting = []
         for (const go of those) go()
+      },
+      waiting: () => waiting.length,
+      landOne(which) {
+        waiting.splice(which, 1)[0]?.()
+      },
+      letNewThrough() {
+        held = false
       },
       refuseOnceLanded() {
         lie = true
@@ -347,9 +396,15 @@ async function desk() {
       readOnly: false,
       closed: false,
       dead: false,
+      openToTheEnd: false,
       transactions: 0,
       read: { words: markdown, title, subtitle: found.piece.subtitle ?? '' },
       tried: [],
+      tries: 0,
+      reached: 0,
+      asks: false,
+      says: false,
+      typedNow: null,
       notTaken: null,
       ...g,
       saving: createSaving({
@@ -363,9 +418,15 @@ async function desk() {
         },
         readOnly: () => page.readOnly,
         place: () => undefined,
-        pages: () => ({ screen: 'phone', count: 1 }),
+        // Asked for as a save begins, and by nothing else. One another window writes stops there.
+        pages() {
+          page.asks = !page.readOnly
+          return { screen: 'phone', count: 1 }
+        },
         onStored: () => {},
-        onFailed: () => {},
+        onFailed(failed) {
+          page.says = failed
+        },
         closing,
       }),
     }
@@ -376,6 +437,7 @@ async function desk() {
 
   const type = (page: DeskPage, what: Partial<Held>): void => {
     page.held = { ...page.held, ...what }
+    page.typedNow = page.held
     page.saving.touch()
   }
   /** The page is closed, as when the writer leaves it: its last save is started, and not waited for. */
@@ -465,6 +527,7 @@ async function desk() {
   async function relaunch(): Promise<void> {
     for (const page of pages) {
       page.dead = true
+      page.openToTheEnd ||= !page.closed
       page.closed = true
     }
     for (const u of unsaved.all()) if (u.page) unsaved.closed(u.page)
@@ -778,7 +841,7 @@ function seeded(seed: number): (below: number) => number {
   }
 }
 
-describe('whatever the order of typing, emptying, saving, hanging, landing late, taking over, hiding, closing, relaunching, settling slowly, a full localStorage, and adding or removing a chapter', () => {
+describe('whatever the order of typing, emptying, saving, hanging, trying again beside a stuck save, landing late in any order, taking over, hiding, closing, relaunching, settling slowly, a full localStorage, and adding or removing a chapter', () => {
   /**
    * Plays one order of events over a book of four chapters, in windows that hold the piece in turn, or, every third
    * time, in a browser without window locks, where each of them writes. A page's name is not typed: it keeps its own way.
@@ -841,11 +904,41 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       }
     }
 
+    /** A page says it can't save while a try of what it holds counts as refused, and never once what it holds is stored and no other try of its may still land. */
+    const saysSo = (): void => {
+      for (const page of writers()) {
+        if (page.notTaken !== null) continue
+        const holds = heldBy(page, page.held)
+        const refused = page.tried.some((t) => seenBy(page, t.holds) === holds)
+        const isStored = holds === seenBy(page, page.read)
+        if (page.says && isStored && !page.typedNow && page.tried.length === 0) wrong.push(`${page.name} says it can't save, and what it holds is stored`)
+        if (!page.says && refused && !isStored) wrong.push(`${page.name} says nothing, and what it holds was refused`)
+      }
+    }
+    let several = 0
+
     for (let step = 0; step < steps; step++) {
       readsNewest()
-      const event = pick(27)
+      saysSo()
+      if (d.pages.some((p) => !p.dead && p.waiting() > 1)) several++
+      const event = pick(31)
       const writer = anyOf(writers())
-      if (event === 23 || event === 24) {
+      if (event === 27 || event === 28) {
+        const page = anyOf(d.pages.filter((p) => p.waiting() > 0))
+        if (!page) continue
+        const which = pick(page.waiting())
+        page.landOne(which)
+        await d.later(0)
+        told.push(`the ${which + 1}. of what waits of ${page.name} lands, and the rest waits on`)
+      } else if (event === 29) {
+        const page = anyOf(d.pages.filter((p) => p.holds()))
+        if (!page) continue
+        page.letNewThrough()
+        told.push(`${page.name}'s new saves go through, and what waits waits on`)
+      } else if (event === 30) {
+        await d.later(12_000)
+        told.push('12000 ms pass')
+      } else if (event === 23 || event === 24) {
         full = !full
         told.push(full ? 'the small storage is full' : 'the small storage has room again')
       } else if (event === 25) {
@@ -982,6 +1075,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     for (const page of d.pages) page.land()
     await d.later(30_000)
     readsNewest()
+    saysSo()
+    for (const page of writers()) if (page.says) wrong.push(`${page.name} still says it can't save`)
     // Every save has landed, and storage has worked for half a minute: nothing waits for a page still open that writes, full or not.
     for (const page of writers()) {
       for (const u of unsaved.of(page.sectionId)) {
@@ -999,7 +1094,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     const broughtBack = new Set<string>()
     const back: { sectionId: string; words: string }[] = []
     for (const [i, save] of d.landed.entries()) {
-      const { page, held, before, after, open, knew, answer } = save
+      const { page, held, before, after, open, knew, answer, replaced } = save
       const id = page.sectionId
       const say = (what: string): void => void wrong.push(`save ${i}, of ${page.name} on ${chapter(id)}: ${what}`)
       const as = { held }
@@ -1012,6 +1107,12 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
         subtitle: held.subtitle === null ? null : t.subtitle,
         why: `save ${i}, of ${page.name}: ${why}`,
       })
+      // A try its page has replaced since writes nothing, whoever has written what it finds.
+      if (replaced) {
+        if (JSON.stringify(after) !== JSON.stringify(before)) say(`wrote, though a newer try had its turn: found ${found}, left ${left}`)
+        if (answer.stored || answer.kept || answer.back) say(`answered ${JSON.stringify(answer)}, though a newer try had its turn`)
+        continue
+      }
       if (held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
       if (before.listed) {
         if (after.chapters !== before.chapters) say('changed which chapters are in the book')
@@ -1138,6 +1239,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       wrong,
       lost,
       saves: d.landed.length,
+      several,
+      late: d.landed.filter((l) => l.late && !l.replaced).length,
+      replaced: d.landed.filter((l) => l.replaced).length,
       kept: owed.length,
       back: back.length,
       firstRemoved,
@@ -1168,7 +1272,10 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     let settled = 0
     let refusedAside = 0
     let settledSlowly = 0
-    for (let seed = 1; seed <= 600; seed++) {
+    let several = 0
+    let late = 0
+    let replaced = 0
+    for (let seed = 1; seed <= 1000; seed++) {
       const run = await play(seed, 60)
       const failed = run.wrong.length + run.lost.length > 0
       expect({ seed, wrong: run.wrong, lost: run.lost, ...(failed ? { told: run.told } : {}) }).toEqual({ seed, wrong: [], lost: [] })
@@ -1185,6 +1292,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       settled += run.settled
       refusedAside += run.refusedAside
       settledSlowly += run.settledSlowly
+      several += run.several
+      late += run.late
+      replaced += run.replaced
     }
 
     // The orders played do reach the rule: saves land, and some find other words.
@@ -1206,5 +1316,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     // And the small storage fills, with older words in it, and settling waits while pages save.
     expect(refusedAside).toBeGreaterThan(2000)
     expect(settledSlowly).toBeGreaterThan(500)
+    // And a page has several saves under way at once; stuck ones land after all, some of them after a newer one did.
+    expect(several).toBeGreaterThan(1000)
+    expect(late).toBeGreaterThan(300)
+    expect(replaced).toBeGreaterThan(200)
   }, 240_000)
 })

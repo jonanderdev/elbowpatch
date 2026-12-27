@@ -1,14 +1,15 @@
 // Saving one open section (docs/decisions/0005, 0010, 0020): its words about a second after typing,
 // at most every five; its titles with them; a moment when the writer pauses or leaves. What was typed
 // is put aside first, in this page's own place, before the database is asked and at once when the page
-// hides or closes, so nothing is lost if the save never ends. Plain TypeScript: useSaving makes one per section.
+// hides or closes, so nothing is lost if the save never ends. One that takes 5 seconds counts as refused, and is
+// tried again beside it: so several can be under way, and land in any order. Plain TypeScript: useSaving makes one per section.
 
 import { debounced, moments, type Scheduled } from '../../adapters/schedule'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece, Place, Screen } from '../../domain/model'
 import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSection } from '../../domain/pieces'
 import { type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
-import { settledWithin } from '../app/settled'
+import { STUCK, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 
@@ -102,16 +103,21 @@ export function createSaving(o: SavingOptions): Saving {
   /** The last name given elsewhere, on its way to storage. */
   let naming: Promise<void> = Promise.resolve()
   let givenLast: string | null = null
-  /** Words this page tried to store and was told were refused: they may have landed all the same (0020). */
-  let tried: PageWords[] = []
-  /** Each save here in its turn, and the last one known to have landed: an earlier one landing after it writes nothing. */
+  /** Words this page tried to store that count as refused, by their try: they may have landed all the same, or still may (0020). */
+  let tried: { by: number; holds: PageWords }[] = []
+  /**
+   * Each save here in its turn, and the newest one that has reached the store. Only one transaction runs at a time, so
+   * that one has ended, stored or refused, by the time an earlier one is asked: which is then replaced, and writes nothing.
+   */
   let tries = 0
-  let landed = 0
+  let reached = 0
+  /** The saves not ended yet, those that count as refused too: each may still write. */
+  const under = new Set<Promise<void>>()
   /** This page, among all that put words aside: its entry is its own, and no other page's is ever touched from here. */
   const page = unsaved.opened()
   /** What this page's entry holds, while it has one. */
   let aside: { held: Held; at: number } | null = null
-  /** The words of a save under way: it may land, whatever becomes of this page. */
+  /** The words of the save under way that does not count as refused yet: it may land, whatever becomes of this page. */
   let trying: PageWords | null = null
   /** What the page held as it closed: its fields are gone by the time its last save reads them. */
   let heldAtClose: Held | null = null
@@ -162,7 +168,7 @@ export function createSaving(o: SavingOptions): Saving {
         bookTitle: bookTitleChanged(h) ? h.bookTitle : null,
         subtitle: h.subtitle !== null && h.subtitle !== stored.subtitle ? h.subtitle : null,
         titles,
-        from: [storedFor(h), ...tried, ...(trying ? [trying] : [])].map(printed),
+        from: [storedFor(h), ...tried.map((t) => t.holds), ...(trying ? [trying] : [])].map(printed),
         ...(refused ? { refused: true } : {}),
       },
       at,
@@ -176,6 +182,9 @@ export function createSaving(o: SavingOptions): Saving {
     for (const u of unsaved.of(o.sectionId)) if (u.page === page) unsaved.settled(u)
     aside = null
   }
+
+  /** Every save started by now has ended: none of them can write any more. */
+  const ended = async (): Promise<void> => void (await Promise.allSettled([...under]))
 
   async function saveWords(): Promise<void> {
     if (sealed) return
@@ -198,21 +207,27 @@ export function createSaving(o: SavingOptions): Saving {
     const name = essay ? (titleChanged(held) ? held.title : null) : bookTitleChanged(held) ? held.bookTitle : null
     const mine = ++tries
     trying = holds
-    try {
-      // One transaction, which holds the rule: these words replace only what they were written from (0020).
-      const saved = await savePage(deps, {
-        draft: piece,
-        sectionId,
-        holds,
-        // Only the titles this page has a field for: the others are not its to compare.
-        from: [storedFor(held), ...tried],
-        ...(name === null ? {} : { name }),
-        ...(pages ? { pages } : {}),
-        // A page closed since, or one whose window lost the piece, never goes over what is stored.
-        open: () => !closed && !sealed && !o.readOnly(),
-        replaced: () => landed > mine,
-      })
-      landed = Math.max(landed, mine)
+    /** It counts as refused, and may still land. */
+    let late = false
+    // One transaction, which holds the rule: these words replace only what they were written from (0020).
+    const landing = savePage(deps, {
+      draft: piece,
+      sectionId,
+      holds,
+      // Only the titles this page has a field for: the others are not its to compare.
+      from: [storedFor(held), ...tried.map((t) => t.holds)],
+      ...(name === null ? {} : { name }),
+      ...(pages ? { pages } : {}),
+      // A page closed since, or one whose window lost the piece, never goes over what is stored.
+      open: () => !closed && !sealed && !o.readOnly(),
+      // By a newer try of this page, or by a split that took its words along.
+      replaced: () => {
+        if (sealed || reached > mine) return true
+        reached = mine
+        return false
+      },
+    }).then((saved) => {
+      // It has landed, in time or long after: what is stored now is what this page goes on from.
       if (saved.stored) {
         stored.markdown = held.markdown
         // A journal day's title is its date, never written here. A name only when this save wrote it: one given elsewhere meanwhile is believed already.
@@ -224,7 +239,8 @@ export function createSaving(o: SavingOptions): Saving {
           if (stored.subtitle !== held.subtitle) notTaken = held.subtitle
         }
         settledDoubts = doubtsThen
-        tried = []
+        // A newer try still under way may land yet.
+        tried = tried.filter((t) => t.by > mine)
       }
       // Stored, or kept as a moment: either way these words wait for nothing more. Not a try replaced since, which wrote nothing.
       if (saved.stored || saved.kept) {
@@ -238,19 +254,34 @@ export function createSaving(o: SavingOptions): Saving {
         if (saved.stored) piece = withOpenSection(saved.piece, piece, sectionId)
         o.onStored(saved.piece)
       }
-      if (failed) {
-        failed = false
-        o.onFailed(false)
+      if (late) {
+        if (saved.stored || saved.kept) landedLate()
+      } else {
+        // What waited to be tried again is stored: tried once more for nothing, it could be stuck, and be said.
+        clearTimeout(retry)
+        said(false)
       }
+    })
+    under.add(landing)
+    void landing.catch(() => {}).finally(() => under.delete(landing))
+    try {
+      if (!(await settledWithin(landing, STUCK))) {
+        late = true
+        throw new Error('The save is stuck.')
+      }
+      await landing
     } catch (error) {
       // Refused, as far as this page is told: they may be stored all the same, and are then no other words to it.
-      if (!tried.some((t) => t.words === holds.words && t.title === holds.title && t.subtitle === holds.subtitle)) tried.push(holds)
+      tried = [...tried.filter(({ holds: t }) => t.words !== holds.words || t.title !== holds.title || t.subtitle !== holds.subtitle), { by: mine, holds }]
+      // Not when an earlier try has stored these very words since: then nothing waits.
+      if (typedThen && !typed && !aside && !changed(held)) return
       // The words stay; say so, and keep trying while this page is open (0010). What is put aside now says it was
       // refused, and what else it may have been written from. A closed page hands it on and never writes again.
+      // Not once somebody settled them, as a closed page's may be by now.
+      if (aside && !unsaved.of(sectionId).some((u) => u.page === page)) aside = null
       if (aside) putAside(aside.held, aside.at, true)
       if (!closed) {
-        failed = true
-        o.onFailed(true)
+        said(true)
         clearTimeout(retry)
         retry = setTimeout(() => save.touch(), 5000)
       }
@@ -258,6 +289,28 @@ export function createSaving(o: SavingOptions): Saving {
     } finally {
       if (trying === holds) trying = null
     }
+  }
+
+  /** The page says that it can't save, or no longer. */
+  function said(now: boolean): void {
+    if (failed === now) return
+    failed = now
+    o.onFailed(now)
+  }
+
+  /**
+   * A save that counted as refused has landed after all, its words stored or kept. The line goes only if nothing newer
+   * waits; what does is tried now, unless it is being tried already, for storage works again.
+   */
+  function landedLate(): void {
+    if (closed || sealed) return
+    if (typed || aside || changed(reads())) {
+      if (!trying) save.touch()
+      return
+    }
+    clearTimeout(retry)
+    save.cancel()
+    said(false)
   }
 
   async function keepMoment(): Promise<void> {
@@ -280,7 +333,13 @@ export function createSaving(o: SavingOptions): Saving {
 
   /** Stores a name given elsewhere once more, after every save here that may carry an older one. */
   async function storeName(title: string, closing: Promise<void>): Promise<void> {
-    await Promise.all([save.flush().catch(() => {}), settledWithin(closing, SPLIT_WAIT)])
+    await Promise.all([
+      save
+        .flush()
+        .catch(() => {})
+        .then(ended),
+      settledWithin(closing, SPLIT_WAIT),
+    ])
     // Another came since, given or typed here: that one is stored in its turn.
     const held = reads()
     const shown = essay ? held.title : held.bookTitle
@@ -334,8 +393,9 @@ export function createSaving(o: SavingOptions): Saving {
       heldAtClose = reads()
       // Its entry, if it leaves one, is for whoever settles words put aside.
       unsaved.closed(page)
+      // Done only once nothing here can write any more, a stuck save too.
       const last = Promise.all([flush(), naming])
-        .then(() => {})
+        .then(ended)
         .finally(() => {
           save.cancel()
           moment.cancel()

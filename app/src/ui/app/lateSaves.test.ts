@@ -3,7 +3,7 @@ import type { Kind } from '../../domain/model'
 import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
 // The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it should end
-// (docs/decisions/0020). `it.fails` marks what is not so yet, cases 8 and 9: it goes red once the case is fixed, and
+// (docs/decisions/0020). `it.fails` marks what is not so yet, case 8: it goes red once the case is fixed, and
 // then loses its `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be
 // played is red too.
 
@@ -474,7 +474,7 @@ describe('what is said', () => {
       says = page.saysCannotSave()
     },
     () =>
-      it.fails('the page says it can’t save', () => {
+      it('the page says it can’t save', () => {
         expect(says).toBe(true)
       }),
   )
