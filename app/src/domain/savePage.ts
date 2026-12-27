@@ -3,7 +3,7 @@
 
 import { countWords } from './markdown'
 import type { Outline, OutlineSection, Piece, Screen, Working } from './model'
-import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt } from './pieces'
+import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt, withoutCounts } from './pieces'
 import type { Tx } from './ports'
 
 /** What a page holds of its section: its words, and the titles it has a field for. */
@@ -22,8 +22,8 @@ export interface PageSave {
   /** What the page holds now. */
   holds: PageWords
   /**
-   * What that was written from: what the page read as it opened or last stored, and each earlier try of its own
-   * that may have landed, for a save reported as refused can have been stored all the same.
+   * What that was written from. First what the page read as it opened or last stored; then each earlier try of its
+   * own that may have landed, for a save reported as refused can have been stored all the same.
    */
   from: PageWords[]
   /**
@@ -46,6 +46,8 @@ export interface PageSaved {
   stored: boolean
   /** Other words were stored, or the same under other titles: both are kept, one as a kept moment of the section. */
   kept?: 'words' | 'titles'
+  /** The chapter had left the book, and this save brought it back: it had been removed, with no words and no title, or rejoined to the one before. */
+  back?: 'removed' | 'rejoined'
 }
 
 /**
@@ -61,10 +63,9 @@ export interface PageSaved {
  * a kept moment. Any other save leaves the text as it is, and its own words become the kept moment, under the
  * titles of its page. The same words are never kept twice. A try the same page has replaced since writes nothing.
  *
- * A page is compared only on the titles it has a field for. A chapter that has left the book is never put back, and
- * keeps the title it left with. Its words go by the rule as its text out of the book, and the book's name and
- * subtitle as from any page. Its own title, which nothing lists any more, is kept once with a late save's words;
- * the open page's is not followed. Safe to run twice.
+ * A page is compared only on the titles it has a field for. A chapter that has left the book, by being removed or
+ * rejoined, comes back when the save holds something new for it, with a kept moment of what it left with and one of
+ * what brought it back; otherwise nothing of it is written. Safe to run twice.
  */
 export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
@@ -79,44 +80,48 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
     if (save.replaced?.()) return now(false)
 
     const listed = found?.sections.find((s) => s.sectionId === sectionId)
-    const known = listed || (await tx.working(sectionId)) || (await tx.versionsOf(sectionId)).length > 0
-    // A piece or a section never stored has no other words.
-    if (!found || !known) {
+    const outlines = found && !listed ? await tx.outlinesOf(pieceId) : []
+    const left = lastListing(outlines, sectionId)
+    // A piece or a section never stored has no other words; nor has one stored that no outline lists: it joins from the draft.
+    if (!found || (!listed && !left)) {
       await store(tx, deps, save)
       return now(true)
     }
     const words = (await current(tx, sectionId)).content
-    const subtitle = found.subtitle ?? ''
     const knows = (there: PageWords): boolean => same(there, holds, holds) || save.from.some((from) => same(there, from, holds))
     const late: Kept = { ...holds, ...(save.name === undefined ? {} : { name: save.name }) }
 
-    if (!listed) {
-      // A chapter that has left the book stays out of it, with the title it left with: nothing lists it, so its page's
-      // title has nowhere to be stored. Its words go by the rule, as its text out of the book, and with them the
-      // book's name and subtitle, which are the book's from any page.
-      const left = lastListing(await tx.outlinesOf(pieceId), sectionId)
-      // Only a title other than the one it left with is the page's own to keep.
-      const { title: _, ...untitled } = late
-      const lateTitle = left !== undefined && holds.title !== undefined && holds.title !== left.title ? { title: holds.title } : {}
-      const there: PageWords = { words, subtitle }
-      if (knows(there)) {
-        await storeOutOfBook(tx, deps, save)
-        // A late save's title is not lost for that: it is kept once, with its words. The open page's is not followed.
-        const titled = 'title' in lateTitle && !save.open()
-        if (titled) await keepBeside(tx, deps, pieceId, sectionId, { words: holds.words, ...lateTitle }, left)
-        return titled ? now(true, 'titles') : now(true)
+    const subtitle = found.subtitle ?? ''
+    if (left) {
+      // A chapter that has left the book comes back for something new, and otherwise nothing of it is written (0020).
+      // Never new: blank, what its history has, or what the page read or last stored, which is the first of `from`.
+      const read = save.from[0]
+      const newWords = !blank(holds.words) && ![words, read?.words, ...(await tx.versionsOf(sectionId)).map((v) => v.content)].includes(holds.words)
+      const had = [read?.title, ...outlines.flatMap((o) => o.sections.filter((s) => s.sectionId === sectionId).map((s) => s.title))]
+      const newTitle = holds.title !== undefined && !blank(holds.title) && !had.includes(holds.title)
+      // The name and subtitle are the book's from any page: the name as given, the subtitle only over the one it was written from.
+      const { subtitle: typed, ...mine } = holds
+      const forBook = typed !== undefined && save.from.some((from) => from.subtitle === subtitle) ? { subtitle: typed } : {}
+      if (!newWords && !newTitle) {
+        await store(tx, deps, { ...save, holds: { words, ...forBook } })
+        return now(true)
       }
-      const kept = words === holds.words ? 'titles' : 'words'
-      if (save.open()) {
-        await keepStored(tx, deps, pieceId, sectionId, { ...there, name: found.title })
-        await storeOutOfBook(tx, deps, save)
-        return now(true, kept)
-      }
-      await keepBeside(tx, deps, pieceId, sectionId, { ...untitled, ...lateTitle }, left)
-      return now(false, kept)
+      // A moment of what is stored, kept if the chapter left with anything; then it stands where it last stood, with
+      // this page's words and title; then a moment of that, kept for good, so the same never brings it back twice.
+      const rejoined = !blank(words) || !blank(left.title)
+      await tx.putWorking(await workingOf(tx, pieceId, sectionId))
+      await momentIn(tx, deps, pieceId, rejoined ? { keepSection: sectionId } : {})
+      const piece = (await tx.piece(pieceId))!
+      const sections = withChapterAgain(piece.sections, left.among, { sectionId, title: left.title })
+      // Back at the start, it takes the title page from the chapter that was first, whose page counts are forgotten, as after a bring back.
+      const pages = withoutCounts(piece.pages, sections[0]!.sectionId === sectionId ? [piece.sections[0]!.sectionId] : [])
+      await tx.putPiece({ ...piece, sections, words: { ...piece.words, [sectionId]: countWords(holds.words) }, ...(pages ? { pages } : {}) })
+      await store(tx, deps, { ...save, holds: { ...mine, ...forBook } })
+      await momentIn(tx, deps, pieceId, { keepSection: sectionId })
+      return { ...(await now(true)), back: rejoined ? 'rejoined' : 'removed' }
     }
 
-    const there: PageWords = { words, title: listed.title, subtitle }
+    const there: PageWords = { words, title: listed?.title ?? '', subtitle }
     if (knows(there)) {
       await store(tx, deps, save)
       return now(true)
@@ -145,16 +150,21 @@ function lastListing(outlines: Outline[], sectionId: string): Left | undefined {
 }
 
 /** The book's chapters with one that left back where it last stood: after the nearest chapter before it that is still there. */
-function withChapterAgain(sections: OutlineSection[], left: Left, chapter: OutlineSection): OutlineSection[] {
-  const before = left.among
+function withChapterAgain(sections: OutlineSection[], among: OutlineSection[], chapter: OutlineSection): OutlineSection[] {
+  const before = among
     .slice(
       0,
-      left.among.findIndex((s) => s.sectionId === chapter.sectionId),
+      Math.max(
+        0,
+        among.findIndex((s) => s.sectionId === chapter.sectionId),
+      ),
     )
     .reverse()
   const at = before.map((b) => sections.findIndex((s) => s.sectionId === b.sectionId)).find((i) => i >= 0) ?? -1
   return [...sections.slice(0, at + 1), chapter, ...sections.slice(at + 1)]
 }
+
+const blank = (text: string): boolean => text.trim() === ''
 
 /**
  * Whether what is stored is what a page held: its words, and each title the saving page has a field for. A page is
@@ -214,21 +224,6 @@ async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise
   if (changed) await tx.putPiece(piece)
 }
 
-/**
- * The page's words become the text of a chapter that has left the book, which stays out of it. The book's name and
- * subtitle are stored as from any page. The chapter's own title is not: nothing lists it.
- */
-async function storeOutOfBook(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise<void> {
-  const { draft, sectionId, holds, name } = save
-  const stamp = deps.clock.now()
-  const working = await workingOf(tx, draft.id, sectionId)
-  if (working.content !== holds.words) await tx.putWorking({ ...working, content: holds.words, updatedAt: stamp })
-  const piece = (await tx.piece(draft.id))!
-  const title = name ?? piece.title
-  const subtitle = holds.subtitle ?? piece.subtitle ?? ''
-  if (title !== piece.title || subtitle !== (piece.subtitle ?? '')) await tx.putPiece({ ...piece, title, subtitle, updatedAt: stamp })
-}
-
 /** Words to keep, with the titles they stood under. */
 interface Kept extends PageWords {
   name?: string
@@ -274,42 +269,25 @@ async function keepStored(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: st
  * - last, the text and the titles as stored stand again: so they are still the newest, and the outline in force at
  *   the kept moment is the other page's.
  * The working copy and the piece end as they were, but for the versions they rest on. Everything is read here, after
- * each moment, never taken from before it.
- *
- * A chapter that has `left` the book, kept under another title than it left with, is listed for the kept moment
- * where it last stood, so that title has an outline to be in. One moment more lists it under the title it left with,
- * so a late title is never the last one it had, and then it is out of the book again.
+ * the first moment, never taken from before it.
  */
-async function keepBeside(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: string, sectionId: string, other: Kept, left?: Left): Promise<void> {
+async function keepBeside(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: string, sectionId: string, other: Kept): Promise<void> {
   if (await alreadyKept(tx, pieceId, sectionId, other)) return
   await tx.putWorking(await workingOf(tx, pieceId, sectionId))
   await momentIn(tx, deps, pieceId)
 
   const piece = (await tx.piece(pieceId))!
   const working = (await tx.working(sectionId))!
-  const back = left !== undefined && other.title !== undefined && other.title !== left.title
-  const titled = (title: string | undefined): OutlineSection[] =>
-    back
-      ? withChapterAgain(piece.sections, left, { sectionId, title: title! })
-      : piece.sections.map((s) => (s.sectionId === sectionId && title !== undefined ? { ...s, title } : s))
-  /** The working copy and the piece as they were, resting on what the moment before wrote. */
-  const asStored = async (sections: OutlineSection[]): Promise<void> => {
-    await tx.putWorking({ ...working, baseVersionId: (await tx.working(sectionId))!.baseVersionId })
-    await tx.putPiece({ ...piece, sections, outlineId: (await tx.piece(pieceId))!.outlineId })
-  }
-
   await tx.putWorking({ ...working, content: other.words })
   await tx.putPiece({
     ...piece,
     ...(other.name === undefined ? {} : { title: other.name }),
     ...(other.subtitle === undefined ? {} : { subtitle: other.subtitle }),
-    sections: titled(other.title),
+    sections: piece.sections.map((s) => (s.sectionId === sectionId && other.title !== undefined ? { ...s, title: other.title } : s)),
   })
   await momentIn(tx, deps, pieceId, { keepSection: sectionId })
-  if (back) {
-    await asStored(titled(left.title))
-    await momentIn(tx, deps, pieceId)
-  }
-  await asStored(piece.sections)
+
+  await tx.putWorking({ ...working, baseVersionId: (await tx.working(sectionId))!.baseVersionId })
+  await tx.putPiece({ ...piece, outlineId: (await tx.piece(pieceId))!.outlineId })
   await momentIn(tx, deps, pieceId)
 }

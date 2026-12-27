@@ -27,6 +27,16 @@ interface There {
   chapters: string
   /** How many of the section's moments are kept for good. */
   kept: number
+  /** The words of each of its versions, and each title an outline gives it. */
+  history: string[]
+  titles: string[]
+}
+
+/** What a page compares: its words, its chapter title, and the subtitle where it has a field for it. */
+interface Compared {
+  words: string
+  title: string | null
+  subtitle: string | null
 }
 
 /** What a page's save did, seen from inside its transaction. */
@@ -38,10 +48,12 @@ interface Landed {
   after: There
   /** It was the open page of a window that holds the piece as the save landed. */
   open: boolean
-  /** The page knew what it found: it had opened on it, or storage had taken it from this page. */
+  /** What the save was written from: first what the page read or last stored, then each try it was told was refused. */
+  from: Compared[]
+  /** The page knew what it found: it is one of those. */
   knew: boolean
-  /** The same, for the words alone: all that is compared for a chapter that has left the book. */
-  knewWords: boolean
+  /** What the save answered. */
+  answer: { stored: boolean; kept?: string; back?: string }
 }
 
 interface DeskPage {
@@ -60,16 +72,17 @@ interface DeskPage {
   /** Its next transaction is run twice, as after a dropped connection. */
   twice(): void
   transactions: number
-  /** What its words are written from: what it opened on or last stored, and each try of its own that storage took though the page was told it was refused. Words, title, and the subtitle if it has that field. */
-  knows: Set<string>
-  /** The same, for the words alone. */
-  knowsWords: Set<string>
+  /** What it opened on, or was last told is stored. */
+  read: Compared
+  /** Each try since that it was told was refused: storage may have taken it all the same. */
+  tried: Compared[]
 }
 
 /** What a page compares: its words and chapter title, and the subtitle where it has a field for it. */
-const seenBy = (page: DeskPage, t: { words: string; title: string | null; subtitle: string | null }): string =>
-  JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
-const heldBy = (page: DeskPage, held: Held): string => seenBy(page, { words: held.markdown, title: held.title, subtitle: held.subtitle })
+const seenBy = (page: DeskPage, t: Compared): string => JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
+const compared = (held: Held): Compared => ({ words: held.markdown, title: held.title, subtitle: held.subtitle })
+const heldBy = (page: DeskPage, held: Held): string => seenBy(page, compared(held))
+const blank = (text: string): boolean => text.trim() === ''
 
 /**
  * A stored book with a moment behind it, and no page open: "One" holding START, with the title page; "Two"; and two
@@ -116,9 +129,12 @@ async function desk() {
   async function there(tx: Tx, id: string): Promise<There> {
     const piece = (await tx.piece(draft.id))!
     const listed = piece.sections.find((c) => c.sectionId === id)
+    const outlines = await tx.outlinesOf(draft.id)
     return {
+      history: (await tx.versionsOf(id)).map((v) => v.content),
+      titles: outlines.flatMap((o) => o.sections.filter((c) => c.sectionId === id).map((c) => c.title)),
       words: (await tx.working(id))?.content ?? '',
-      title: listed?.title ?? titleIn(await tx.outlinesOf(draft.id), id) ?? '',
+      title: listed?.title ?? titleIn(outlines, id) ?? '',
       subtitle: piece.subtitle ?? '',
       listed: !!listed,
       chapters: piece.sections.map((c) => c.sectionId).join(' '),
@@ -164,6 +180,7 @@ async function desk() {
           const me = page()
           me.transactions++
           const holds = me.held
+          const from = [me.read, ...me.tried]
           if (held) await new Promise<void>((go) => waiting.push(go))
           const runs = again ? 2 : 1
           again = false
@@ -180,25 +197,25 @@ async function desk() {
                     before,
                     after: await there(tx, me.sectionId),
                     open: !me.closed && !me.readOnly,
-                    knew: me.knows.has(seenBy(me, before)),
-                    knewWords: me.knowsWords.has(before.words),
+                    from,
+                    knew: from.some((f) => seenBy(me, f) === seenBy(me, before)),
+                    answer: answer as Landed['answer'],
                   }
                 : undefined
               return answer
             })
-            if (seen) {
-              if (seenBy(me, seen.after) === heldBy(me, holds)) me.knows.add(heldBy(me, holds))
-              if (seen.after.words === holds.markdown) me.knowsWords.add(holds.markdown)
-              landed.push({ page: me, held: holds, ...seen })
-            }
+            if (seen) landed.push({ page: me, held: holds, ...seen })
           }
           if (lie) {
             lie = false
+            if (seen) me.tried.push(compared(holds))
             throw new DOMException('The disk is full.', 'QuotaExceededError')
           }
           // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
-          if (seen && seenBy(me, seen.after) === heldBy(me, holds)) me.knows = new Set([heldBy(me, holds)])
-          if (seen && seen.after.words === holds.markdown) me.knowsWords = new Set([holds.markdown])
+          if (seen?.answer.stored) {
+            me.read = compared(holds)
+            me.tried = []
+          }
           return result
         },
       },
@@ -222,7 +239,7 @@ async function desk() {
   }
 
   /** Opens a page on what is stored of a chapter, the first unless one is named. `starts`: on other words, as when words put aside start the page. */
-  async function open(starts?: string, id = sectionId): Promise<DeskPage> {
+  async function open(starts?: string, id = sectionId, closing: () => Promise<void> = () => Promise.resolve()): Promise<DeskPage> {
     const found = (await openPiece(deps, draft.id))!
     const markdown = found.sections.find((c) => c.sectionId === id)!.content
     const title = found.piece.sections.find((c) => c.sectionId === id)!.title
@@ -238,8 +255,8 @@ async function desk() {
       readOnly: false,
       closed: false,
       transactions: 0,
-      knows: new Set(),
-      knowsWords: new Set([markdown]),
+      read: { words: markdown, title, subtitle: found.piece.subtitle ?? '' },
+      tried: [],
       ...g,
       saving: createSaving({
         deps: { ...deps, store: g.store },
@@ -252,10 +269,9 @@ async function desk() {
         pages: () => ({ screen: 'phone', count: 1 }),
         onStored: () => {},
         onFailed: () => {},
-        closing: () => Promise.resolve(),
+        closing,
       }),
     }
-    page.knows.add(seenBy(page, { words: markdown, title, subtitle: found.piece.subtitle ?? '' }))
     pages.push(page)
     if (starts !== undefined) page.saving.touch()
     return page
@@ -266,9 +282,10 @@ async function desk() {
     page.saving.touch()
   }
   /** The page is closed, as when the writer leaves it: its last save is started, and not waited for. */
-  const close = (page: DeskPage): void => {
-    void page.saving.close().catch(() => {})
+  const close = (page: DeskPage): Promise<void> => {
+    const last = page.saving.close().catch(() => {})
     page.closed = true
+    return last
   }
   const later = async (ms: number): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms))
 
@@ -442,6 +459,50 @@ describe('a page with no field for the subtitle', () => {
   })
 })
 
+describe('a chapter removed on its own page', () => {
+  const removeHere = (d: Awaited<ReturnType<typeof desk>>, page: DeskPage) =>
+    page.saving.reshape(async (whole) => (await removeChapter(d.deps, d.pieceId, { sectionId: page.sectionId, held: [whole] }))?.piece)
+  const chapters = async (d: Awaited<ReturnType<typeof desk>>) => (await storedPiece(d.deps, d.pieceId))!.sections.map((c) => c.sectionId)
+
+  it('is not brought back by that page’s closing save, with typing up to the last instant', async () => {
+    const d = await desk()
+    const third = d.sectionIds[2]!
+    const page = await d.open(undefined, third)
+    d.type(page, { markdown: 'Typed.', title: 'Three' })
+    await d.later(1000)
+    d.type(page, { markdown: 'Typed. And on.' })
+    d.type(page, { markdown: '', title: '' })
+    const removing = removeHere(d, page)
+    await d.later(2000)
+    expect(await removing).toBe(true)
+    expect(await chapters(d)).not.toContain(third)
+    // Sealed: whatever the page holds as it closes is never written.
+    page.held = { ...page.held, markdown: 'Typed as it closed.' }
+    void d.close(page)
+    await d.later(30_000)
+    expect(await chapters(d)).not.toContain(third)
+    expect(d.landed.filter((l) => l.answer.back)).toEqual([])
+  })
+
+  it('is not removed while a page closed before it can still write, so that page’s words never bring it back', async () => {
+    const d = await desk()
+    const third = d.sectionIds[2]!
+    const before = await d.open(undefined, third)
+    before.hold()
+    d.type(before, { markdown: 'Typed before leaving.' })
+    const closing = d.close(before)
+    const page = await d.open(undefined, third, () => closing)
+    const removing = removeHere(d, page)
+    await d.later(2000)
+    expect(await removing).toBe(false)
+    before.land()
+    await d.later(10_000)
+    expect(await chapters(d)).toContain(third)
+    expect(await d.text(third)).toBe('Typed before leaving.')
+    expect(d.landed.filter((l) => l.answer.back)).toEqual([])
+  })
+})
+
 /** A small seeded generator: the same seed plays the same order of events. */
 function seeded(seed: number): (below: number) => number {
   let a = seed >>> 0
@@ -471,6 +532,7 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     const locks = seed % 3 !== 0
     const told: string[] = [locks ? 'one window at a time holds the piece' : 'no window locks: every window writes']
     let typed = 0
+    let firstRemoved = 0
     const anyOf = <T>(all: T[]): T => all[pick(all.length)]!
     const inBook = async (): Promise<string[]> => (await storedPiece(d.deps, d.pieceId))!.sections.map((c) => c.sectionId)
     const chapter = (id: string): string => `chapter ${d.sectionIds.indexOf(id) + 1}`
@@ -483,7 +545,7 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     await opens()
 
     for (let step = 0; step < steps; step++) {
-      const event = pick(16)
+      const event = pick(17)
       const writer = anyOf(writers())
       if (event < 4) {
         // No two texts are ever the same, so each can be followed.
@@ -527,13 +589,22 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
         }
         told.push('another window opens the piece')
         await opens()
+      } else if (event === 16) {
+        d.type(writer, { markdown: '', title: '' })
+        told.push(`${writer.name} empties its page`)
       } else if (event === 13) {
-        // Another window removes a chapter with no words and no title, as far as storage knows. With locks, it took the piece first.
-        const id = anyOf(d.sectionIds.slice(2))
-        if (!(await inBook()).includes(id)) continue
+        // Another window removes a chapter with no words and no title, as far as storage knows: the one with the title page too. With locks, it took the piece first.
         const was = writers()
-        const removed = await removeChapter(d.deps, d.pieceId, { sectionId: id, held: [] })
-        if (!removed) continue
+        const first = (await inBook())[0]
+        let id: string | undefined
+        for (const tried of (await inBook()).sort(() => pick(3) - 1)) {
+          if (!(await removeChapter(d.deps, d.pieceId, { sectionId: tried, held: [] }))) continue
+          if ((await inBook()).includes(tried)) continue
+          id = tried
+          break
+        }
+        if (!id) continue
+        if (id === first) firstRemoved++
         told.push(`another window removes ${chapter(id)}`)
         if (locks) {
           for (const page of was) page.readOnly = true
@@ -554,48 +625,70 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     for (const page of writers()) d.close(page)
     await d.later(30_000)
 
-    const owed: { sectionId: string; words: string; title: string | null; subtitle: string | null; why: string }[] = []
+    const owed: (Compared & { sectionId: string; why: string })[] = []
     const wrong: string[] = []
+    /** What brought a chapter back: the words or the title, once each. */
+    const broughtBack = new Set<string>()
+    const back: { sectionId: string; words: string }[] = []
     for (const [i, save] of d.landed.entries()) {
-      const { page, held, before, after, open, knew } = save
-      const say = (what: string): void => void wrong.push(`save ${i}, of ${page.name} on ${chapter(page.sectionId)}: ${what}`)
+      const { page, held, before, after, open, knew, answer } = save
+      const id = page.sectionId
+      const say = (what: string): void => void wrong.push(`save ${i}, of ${page.name} on ${chapter(id)}: ${what}`)
       const mine = heldBy(page, held)
       const found = seenBy(page, before)
       const left = seenBy(page, after)
-      if (after.chapters !== before.chapters) say('changed which chapters are in the book')
-      if (page.held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
-      // Which words and titles are the section's: the open page's, or any written from what was stored; otherwise what was there.
-      // A chapter that has left the book keeps its title as it last stood there.
-      const asSeen = (t: { words: string; title: string | null; subtitle: string | null }, why: string) => ({
-        sectionId: page.sectionId,
-        words: t.words,
-        title: t.title,
+      const asSeen = (t: Compared, why: string) => ({
+        sectionId: id,
+        ...t,
         subtitle: page.held.subtitle === null ? null : t.subtitle,
         why: `save ${i}, of ${page.name}: ${why}`,
       })
-      if (after.kept > before.kept + 1) say('kept more than one moment')
+      if (page.held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
       if (before.listed) {
+        if (after.chapters !== before.chapters) say('changed which chapters are in the book')
+        if (after.kept > before.kept + 1) say('kept more than one moment')
         // Which words and titles are the section's: the open page's, or any written from what was stored; otherwise what was there.
         const stands = open || knew ? mine : found
         if (left !== stands) say(`left ${left}, not ${stands}`)
         // A moment is kept for good only when two sets of words or titles met: never in ordinary writing.
         if (after.kept > before.kept && (mine === found || knew)) say(`kept a moment with nothing to keep apart: found ${found}, held ${mine}`)
         if (left !== found && !knew) owed.push(asSeen(before, 'what it found'))
-        if (left !== mine) owed.push(asSeen({ words: held.markdown, title: held.title, subtitle: held.subtitle }, 'what it held'))
+        if (left !== mine) owed.push(asSeen(compared(held), 'what it held'))
         continue
       }
-      // A chapter that has left the book: only its words are compared, and they are its text out of the book by the same
-      // rule. It keeps the title it left with. A title typed there is kept only from a late save, with its words.
-      const words = open || save.knewWords ? held.markdown : before.words
-      if (after.words !== words) say(`left "${after.words}" for a chapter that left the book, not "${words}"`)
-      if (after.title !== before.title) say('changed the title a chapter left the book with')
-      const lateTitle = !open && held.title !== before.title
-      if (after.kept > before.kept && (save.knewWords || held.markdown === before.words) && !lateTitle) {
-        say(`kept a moment of a chapter that left with nothing to keep apart: found "${before.words}", held "${held.markdown}", ${open ? 'open' : 'late'}`)
+      // A chapter that has left the book comes back for something new, open page or not, and otherwise nothing of it is written.
+      const read = save.from[0]!
+      const newWords = !blank(held.markdown) && ![before.words, read.words, ...before.history].includes(held.markdown)
+      const newTitle = held.title !== null && !blank(held.title) && ![read.title, ...before.titles].includes(held.title)
+      // The subtitle is the book's: stored only over the one it was written from.
+      const subtitle = held.subtitle !== null && save.from.some((f) => f.subtitle === before.subtitle) ? held.subtitle : before.subtitle
+      if (after.subtitle !== subtitle) say(`left the subtitle "${after.subtitle}", not "${subtitle}"`)
+      if (!newWords && !newTitle) {
+        if (JSON.stringify({ ...after, subtitle }) !== JSON.stringify({ ...before, subtitle }))
+          say('wrote of a chapter that left the book, with nothing new for it')
+        if (!answer.stored || answer.kept || answer.back) say(`answered ${JSON.stringify(answer)} with nothing new for a chapter that left`)
+        continue
       }
-      if (after.words !== before.words && !save.knewWords) owed.push(asSeen({ words: before.words, title: null, subtitle: null }, 'what it found'))
-      if (after.words !== held.markdown || lateTitle)
-        owed.push(asSeen({ words: held.markdown, title: open ? null : held.title, subtitle: null }, 'what it held'))
+      const why = [...(newWords ? [`${id} words ${held.markdown}`] : []), ...(newTitle ? [`${id} title ${held.title}`] : [])]
+      if (why.every((w) => broughtBack.has(w))) say(`brought a chapter back a second time for ${why}`)
+      for (const w of why) broughtBack.add(w)
+      back.push({ sectionId: id, words: held.markdown })
+      if (!after.listed || after.words !== held.markdown || after.title !== held.title)
+        say(`did not bring the chapter back with its page's words and title: ${left}, not ${mine}`)
+      if (
+        after.chapters
+          .split(' ')
+          .filter((c) => c !== id)
+          .join(' ') !== before.chapters
+      )
+        say('changed the other chapters in the book')
+      if (answer.back !== (blank(before.words) && blank(before.title) ? 'removed' : 'rejoined')) say(`answered ${JSON.stringify(answer)}`)
+      if (!blank(before.words) || !blank(before.title)) owed.push(asSeen(before, 'what it left with'))
+    }
+    // What brought a chapter back is kept for good, so the same never brings it back twice.
+    for (const b of back) {
+      if (!(await d.versions(b.sectionId)).some((v) => v.kept && v.content === b.words))
+        wrong.push(`${chapter(b.sectionId)} came back for "${b.words}", which is not kept`)
     }
     // The order of a piece's outlines, and of a section's versions, never has two in one place (0005).
     const outlines = await d.deps.store.transaction((tx) => tx.outlinesOf(d.pieceId))
@@ -614,22 +707,36 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     await takeMoment(d.deps, d.pieceId)
     await thin(d.deps)
     const lost: string[] = []
-    for (const o of owed) if (!(await d.has(o.sectionId, o))) lost.push(`${JSON.stringify([o.words, o.title, o.subtitle])}, ${o.why}`)
-    return { told, wrong, lost, saves: d.landed.length, kept: owed.length }
+    const book = await inBook()
+    for (const o of owed) {
+      const says = `${JSON.stringify([o.words, o.title, o.subtitle])}, ${o.why}`
+      if (!(await d.has(o.sectionId, o))) lost.push(says)
+      // In the book, the Time Machine reaches it: the text, or a tick of the chapter. Out of it, it is what the chapter had when it left.
+      else if (book.includes(o.sectionId) && o.words !== (await d.text(o.sectionId)) && !(await d.kept(o.sectionId)).includes(o.words))
+        lost.push(`no tick for ${says}`)
+    }
+    return { told, wrong, lost, saves: d.landed.length, kept: owed.length, back: back.length, firstRemoved }
   }
 
-  it(`every text and title storage took is the section's or a moment kept for good, unless a page that knew it wrote over it; and nothing else is kept (not played: ${NOT_PLAYED})`, async () => {
+  it(`every text and title storage took is in the book or a moment kept for good, unless a page that knew it wrote over it; nothing else is kept; and a chapter that left comes back only for something new, once (not played: ${NOT_PLAYED})`, async () => {
     let saves = 0
     let kept = 0
+    let back = 0
+    let firstRemoved = 0
     for (let seed = 1; seed <= 600; seed++) {
       const run = await play(seed, 40)
       const failed = run.wrong.length + run.lost.length > 0
       expect({ seed, wrong: run.wrong, lost: run.lost, ...(failed ? { told: run.told } : {}) }).toEqual({ seed, wrong: [], lost: [] })
       saves += run.saves
       kept += run.kept
+      back += run.back
+      firstRemoved += run.firstRemoved
     }
     // The orders played do reach the rule: saves land, and some find other words.
     expect(saves).toBeGreaterThan(2000)
     expect(kept).toBeGreaterThan(200)
+    // And chapters do leave, the one with the title page too, and come back.
+    expect(back).toBeGreaterThan(50)
+    expect(firstRemoved).toBeGreaterThan(20)
   }, 240_000)
 })
