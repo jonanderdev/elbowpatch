@@ -103,9 +103,9 @@ const NONE: ReadonlySet<string> = new Set()
 export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, leaving = false, onBack, onBringPart, onHome }: Props): ReactElement {
   const { piece, today, ready } = looking
   /** The section on screen: the page's own until a turn reaches another, at the same time. */
-  const sections = useSections(deps, piece.id, looking.sectionId, ready)
+  const sections = useSections(deps, piece, looking.sectionId, ready)
   const { sectionId, read, again } = sections
-  const opened = sectionId === looking.sectionId
+  const opened = sectionId === sections.first
   /** The time it stands at, once the writer has moved: it opens on the most recent moment that differs from now. */
   const [chosen, setChosen] = useState<number | undefined>(undefined)
   /** The announcement a change of moment was said over: the next turn is said over it. */
@@ -135,7 +135,7 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
   const listed = shape?.sections.find((s) => s.sectionId === sectionId)
   const here = listed?.title ?? ''
   /** A chapter no longer in the piece has no text to go back into. The page's piece may be older than a removal made on it. */
-  const removedSince = listed ? listed.removed : !piece.sections.some((s) => s.sectionId === sectionId)
+  const removedSince = listed ? listed.removed : !sections.piece.sections.some((s) => s.sectionId === sectionId)
   // A section reached by a turn was listed at this time: with no moment yet it reads as empty.
   const reading = readingAt(moments, stands, piece.kind === 'essay' ? (shape?.title ?? '') : piece.kind === 'journal' ? dayTitle(here) : here)
   const index = reading.index
@@ -149,7 +149,7 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
   const asItWas = !!moment && !!shape
   const sectionList = shape?.sections
   /** A book or a journal opens on a title page, as on the writing page: its name, then the first chapter or day on the next. */
-  const titlePage = !essay && (asItWas ? sectionList?.[0]?.sectionId === sectionId : piece.sections[0]?.sectionId === sectionId)
+  const titlePage = !essay && (asItWas ? sectionList?.[0]?.sectionId === sectionId : sections.piece.sections[0]?.sectionId === sectionId)
   const bookName = asItWas ? shape.title : today.name
   const subtitle = (asItWas ? shape.subtitle : today.subtitle) ?? ''
 
@@ -223,7 +223,7 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
   /** A journal's days as that moment listed them, once their words are read: nothing is marked as today. */
   const daysRead = useDaysAsItWas(deps, journal && asItWas ? sectionList : undefined, stands, journal && asItWas && (phone ? sheet.open : rail.open))
   // Before a moment stands (while moments load, or with none earlier) Days is the journal's own, as a book's Contents is.
-  const days = asItWas ? daysRead : journal ? daysAsItWas(piece.sections, piece.words ?? {}) : undefined
+  const days = asItWas ? daysRead : journal ? daysAsItWas(sections.piece.sections, sections.piece.words ?? {}) : undefined
   const dayOpen = days?.find((d) => d.sectionId === sectionId)?.iso ?? ''
   /** The last day that can be reached: the moment's own, so every later day recedes. */
   const lastDay = isoDay(new Date(Math.min(stands ?? now, now)))

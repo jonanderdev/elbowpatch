@@ -45,7 +45,8 @@ export interface SavingOptions {
   place(): Place | undefined
   /** The section's page count as laid out now, and on which screen's page; null before it is laid out. */
   pages(): { screen: Screen; count: number } | null
-  onStored(piece: Piece): void
+  /** `day`: the page's words were stored as this day's, which the journal lists under another id than the page's (0020). */
+  onStored(piece: Piece, day?: string): void
   onFailed(failed: boolean): void
   /** The pages closed before this one: settled once none of them can write any more. */
   closing(): Promise<void>
@@ -320,7 +321,7 @@ export function createSaving(o: SavingOptions): Saving {
         // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.
         // A chapter that has left the book is not one of those: the draft never brings it back, only something new does (0020).
         if (saved.stored) piece = withOpenSection(saved.piece, piece, o.sectionId)
-        o.onStored(saved.piece)
+        o.onStored(saved.piece, saved.stored ? saved.day : undefined)
       }
     }
     const more = !closed && !sealed && waits(reads())

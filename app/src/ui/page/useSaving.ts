@@ -19,7 +19,7 @@ interface Options {
   place(): Place | undefined
   /** The section's page count as laid out now, and on which screen's page. */
   pages(): { screen: Screen; count: number } | null
-  onStored(piece: Piece): void
+  onStored(piece: Piece, day?: string): void
   /** Lets the app ask the page to save now, before another window takes the piece. */
   flushRef: { current: (() => Promise<void>) | null }
   /** Lets the app reshape what the page holds (a bring back), once it is stored and held still (see `Saving.reshape`). */
@@ -67,7 +67,7 @@ export function useSaving({ deps, opened, editor, titles, givenName, readOnly, p
       readOnly: () => now.current.readOnly,
       place: () => now.current.place(),
       pages: () => now.current.pages(),
-      onStored: (p) => now.current.onStored(p),
+      onStored: (p, day) => now.current.onStored(p, day),
       onFailed: setFailed,
       closing: () => closingRef.current,
     })

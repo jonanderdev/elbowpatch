@@ -47,10 +47,14 @@ export interface TestPage {
   type(what: OnPage): void
   /** The next transaction this page starts is held, or the one `step` transactions from now; and so is every one after it. */
   hold(step?: number): HeldSaves
+  /** What this page's transactions do is done, and it hears of none of them until they are let go. */
+  holdAnswers(): Pick<HeldSaves, 'waits' | 'land'>
   /** "Can't save right now" shows on this page. */
   saysCannotSave(): boolean
   /** The calm line at this page's foot: that other words were kept, or that a chapter is back. */
   says(): string | null
+  /** The section it is on. */
+  section(): string
   /** The chapters its Contents lists, by their place in `sectionIds`. */
   contents(): number[]
 }
@@ -172,8 +176,20 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
           }
           return { waits: held.waits, land: () => letGo(held.go), refuse: (how) => letGo(() => held.fail(how === 'for good')) }
         },
+        holdAnswers() {
+          const held = gate.holdAnswers()
+          return {
+            waits: held.waits,
+            async land() {
+              if (!held.waits()) throw new Error('No answer is waiting.')
+              held.go()
+              await later(0)
+            },
+          }
+        },
         saysCannotSave: () => page().saysCannotSave(),
         says: () => page().says(),
+        section: () => page().opened.sectionId,
         contents: () =>
           page()
             .contents()
@@ -304,6 +320,7 @@ function gated(store: Store) {
   let from = Number.POSITIVE_INFINITY
   let broken = false
   let waiting: { go(): void; fail(): void }[] = []
+  let answers: (() => void)[] | null = null
   const full = (): DOMException => new DOMException('The disk is full.', 'QuotaExceededError')
   const letGo = (): typeof waiting => {
     from = Number.POSITIVE_INFINITY
@@ -315,11 +332,25 @@ function gated(store: Store) {
     async transaction(fn) {
       if (++step >= from) await new Promise<void>((go, no) => waiting.push({ go, fail: () => no(full()) }))
       if (broken) throw full()
-      return store.transaction(fn)
+      const answer = await store.transaction(fn)
+      const held = answers
+      if (held) await new Promise<void>((go) => held.push(go))
+      return answer
     },
   }
   return {
     store: gate,
+    holdAnswers() {
+      const held: (() => void)[] = []
+      answers = held
+      return {
+        waits: () => held.length > 0,
+        go() {
+          answers = null
+          for (const go of held.splice(0)) go()
+        },
+      }
+    },
     hold(steps = 1) {
       from = step + steps
       return {
