@@ -23,8 +23,8 @@ const under = new Set<string>()
  * text if they were written from what is stored, and a kept moment otherwise. Then the entry goes. At launch, when a
  * section opens, and again while any wait, the newest first: dates decide that order and nothing else.
  *
- * Left alone: an entry of a page still open, in this window or another, which settles it by saving; and one whose
- * piece another window holds. A closed page's last save and this do the same by the rule, in either order, and
+ * Left alone: an entry of a page still open, in this window or another, which settles it by saving; one whose
+ * piece another window holds; and one that went, or was written again, since it was read here. A closed page's last save and this do the same by the rule, in either order, and
  * neither keeps the words twice.
  *
  * Refused by storage, an entry stays and the library says so. Never throws. `only`: the entries of these sections.
@@ -34,7 +34,8 @@ export async function settleAside(seams: SettleSeams, only?: string[]): Promise<
   if (waiting.length === 0) return
   const openElsewhere = await unsaved.openElsewhere()
   for (const u of waiting) {
-    if (unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
+    // Read a while ago by now: one that went since, or holds other words, is not this copy's to settle.
+    if (!unsaved.still(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
     under.add(u.key)
     const settling = settle(seams, u).finally(() => under.delete(u.key))
     await settledWithin(settling, WAIT)
@@ -58,7 +59,8 @@ async function settle({ deps, lock, holds }: SettleSeams, u: Unsaved): Promise<v
 function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
   const book = u.piece.kind === 'book'
   const name = u.piece.kind === 'essay' ? u.title : u.bookTitle
-  const save = { draft: u.piece, sectionId: u.sectionId, ...(name == null ? {} : { name }) }
+  // Asked inside the transaction: an entry its page settled or wrote again while this waited writes nothing.
+  const save = { draft: u.piece, sectionId: u.sectionId, ...(name == null ? {} : { name }), replaced: () => !unsaved.still(u) }
   if (u.from) return savePage(deps, { ...save, holds: { words: u.markdown, ...u.titles }, from: u.from, open: () => false })
   return storeFromBefore(deps, u, {
     ...save,
@@ -73,7 +75,7 @@ function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
 async function storeFromBefore(
   deps: Deps,
   u: Unsaved,
-  save: Pick<Parameters<typeof savePage>[1], 'draft' | 'sectionId' | 'holds' | 'name'>,
+  save: Pick<Parameters<typeof savePage>[1], 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>,
 ): Promise<PageSaved> {
   const { working } = await storedSection(deps, u.pieceId, u.sectionId)
   const newer = !working || working.updatedAt < u.at

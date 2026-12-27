@@ -2,7 +2,7 @@
 // left them there.
 
 import { vi } from 'vitest'
-import { type PutAside, unsaved } from './unsaved'
+import { memoryLost, type PutAside, unsaved } from './unsaved'
 
 /** Gives the test file a localStorage, as one window has it. Call it once, before the tests. */
 export function ownStorage(): void {
@@ -23,6 +23,9 @@ export function ownStorage(): void {
 export function leftByVersionBefore(u: Pick<PutAside, 'piece' | 'sectionId' | 'markdown'> & Partial<PutAside>, at: number = Date.now()): void {
   localStorage.setItem(`elbowpatch.unsaved.${u.sectionId}`, JSON.stringify({ pieceId: u.piece.id, name: 'x.md', title: null, ...u, at }))
 }
+
+/** The window is gone, and with it what it held in memory because localStorage would not take it. */
+export const windowGone = (): void => memoryLost()
 
 /** Nothing is left put aside for the next test. */
 export function forgetAside(): void {

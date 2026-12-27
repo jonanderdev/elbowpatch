@@ -222,6 +222,31 @@ describe('words put aside, settled', () => {
     localStorage.removeItem('elbowpatch.unsaved.zz')
   })
 
+  it('an entry that went while settling waited for storage is not settled from the copy read before (F3)', async () => {
+    for (const then of ['the writer went back to the earlier text', 'the page wrote on'] as const) {
+      const b = await book()
+      b.aside('a', `${START} Typed.`, START)
+      // Settling has read what waits, and its transaction waits its turn.
+      let go = (): void => {}
+      const waits = new Promise<void>((done) => {
+        go = done
+      })
+      const slow: Store = { transaction: (fn) => waits.then(() => b.deps.store.transaction(fn)) }
+      const settling = settleAside({ deps: { ...b.deps, store: slow }, lock: free })
+      await new Promise((r) => setTimeout(r, 5))
+      // Meanwhile the page's own save lands, and its entry goes with it. Then it stores other words.
+      await write(b.deps, b.piece, b.first, `${START} Typed.`)
+      const [mine] = unsaved.all()
+      expect(unsaved.settled(mine!)).toBe(true)
+      const since = then === 'the page wrote on' ? `${START} Typed. And on.` : START
+      await write(b.deps, b.piece, b.first, since)
+      go()
+      await settling
+      expect(await b.text(), then).toBe(since)
+      expect(await b.kept(), then).toEqual([])
+    }
+  })
+
   it('an entry its page wrote again meanwhile is not removed with the older words', async () => {
     const b = await book()
     b.aside('a', `${START} Typed.`, START)

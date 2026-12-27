@@ -52,6 +52,7 @@ export interface Unsaved extends PutAside {
 
 const PREFIX = 'elbowpatch.unsaved.'
 // Private windows can refuse localStorage, and it can be full: then entries live only in memory, for Save a copy.
+// What is here is newer than what localStorage has in the same place, which is the last it took from the same page.
 const memory = new Map<string, string>()
 /** Entries as last read, by their key: a long text is not parsed again while it reads the same. */
 const parsed = new Map<string, Unsaved>()
@@ -86,7 +87,7 @@ function entryIn(key: string, raw: string | null): Unsaved | undefined {
 
 /** Every entry that can be read, the newest first. */
 function read(): Unsaved[] {
-  const raws = new Map(memory)
+  const raws = new Map<string, string>()
   try {
     // From the end, so that one another window removes meanwhile makes none be missed.
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -94,6 +95,8 @@ function read(): Unsaved[] {
       if (key?.startsWith(PREFIX)) raws.set(key, localStorage.getItem(key) ?? '')
     }
   } catch {}
+  // Over what localStorage still has there: the older words of the same page, which it could not replace.
+  for (const [key, raw] of memory) raws.set(key, raw)
   for (const key of parsed.keys()) if (!raws.has(key)) parsed.delete(key)
   const out: Unsaved[] = []
   for (const [key, raw] of raws) {
@@ -119,7 +122,8 @@ function write(key: string, raw: string): void {
     localStorage.setItem(key, raw)
     memory.delete(key)
   } catch {
-    // Refused or full: the words stay in memory, and Save a copy still works.
+    // Refused or full: the words stay in memory, and Save a copy still works. What localStorage has there stays
+    // too, for a window that dies: older words of this page are better than none.
     memory.set(key, raw)
   }
 }
@@ -169,9 +173,11 @@ export const unsaved = {
    */
   settled(u: Pick<Unsaved, 'key' | 'raw'>): boolean {
     let gone = false
-    if (memory.get(u.key) === u.raw) gone = memory.delete(u.key)
+    // With them goes what localStorage could not replace in their place: older words of the same page.
+    const newest = memory.get(u.key) === u.raw
+    if (newest) gone = memory.delete(u.key)
     try {
-      if (localStorage.getItem(u.key) === u.raw) {
+      if (newest ? localStorage.getItem(u.key) !== null : localStorage.getItem(u.key) === u.raw) {
         localStorage.removeItem(u.key)
         gone = true
       }
@@ -204,9 +210,24 @@ export const unsaved = {
     }
     changed()
   },
+  /** Whether an entry still reads as it did: its page has not put other words there, and nobody settled it. */
+  still: (u: Pick<Unsaved, 'key' | 'raw'>): boolean => {
+    if (memory.has(u.key)) return memory.get(u.key) === u.raw
+    try {
+      return localStorage.getItem(u.key) === u.raw
+    } catch {
+      return false
+    }
+  },
   /** What every page, in any window, has put aside for a section: the newest first. */
   of: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId),
   all: (): Unsaved[] => read(),
+}
+
+/** For tests: what a window that dies takes with it, the words localStorage would not take. What it did take stays. */
+export function memoryLost(): void {
+  memory.clear()
+  changed()
 }
 
 /** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. */

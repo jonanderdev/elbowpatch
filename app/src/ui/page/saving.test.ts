@@ -1008,6 +1008,35 @@ describe('what a page types', () => {
     }
   })
 
+  it('with localStorage full once older words are in it, the newer ones are what waits, what Save a copy gives, and all of it goes once they are stored (F1)', async () => {
+    vi.useFakeTimers()
+    const { setItem } = localStorage
+    try {
+      const b = await openBook()
+      const save = hang(b.store)
+      typed(b, `${WHOLE} Older.`)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} Older.`])
+      // No more goes in from here.
+      localStorage.setItem = () => {
+        throw new DOMException('Full.', 'QuotaExceededError')
+      }
+      typed(b, `${WHOLE} Older. And newer.`)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} Older. And newer.`])
+      expect(unsaved.of(b.sectionId).map((u) => copyOf(u).text)).toEqual([expect.stringContaining('And newer.')])
+
+      // The saves land: nothing waits, in memory or in localStorage, and the library says nothing.
+      save.land()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await b.texts()).toEqual([`${WHOLE} Older. And newer.`])
+      expect(unsaved.all()).toEqual([])
+      expect(localStorage.length).toBe(0)
+    } finally {
+      localStorage.setItem = setItem
+    }
+  })
+
   it('on a page whose text only reads differently from how it is stored puts nothing aside as it hides, and stores nothing', async () => {
     const b = await openBook()
     b.page.held = { ...b.page.held, markdown: WHOLE.replace('. ', '.\n\n') }
