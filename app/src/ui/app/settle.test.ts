@@ -8,6 +8,7 @@ import { printOf } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { type PutAside, unsaved } from '../stores/unsaved'
+import { removeSettled } from '../page/useRemoveChapter'
 import { settleAside } from './settle'
 
 // Words put aside are settled through the rule of 0020, as a page's save is: at launch and later. What is checked is
@@ -192,8 +193,6 @@ describe('words put aside, settled', () => {
     expect(await b.text()).toBe(START)
     expect(unsaved.all()).toHaveLength(1)
     unsaved.closed('a')
-    // Its lock is let go a moment after.
-    await new Promise((r) => setTimeout(r, 20))
     await b.settle()
     expect(await b.text()).toBe(`${START} Typed.`)
   })
@@ -316,6 +315,54 @@ describe('words put aside for a chapter that has left the book (0020)', () => {
     b.aside('a', '', '')
     await b.settle()
     expect(await b.chapters()).not.toContain(b.third)
+  })
+})
+
+describe('removing a chapter, with words put aside for it (0020)', () => {
+  const pages = async () => {
+    const b = await book()
+    const third = b.ids[2]!
+    const aside = (page: string, words: string, more: Partial<PutAside> = {}): void => b.aside(page, words, '', { sectionId: third, ...more })
+    const remove = () => removeSettled(b.deps, b.piece.id, third, (only) => settleAside({ deps: b.deps, lock: free, holds: () => true }, only))
+    return { ...b, third, aside, remove }
+  }
+
+  it('looks at what every page has put aside for it: words from any of them are settled into it, and it stays', async () => {
+    const b = await pages()
+    b.aside('one page', '')
+    b.aside('another, in another window', 'Words not stored yet.')
+    expect(await b.remove()).toBeUndefined()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect(await b.text(b.third)).toBe('Words not stored yet.')
+  })
+
+  it('while what is put aside cannot be settled and is not blank, it stays, and nothing put aside is dropped', async () => {
+    const b = await pages()
+    b.aside('one page', '')
+    b.aside('another', '', { title: 'A title not stored yet', titles: { title: 'A title not stored yet' } })
+    // Another page of the chapter is still open here: its words are its own to settle.
+    unsaved.opened('another')
+    expect(await b.remove()).toBeUndefined()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect(unsaved.of(b.third).map((u) => u.page)).toEqual(['another'])
+    unsaved.closed('another')
+  })
+
+  it('with nothing but blank words put aside, it leaves; words that arrive for it meanwhile still bring it back', async () => {
+    const b = await pages()
+    b.aside('one page', ' ')
+    unsaved.opened('still open')
+    b.aside('still open', '')
+    expect(await b.remove()).toBeDefined()
+    expect(await b.chapters()).not.toContain(b.third)
+    // The entry of the page still open was not dropped by the removal, and that page typed meanwhile.
+    expect(unsaved.of(b.third).map((u) => u.page)).toEqual(['still open'])
+    b.aside('still open', 'Typed as it was removed.')
+    unsaved.closed('still open')
+    await b.settle()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect(await b.text(b.third)).toBe('Typed as it was removed.')
+    expect(unsaved.all()).toEqual([])
   })
 })
 

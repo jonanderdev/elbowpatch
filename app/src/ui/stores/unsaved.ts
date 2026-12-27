@@ -57,6 +57,8 @@ const memory = new Map<string, string>()
 const parsed = new Map<string, Unsaved>()
 /** The pages open in this window, which settle their own entries by saving, and what lets go of each one's lock. */
 const open = new Set<string>()
+/** Every page this window has opened: one closed here is never taken for one open elsewhere while its lock is let go. */
+const here = new Set<string>()
 const letGo = new Map<string, () => void>()
 const LOCK = 'elbowpatch.page.'
 const locks = (): LockManager | undefined => (typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { locks?: LockManager }).locks)
@@ -126,13 +128,15 @@ function write(key: string, raw: string): void {
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key?.startsWith(PREFIX) && changed())
 
 export const unsaved = {
-  /** A page opens in this window. Its entry is its own to settle until it closes. */
-  opened(page: string): void {
+  /** A page opens in this window: the name it puts words aside under, which no other page has. Its entry is its own to settle until it closes. */
+  opened(page: string = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`): string {
     open.add(page)
+    here.add(page)
     // Held until the page closes. Closed before it was granted, it is let go at once.
     void locks()
       ?.request(LOCK + page, {}, () => (open.has(page) ? new Promise<void>((release) => letGo.set(page, release)) : undefined))
       .catch(() => {})
+    return page
   },
   closed(page: string): void {
     open.delete(page)
@@ -143,7 +147,7 @@ export const unsaved = {
   async openElsewhere(): Promise<ReadonlySet<string>> {
     try {
       const held = (await locks()?.query())?.held ?? []
-      return new Set(held.flatMap(({ name }) => (name?.startsWith(LOCK) && !open.has(name.slice(LOCK.length)) ? [name.slice(LOCK.length)] : [])))
+      return new Set(held.flatMap(({ name }) => (name?.startsWith(LOCK) && !here.has(name.slice(LOCK.length)) ? [name.slice(LOCK.length)] : [])))
     } catch {
       return new Set()
     }

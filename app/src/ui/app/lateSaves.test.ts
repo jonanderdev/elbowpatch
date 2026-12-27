@@ -108,6 +108,49 @@ describe('with nothing held, windows and pages take turns', () => {
     expect(await app.text()).toBe(FIRST)
   })
 
+  it('and an ordinary save under way is never said in the library, in this window or another', async () => {
+    app = await startApp()
+    const window = await app.window()
+    const other = await app.window()
+    const page = await window.open()
+    const save = page.hold()
+    page.type({ markdown: FIRST })
+    await app.later(1100)
+    // The words are put aside, and their save has not landed.
+    expect(save.waits()).toBe(true)
+    expect(await app.text()).toBe(START)
+    expect(await app.everywhere()).toContain(FIRST)
+    expect([page.saysCannotSave(), window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([false, false, false])
+    await save.land()
+    await app.later(100)
+    expect(await app.text()).toBe(FIRST)
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([false, false])
+  })
+
+  it('and Save a copy in the library gives the words under their newest titles, in that window alone, and they still wait to be stored', async () => {
+    app = await startApp()
+    const window = await app.window()
+    const other = await app.window()
+    const page = await window.open()
+    const save = page.hold()
+    page.type({ markdown: FIRST, title: 'New title', bookTitle: 'New name', subtitle: 'New subtitle' })
+    await app.later(1000)
+    await save.refuse('for good')
+    await app.later(100)
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, true])
+
+    expect(await other.saveCopy()).toEqual([{ name: 'New name.md', text: `# New name\n\n*New subtitle*\n\n## New title\n\n${FIRST}\n` }])
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, false])
+    // Pressed again, there is nothing more to hand over, and nothing was removed.
+    expect(await other.saveCopy()).toEqual([])
+    expect(await app.everywhere()).toContain(FIRST)
+
+    // The app is launched again, and storage works: they are stored, titles and all.
+    await app.launch()
+    expect(await app.text()).toBe(FIRST)
+    expect(await app.piece()).toMatchObject({ title: 'New name', subtitle: 'New subtitle', sections: [{ title: 'New title' }, {}] })
+  })
+
   it('and a new name from the library is there in the other window', async () => {
     app = await startApp()
     const window = await app.window()

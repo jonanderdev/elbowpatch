@@ -16,8 +16,23 @@ export function heldIn(kept: Unsaved): string[] {
   return [kept.markdown, kept.title ?? '', kept.bookTitle ?? '', kept.subtitle ?? '']
 }
 
-/** What every page, in any window, has put aside for a chapter. */
-const heldFor = (sectionId: string): string[] => unsaved.of(sectionId).flatMap(heldIn)
+/**
+ * Takes an empty chapter out of the book, looking first at what every page, in any window, has put aside for it:
+ * what can be settled is, so it is the chapter's text or a moment, and while any of the rest is not blank the chapter
+ * stays. `held`: what its own page holds. Nothing put aside is dropped here: words that arrive for the chapter once
+ * it has left still bring it back (0020). `all`: everything put aside is settled, for any chapter.
+ */
+export async function removeSettled(
+  deps: Deps,
+  pieceId: string,
+  sectionId: string,
+  settle: (sectionIds?: string[]) => Promise<void>,
+  held: string[] = [],
+  all = false,
+): Promise<Removed | undefined> {
+  await settle(all ? undefined : [sectionId])
+  return removeChapter(deps, pieceId, { sectionId, held: [...held, ...unsaved.of(sectionId).flatMap(heldIn)] })
+}
 
 interface Options {
   deps: Deps
@@ -53,11 +68,9 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
     const writing = editor.view.hasFocus() || keyboard
     let back: Removed | undefined
     const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      // Here, past the wait: a closing save that failed leaves its words put aside as it ends. What can be settled is,
-      // and what is left stops the removal while any of it is not blank.
-      // All of it, for any chapter: the one that opens next is read in the same transaction, and starts from nothing put aside.
-      await settle()
-      back = await removeChapter(deps, pieceId, { sectionId, held: [whole, ...heldFor(sectionId)] })
+      // Here, past the wait: a closing save that failed leaves its words put aside as it ends. All of it is settled,
+      // for any chapter: the one that opens next is read in the same transaction, and starts from nothing put aside.
+      back = await removeSettled(deps, pieceId, sectionId, settle, [whole], true)
       return back?.piece
     })
     if (done && back) {
@@ -78,10 +91,7 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
     await saving.flush().catch(() => {})
     // Past the waits: another window may have taken the piece.
     if (saving.readOnly()) return
-    const remove = async (): Promise<Removed | undefined> => {
-      await settle([chosen])
-      return removeChapter(deps, pieceId, { sectionId: chosen, held: heldFor(chosen) })
-    }
+    const remove = (): Promise<Removed | undefined> => removeSettled(deps, pieceId, chosen, settle)
     if (sections[0]?.sectionId === chosen && sections[1]?.sectionId === sectionId) await removeBeforeHere(chosen, remove)
     else {
       const back = await remove().catch(() => undefined)

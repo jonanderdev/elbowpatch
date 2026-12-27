@@ -22,7 +22,7 @@ import { settleAside } from '../app/settle'
 import { closingAfter, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
-import { unsaved } from '../stores/unsaved'
+import { copyOf, unsaved } from '../stores/unsaved'
 import { startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
 
@@ -847,6 +847,128 @@ describe('words typed just before another window took the piece', () => {
     forgetAside()
     await saving.close()
     expect(unsaved.all()).toEqual([])
+  })
+})
+
+describe('what a page types', () => {
+  /** The page's saves wait from now on, until they are let go. */
+  function hang(store: Awaited<ReturnType<typeof openBook>>['store']) {
+    const { transaction } = store
+    let waiting: (() => void)[] = []
+    store.transaction = (fn) => new Promise<void>((go) => waiting.push(go)).then(() => transaction(fn))
+    return {
+      /** The store, past what hangs. */
+      through: { transaction } as Store,
+      land(): void {
+        store.transaction = transaction
+        for (const go of waiting) go()
+        waiting = []
+      },
+    }
+  }
+  const typed = (b: Awaited<ReturnType<typeof openBook>>, markdown: string, more: Partial<Held> = {}): void => {
+    b.page.held = { ...b.page.held, markdown, ...more }
+    b.saving.touch()
+  }
+  it('is put aside before the database is asked, with what it was written from, and goes once it is stored', async () => {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const save = hang(b.store)
+    typed(b, `${WHOLE} Typed.`, { title: 'One, renamed' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await openPiece({ store: save.through }, b.piece.id))!.sections.map((c) => c.content)).toEqual([WHOLE])
+    expect(unsaved.all()).toMatchObject([
+      { sectionId: b.sectionId, markdown: `${WHOLE} Typed.`, title: 'One, renamed', titles: { title: 'One, renamed' }, from: [{ print: printOf(WHOLE), title: 'One' }] },
+    ])
+    expect(unsaved.all().map(unsaved.said)).toEqual([false])
+    save.land()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(await b.texts()).toEqual([`${WHOLE} Typed.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it.each([
+    ['never lands', false],
+    ['had landed', true],
+  ])('while a save hangs is put aside too, a second later; the window dies, the hung save %s, and the last words are the text', async (_, landed) => {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const save = hang(b.store)
+    typed(b, `${WHOLE} First.`)
+    await vi.advanceTimersByTimeAsync(1000)
+    typed(b, `${WHOLE} First. And on.`)
+    expect(unsaved.all().map((u) => u.markdown)).toEqual([`${WHOLE} First.`])
+    await vi.advanceTimersByTimeAsync(1000)
+    // It says the hung save may be what is stored.
+    expect(unsaved.all()).toMatchObject([{ markdown: `${WHOLE} First. And on.`, from: [{ print: printOf(WHOLE) }, { print: printOf(`${WHOLE} First.`) }] }])
+
+    const deps = { ...b.deps, store: save.through }
+    if (landed) await write(deps, b.piece, b.sectionId, `${WHOLE} First.`)
+    // The window is gone, and the app is launched again.
+    unsaved.closed(unsaved.all()[0]!.page!)
+    void settleAside({ deps, lock })
+    await vi.advanceTimersByTimeAsync(100)
+    expect((await openPiece(deps, b.piece.id))!.sections.map((c) => c.content)).toEqual([`${WHOLE} First. And on.`])
+    expect((await momentsOf(deps, b.piece.id, b.sectionId)).filter((m) => m.kept)).toEqual([])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('goes in its own page’s place: another page of the section writes over nothing, and removes nothing but its own', async () => {
+    vi.useFakeTimers()
+    const b = await openBook()
+    const other = await openBook()
+    // Two pages of one section, as two windows have them: the same section id, each over its own store here.
+    expect(other.sectionId).toBe(b.sectionId)
+    const save = hang(b.store)
+    typed(b, `${WHOLE} From one page.`)
+    typed(other, `${WHOLE} From another.`)
+    other.store.failNext(new Error('The disk is full.'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(unsaved.of(b.sectionId).map((u) => u.markdown).sort()).toEqual([`${WHOLE} From another.`, `${WHOLE} From one page.`])
+    // The first page's save lands: its own words go, and the other page's stay, said as refused.
+    save.land()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(unsaved.of(b.sectionId).map((u) => [u.markdown, unsaved.said(u)])).toEqual([[`${WHOLE} From another.`, true]])
+    // The other page tries again, and then nothing waits.
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(unsaved.all()).toEqual([])
+  })
+
+  it('with localStorage refused or full, is saved as ever, and waits in memory when a save fails', async () => {
+    vi.useFakeTimers()
+    const { setItem } = localStorage
+    localStorage.setItem = () => {
+      throw new DOMException('Full.', 'QuotaExceededError')
+    }
+    try {
+      const b = await openBook()
+      typed(b, `${WHOLE} Typed.`)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(await b.texts()).toEqual([`${WHOLE} Typed.`])
+      expect(unsaved.all()).toEqual([])
+
+      b.store.failNext(new Error('The disk is full.'))
+      typed(b, `${WHOLE} Typed. And on.`)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(b.page.failed).toBe(true)
+      expect(unsaved.all().map((u) => [u.markdown, unsaved.said(u)])).toEqual([[`${WHOLE} Typed. And on.`, true]])
+      expect(copyOf(unsaved.all()[0]!).text).toContain('Typed. And on.')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(b.page.failed).toBe(false)
+      expect(await b.texts()).toEqual([`${WHOLE} Typed. And on.`])
+      expect(unsaved.all()).toEqual([])
+    } finally {
+      localStorage.setItem = setItem
+    }
+  })
+
+  it('on a page whose text only reads differently from how it is stored puts nothing aside as it hides, and stores nothing', async () => {
+    const b = await openBook()
+    b.page.held = { ...b.page.held, markdown: WHOLE.replace('. ', '.\n\n') }
+    b.saving.journal()
+    await b.saving.flush()
+    expect(unsaved.all()).toEqual([])
+    expect(await b.texts()).toEqual([WHOLE])
   })
 })
 

@@ -105,8 +105,7 @@ export function createSaving(o: SavingOptions): Saving {
   let tries = 0
   let landed = 0
   /** This page, among all that put words aside: its entry is its own, and no other page's is ever touched from here. */
-  const page = o.deps.ids.next()
-  unsaved.opened(page)
+  const page = unsaved.opened()
   /** What this page's entry holds, while it has one. */
   let aside: { held: Held; at: number } | null = null
   /** The words of a save under way: it may land, whatever becomes of this page. */

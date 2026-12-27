@@ -47,6 +47,8 @@ export interface TestWindow {
   rename(title: string): Promise<void>
   /** "Can't save right now" shows in this window's library. */
   librarySaysCannotSave(): boolean
+  /** *Save a copy* pressed in this window's library: the files it hands over. */
+  saveCopy(): Promise<{ name: string; text: string }[]>
   /** The tab goes to the background. */
   hide(): void
   /** The tab is closed. */
@@ -163,6 +165,11 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
         await later(3000)
       },
       librarySaysCannotSave: () => desk.librarySaysCannotSave(),
+      async saveCopy() {
+        const files = tab.run(() => desk.saveCopy())
+        await later(10)
+        return files
+      },
       hide: tab.hide,
       close() {
         tab.close()

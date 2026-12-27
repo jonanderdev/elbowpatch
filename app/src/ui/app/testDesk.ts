@@ -50,6 +50,8 @@ export interface Desk<G> {
   leave(): Promise<void>
   rename(title: string): Promise<void>
   librarySaysCannotSave(): boolean
+  /** *Save a copy* in the library: the files it hands over. */
+  saveCopy(): { name: string; text: string }[]
   putAside(sectionId: string): string[]
   settleLastSession(): Promise<void>
 }
@@ -58,7 +60,7 @@ export interface Desk<G> {
 export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string, gate: () => G): Desk<G> {
   const lock = writerLock()
   let page: OpenPage<G> | null = null
-  let app!: Pick<Desk<G>, 'writer' | 'open' | 'writeHere' | 'leave' | 'librarySaysCannotSave'> & { rename(piece: Piece, title: string): void }
+  let app!: Pick<Desk<G>, 'writer' | 'open' | 'writeHere' | 'leave' | 'librarySaysCannotSave' | 'saveCopy'> & { rename(piece: Piece, title: string): void }
 
   function App(): ReactElement {
     const [opened, setOpened] = useState<Opened | null>(null)
@@ -74,7 +76,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
     const { writer, holds, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
     holdsPiece.current = (id) => id === opened?.piece.id && holds()
     const { rename } = useNames({ deps, ready: true, pieces: [], saveFirst, refresh: async () => {} })
-    const { said } = useCannotSave()
+    const { said, saveCopy } = useCannotSave()
     app = {
       writer: () => writer,
       async open(sectionId) {
@@ -92,6 +94,11 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       },
       rename,
       librarySaysCannotSave: () => said,
+      saveCopy() {
+        const files: { name: string; text: string }[] = []
+        saveCopy((name, text) => void files.push({ name, text }))
+        return files
+      },
     }
     const onScreen = opened && createElement(Page, { key: opened.readAt, opened, writer, flushRef: flushPage, reshapeRef: reshapePage, closingRef: closing })
     return createElement(Fragment, null, onScreen)
@@ -186,6 +193,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       app.rename((await storedPiece(deps, pieceId))!, title)
     },
     librarySaysCannotSave: () => app.librarySaysCannotSave(),
+    saveCopy: () => app.saveCopy(),
     putAside: (sectionId) => unsaved.of(sectionId).map((u) => u.markdown),
     settleLastSession: () => settleLastSession(deps, lock),
   }

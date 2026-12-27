@@ -163,7 +163,7 @@ export function Library({
   const emptyKind = view !== 'all' && shown.length === 0
   // One line at a time beside Write, the most important first (spec #127, decision 14).
   let said: ReactNode = null
-  if (cannotSave.said) said = <UnsavedLine waiting={cannotSave.waiting} onSaveNames={onSaveNames} />
+  if (cannotSave.said) said = <UnsavedLine onSaveCopy={cannotSave.saveCopy} onSaveNames={onSaveNames} />
   else if (awayNow) said = <PutAwayLine onUndo={() => void undoPutAway()} />
   else if (line)
     said = (
