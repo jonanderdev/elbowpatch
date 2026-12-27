@@ -86,14 +86,16 @@ interface DeskPage {
   transactions: number
   /** What it opened on, or was last told is stored. */
   read: Compared
+  /** A subtitle it typed that the book did not take: not its to store, as if it had no field, until another is typed. */
+  notTaken: string | null
   /** Each try since that it was told was refused: storage may have taken it all the same. */
   tried: Compared[]
 }
 
 /** What a page compares: its words and chapter title, and the subtitle where it has a field for it. */
-const seenBy = (page: DeskPage, t: Compared): string => JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
+const seenBy = (page: { held: Held }, t: Compared): string => JSON.stringify([t.words, t.title, page.held.subtitle === null ? null : t.subtitle])
 const compared = (held: Held): Compared => ({ words: held.markdown, title: held.title, subtitle: held.subtitle })
-const heldBy = (page: DeskPage, held: Held): string => seenBy(page, compared(held))
+const heldBy = (page: { held: Held }, held: Held): string => seenBy(page, compared(held))
 const blank = (text: string): boolean => text.trim() === ''
 
 /**
@@ -191,7 +193,9 @@ async function desk() {
         async transaction(fn) {
           const me = page()
           me.transactions++
-          const holds = me.held
+          if (me.held.subtitle !== me.notTaken) me.notTaken = null
+          const holds = me.notTaken === null ? me.held : { ...me.held, subtitle: null }
+          const as = { held: holds }
           const from = [me.read, ...me.tried]
           if (held) await new Promise<void>((go) => waiting.push(go))
           const runs = again ? 2 : 1
@@ -210,7 +214,7 @@ async function desk() {
                     after: await there(tx, me.sectionId),
                     open: !me.closed && !me.readOnly,
                     from,
-                    knew: from.some((f) => seenBy(me, f) === seenBy(me, before)),
+                    knew: from.some((f) => seenBy(as, f) === seenBy(as, before)),
                     answer: answer as Landed['answer'],
                   }
                 : undefined
@@ -225,7 +229,8 @@ async function desk() {
           }
           // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
           if (seen?.answer.stored) {
-            me.read = compared(holds)
+            me.read = { ...compared(holds), subtitle: seen.after.subtitle }
+            if (holds.subtitle !== null && holds.subtitle !== seen.after.subtitle) me.notTaken = holds.subtitle
             me.tried = []
           }
           return result
@@ -270,6 +275,7 @@ async function desk() {
       transactions: 0,
       read: { words: markdown, title, subtitle: found.piece.subtitle ?? '' },
       tried: [],
+      notTaken: null,
       ...g,
       saving: createSaving({
         deps: { ...deps, store: g.store },
@@ -723,16 +729,17 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
       const { page, held, before, after, open, knew, answer } = save
       const id = page.sectionId
       const say = (what: string): void => void wrong.push(`save ${i}, of ${page.name} on ${chapter(id)}: ${what}`)
-      const mine = heldBy(page, held)
-      const found = seenBy(page, before)
-      const left = seenBy(page, after)
+      const as = { held }
+      const mine = heldBy(as, held)
+      const found = seenBy(as, before)
+      const left = seenBy(as, after)
       const asSeen = (t: Compared, why: string) => ({
         sectionId: id,
         ...t,
-        subtitle: page.held.subtitle === null ? null : t.subtitle,
+        subtitle: held.subtitle === null ? null : t.subtitle,
         why: `save ${i}, of ${page.name}: ${why}`,
       })
-      if (page.held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
+      if (held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
       if (before.listed) {
         if (after.chapters !== before.chapters) say('changed which chapters are in the book')
         if (after.kept > before.kept + 1) say('kept more than one moment')
