@@ -275,11 +275,11 @@ spacing.menu: 12
 spacing.menu.mark: 9
 // A tooltip's top and bottom.
 spacing.tooltip: 7
-// Between a start object's title and its mark.
+// Above the moment bar's line when it holds nothing else, and under a printed title page's title. The earlier library's objects used it too.
 spacing.start: 14
-// The large § in an empty library.
+// The large § in the earlier library, when it was empty; in Explorations only.
 font.size.mark.large: 96
-// A start object's dashes: 4 drawn, 3 left.
+// The dashes of the objects that started a piece in the earlier library: 4 drawn, 3 left. Nothing uses it now.
 stroke.dash: 4
 
 // A line at the foot that wraps to two lines on a phone: its corners stay a 44px bar's.
@@ -465,3 +465,6 @@ color.page.clear { $default: #f3f3f000, theme.night: #0e0e0e00 }
 
 // The outer corners of the open journal's pages: its board's 14px less the 7px edge, so the edge doesn't thin round the bend.
 radius.page.journal: 7
+
+// The title on a piece held on a phone: the whole piece grows by a twentieth, its title with it (1.05 × 15).
+font.size.cover.held: 15.75
