@@ -104,7 +104,54 @@ const blank = (text: string): boolean => text.trim() === ''
  */
 async function desk() {
   let n = 0
-  const store = memoryStore()
+  const inner = memoryStore()
+  /** Each version written under a book the Time Machine shows otherwise than it stood. */
+  const misstamped: string[] = []
+  /** The book as it stands: each chapter, its title and its words. */
+  const bookNow = async (tx: Tx): Promise<string> => {
+    const piece = await tx.piece(draft.id)
+    const rows = []
+    for (const c of piece?.sections ?? []) rows.push([c.sectionId, c.title, (await tx.working(c.sectionId))?.content ?? ''])
+    return JSON.stringify(rows)
+  }
+  /** The book as the Time Machine shows it at a time: the outline in force then, and each chapter's newest version up to then. */
+  const bookAt = async (tx: Tx, at: number): Promise<string> => {
+    const rows = []
+    for (const c of outlineAt(await tx.outlinesOf(draft.id), at)?.sections ?? []) {
+      const versions = (await tx.versionsOf(c.sectionId)).filter((v) => v.createdAt <= at).sort((a, b) => b.seq - a.seq)
+      rows.push([c.sectionId, c.title, versions[0]?.content ?? ''])
+    }
+    return JSON.stringify(rows)
+  }
+  /**
+   * Every transaction, whoever runs it: at each tick it writes, of any chapter, the Time Machine shows the chapters,
+   * titles and words the book had as the transaction began, or as it ended. Only a version kept for good may stand
+   * under titles of its own (0020).
+   */
+  const store: Store = {
+    transaction: (fn) =>
+      inner.transaction(async (tx) => {
+        const before = await bookNow(tx)
+        const written: { sectionId: string; createdAt: number }[] = []
+        const answer = await fn(
+          new Proxy(tx, {
+            get(target, key, receiver) {
+              if (key !== 'putVersion') return Reflect.get(target, key, receiver)
+              return (v: Parameters<Tx['putVersion']>[0]) => {
+                if (!v.kept) written.push(v)
+                return target.putVersion(v)
+              }
+            },
+          }),
+        )
+        const after = await bookNow(tx)
+        for (const v of written) {
+          const shown = await bookAt(tx, v.createdAt)
+          if (shown !== before && shown !== after) misstamped.push(`a tick of ${v.sectionId} shows ${shown}; the book was ${before}, then ${after}`)
+        }
+        return answer
+      }),
+  }
   const deps: Deps = { store, clock: { now: () => Date.now() }, ids: { next: () => `id${++n}` } }
   let draft = newPiece(deps, 'book', 'en')
   const sectionId = draft.sections[0]!.sectionId
@@ -315,7 +362,7 @@ async function desk() {
     return open(undefined, added.sectionId, undefined, added.piece)
   }
 
-  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, add, type, close, later, text, versions, kept, has, keptAs }
+  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, misstamped, open, add, type, close, later, text, versions, kept, has, keptAs }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -721,7 +768,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     await d.later(30_000)
 
     const owed: (Compared & { sectionId: string; why: string })[] = []
-    const wrong: string[] = []
+    const wrong: string[] = d.misstamped.map((m) => `misstamped: ${m}`)
     /** What brought a chapter back: the words or the title, once each. */
     const broughtBack = new Set<string>()
     const back: { sectionId: string; words: string }[] = []
