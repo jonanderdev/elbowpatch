@@ -697,14 +697,15 @@ export function Page({
   // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
   // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
   const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
-  // Said once, so not while the foot is out of sight: behind the library, a sheet, or the phone's keyboard and its bar.
+  // Said once, so not while the foot is out of sight, behind the library, a sheet, or the phone's keyboard and its bar;
+  // nor while the tools bar is there, which would lift it onto the text.
   const kept = useToSayLine({
     deps,
     piece,
     sectionId,
     live,
     writes: !readOnly,
-    free: !failed && line === null && !covered && !sheetOver && !keyboard,
+    free: !failed && line === null && !covered && !tools && !sheetOver && !keyboard,
   })
   /** The line the page opened with, one said after a passage was brought back, or after a save kept both, is calm: secondary, with no surface, and the folio or the day's words stand aside for it. */
   const calm = kept !== null || (line !== null && (line === opened.line || line === brought) && writer !== 'elsewhere' && !failed)

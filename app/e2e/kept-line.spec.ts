@@ -113,6 +113,13 @@ test('words kept since are said on the page they came to, once, and a tick in th
   await page.getByRole('button', { name: 'Time Machine' }).click()
   const machine = page.locator('.time-machine')
   await expect(machine.locator('.tick[data-kept]')).toHaveCount(1)
+  // Its ticks taken one by one from the first, the kept one has the words.
+  const at = await machine.locator('.tick').evaluateAll((all) => all.findIndex((t) => t.hasAttribute('data-kept')))
+  await machine.getByRole('slider').focus()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < at; i++) await page.keyboard.press('ArrowRight')
+  await expect(machine.getByRole('slider')).toHaveAttribute('aria-valuenow', String(at))
+  await expect(machine.locator('.body')).toHaveText(OTHER)
 })
 
 test('at launch the line waits behind the library, and is said once the piece is opened', async ({ page }) => {
@@ -124,6 +131,26 @@ test('at launch the line waits behind the library, and is said once the piece is
   await page.waitForTimeout(6000)
   await expect(line(page)).toHaveCount(0)
   await pieceNamed(page, 'The harbour').click()
+  await expect(line(page)).toHaveText(kept('essay'))
+})
+
+test('with the tools open on a full page, the line never lies over the text: it waits until they close', async ({ page, context }) => {
+  test.skip(page.viewportSize()!.width >= 700, 'the tools open on a phone alone')
+  await seedEssay(page, 'The harbour', Array(60).fill('Eleven boats went out before the light, and eleven came back.').join(' '))
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  await openTools(page)
+  await expect(page.locator('.tools')).toBeVisible()
+  const second = await context.newPage()
+  await second.goto('./#/settings')
+  await leftAside(second, 'ch0', OTHER)
+  await page.bringToFront()
+  // Settled within the 5 seconds words put aside are tried again.
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('elbowpatch.unsaved.'))), { timeout: 15_000 }).toBe(false)
+  await page.waitForTimeout(500)
+  // Asked once: waited for, it would be gone by itself.
+  expect(await line(page).count()).toBe(0)
+  await page.keyboard.press('Escape')
   await expect(line(page)).toHaveText(kept('essay'))
 })
 

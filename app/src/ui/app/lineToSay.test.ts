@@ -266,3 +266,48 @@ describe('a chapter that had left the book came back', () => {
     expect(await heard(app, page, 30_000)).toEqual([REMOVED, other('chapter')])
   })
 })
+
+it('a closed page’s stuck save that lands long after its words were settled as a kept moment does not say them again', async () => {
+  const app = await startApp()
+  const window = await app.window()
+  const page = await window.open(app.sectionIds[0])
+  const save = page.hold()
+  page.type({ markdown: FIRST })
+  await app.later(1000)
+  await app.store(SECOND)
+  await window.leave()
+  const again = await window.open(app.sectionIds[0])
+  expect(await heard(app, again, 15_000)).toEqual([other('chapter')])
+  await save.land()
+  expect(await heard(app, again, 15_000)).toEqual([])
+  expect(await app.keptMoments()).toEqual([FIRST])
+})
+
+describe('a closed page’s stuck save lands after its words were settled as the text, and written on since', () => {
+  async function lands(): Promise<{ kept: string[]; lines: string[] }> {
+    const app = await startApp()
+    const window = await app.window()
+    const page = await window.open(app.sectionIds[0])
+    const save = page.hold()
+    page.type({ markdown: FIRST })
+    await app.later(1000)
+    await window.leave()
+    // Words put aside are settled as the section opens.
+    const again = await window.open(app.sectionIds[0])
+    expect(await app.text()).toBe(FIRST)
+    again.type({ markdown: `${FIRST} And on.` })
+    await app.later(1500)
+    expect(await app.text()).toBe(`${FIRST} And on.`)
+    await save.land()
+    const lines = await heard(app, again, 15_000)
+    return { kept: await app.keptMoments(), lines }
+  }
+
+  it('its words are kept', async () => {
+    expect((await lands()).kept).toEqual([FIRST])
+  })
+  // Not so yet: the save that lands cannot tell this from words settled as a kept moment, which were said (0020).
+  it.fails('and said', async () => {
+    expect((await lands()).lines).toEqual([other('chapter')])
+  })
+})

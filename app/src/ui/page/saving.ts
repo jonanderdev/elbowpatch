@@ -228,7 +228,8 @@ export function createSaving(o: SavingOptions): Saving {
         tried = []
       }
       // Said by whichever page shows the section, or the book, next. Not for words of this page that someone settled
-      // before this save came to them: then that was said.
+      // before this save came to them: if they were kept then, that was said. If they became the text then, and were
+      // written over since, they are kept only now, and go unsaid: nothing here tells the two apart (0020).
       const settledSince = !saved.stored && aside && !unsaved.of(sectionId).some((u) => u.page === page)
       if (saved.back || !settledSince) toSay.add(piece.id, sectionId, saved)
       // Stored, or kept as a moment: either way these words wait for nothing more. Not a try replaced since, which wrote nothing.

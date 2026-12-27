@@ -66,7 +66,7 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 - **One note** for each section whose other words were kept, and one for each chapter that came back: several at once are one line.
 - **Only for words to read.** A kept title alone, or a text with no words, leaves no note.
 - **A chapter is said to be back only while the book lists it.** One that left again first is not said.
-- **It can go unsaid** when a window closes or crashes in the instant after the save is stored and before the note is written, or after a tab closes while its last save is landing. The words are kept all the same.
+- **It can go unsaid** when a window closes or crashes in the instant after the save is stored and before the note is written, or after a tab closes while its last save is landing. So it does when a closed page's stuck save lands after its words were settled as the text and written on since: they become a kept moment then, and that save cannot tell it from one already said. The words are kept all the same.
 
 ### A stuck save is said
 After 5 seconds a save not finished counts as refused: the page says so, and tries again.
