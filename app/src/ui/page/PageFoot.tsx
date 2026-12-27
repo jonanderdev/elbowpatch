@@ -16,7 +16,7 @@ interface PageFootProps {
   tools: boolean
   /** The phone keyboard is up: the foot stands on it, at the screen's foot (see Page). */
   keyboard: boolean
-  /** A calm line stands at the foot, where the folio would: the folio stands aside. */
+  /** A calm line stands at the foot, where the folio or the day's words would: they stand aside. */
   quiet?: boolean
   pageButtonRef: RefObject<HTMLButtonElement | null>
   onOpenTools(): void
@@ -63,8 +63,8 @@ export function PageFoot({
       )}
       <div className={keyboard ? 'foot raised' : 'foot'}>
         {/* The day's words, at the text's left edge, level with the page button; down with the folio
-            while the keyboard is up, so they never sit over the text. */}
-        {journal && !tools && !keyboard && <span className="day-words">{wordsLine(words)}</span>}
+            while the keyboard is up, so they never sit over the text, and aside for a calm line, which starts there. */}
+        {journal && !tools && !keyboard && !quiet && <span className="day-words">{wordsLine(words)}</span>}
         {tools ? (
           <ToolsBar
             page={page}

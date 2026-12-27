@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Piece, Place } from '../../domain/model'
@@ -22,6 +22,7 @@ import { settleAside } from '../app/settle'
 import { closingAfter, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
+import { toSay } from '../stores/toSay'
 import { copyOf, unsaved } from '../stores/unsaved'
 import { startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
@@ -1478,7 +1479,7 @@ describe('a save that is stuck', () => {
     await b.later(6500)
     b.store.transaction = hangs
     b.type({ markdown: MORE })
-    await b.later(6000)
+    await b.later(11_500)
     expect(b.waiting).toHaveLength(1)
     answer()
     await b.later(0)
@@ -1559,6 +1560,88 @@ describe('a save that is stuck', () => {
     await b.let(0)
     expect(await b.texts()).toEqual(split)
     expect(await b.kept()).toEqual([])
+  })
+
+  describe('and the line that says both were kept', () => {
+    beforeEach(() => toSay.done(toSay.all()))
+    const notes = () => toSay.all().map((n) => n.what)
+
+    /** Its saves land at once from here on, and what each answers waits. */
+    function answersWait(b: Awaited<ReturnType<typeof openStuck>>) {
+      const answers: (() => void)[] = []
+      b.store.transaction = async (fn) => {
+        const answer = await b.through.store.transaction(fn)
+        await new Promise<void>((go) => answers.push(go))
+        return answer
+      }
+      return async (which: number) => {
+        answers[which]!()
+        await b.later(0)
+      }
+    }
+
+    it('is never brought up by the page’s own earlier tries, in whatever order they land and answer', async () => {
+      const b = await openStuck()
+      const answer = answersWait(b)
+      b.type({ markdown: FIRST })
+      await b.later(6500)
+      b.type({ markdown: MORE })
+      await b.later(12_000)
+      b.type({ markdown: `${MORE} And on.` })
+      await b.later(20_000)
+      await answer(1)
+      await answer(2)
+      await answer(0)
+      await b.later(60_000)
+      expect(await b.text()).toBe(`${MORE} And on.`)
+      expect(notes()).toEqual([])
+    })
+
+    it('is said when the try that wrote over other words answers after a newer one', async () => {
+      const b = await openStuck()
+      await write(b.through, b.piece, b.sectionId, 'From elsewhere.')
+      const answer = answersWait(b)
+      b.type({ markdown: FIRST })
+      await b.later(6500)
+      b.type({ markdown: MORE })
+      await b.later(12_000)
+      expect(await b.kept()).toEqual(['From elsewhere.'])
+      await answer(1)
+      await answer(0)
+      expect(notes()).toEqual(['kept'])
+    })
+
+    it.each([
+      ['as they landed', [0, 1]],
+      ['the other way round', [1, 0]],
+    ])('is said once for the same words, though several tries land that kept them, and answer %s', async (_, order) => {
+      const b = await openStuck()
+      const answers: (() => void)[] = []
+      const hangs = b.store.transaction
+      b.store.transaction = async (fn) => {
+        const answer = await hangs(fn)
+        await new Promise<void>((go) => answers.push(go))
+        return answer
+      }
+      b.type({ markdown: FIRST })
+      await b.later(13_000)
+      expect(b.waiting).toHaveLength(2)
+      b.page.readOnly = true
+      await write(b.through, b.piece, b.sectionId, 'From the other window.')
+      await b.let(0)
+      await b.let(1)
+      expect(answers).toHaveLength(2)
+      let said = 0
+      for (const which of order) {
+        answers[which]!()
+        await b.later(0)
+        said += notes().length
+        // A page says it.
+        toSay.done(toSay.all())
+      }
+      expect(said).toBe(1)
+      expect(await b.kept()).toEqual([FIRST])
+    })
   })
 
   it('refused in the end, after a newer try landed, says nothing', async () => {
