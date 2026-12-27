@@ -23,7 +23,7 @@ import { closingAfter, settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { copyOf, unsaved } from '../stores/unsaved'
-import { startsFrom } from './fields'
+import { fillTitleFields, startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
 
 ownStorage()
@@ -923,6 +923,97 @@ describe('a name given elsewhere while the page is open', () => {
     saving.touch()
     await vi.advanceTimersByTimeAsync(1100)
     expect((await storedPiece(deps, piece.id))?.title).toBe('')
+  })
+
+  it('refused, then followed by another before it is stored: the last one given is stored', async () => {
+    const { page, store, saving, title } = await goneOver()
+    page.held = { ...page.held, bookTitle: 'Given last' }
+    store.failNext(new Error('full'))
+    saving.named('Given last')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(await title()).toBe('Given last')
+  })
+
+  it('takes the place of the one put aside here at once: should the window die, the older one does not wait', async () => {
+    vi.useFakeTimers()
+    const { store, sectionId, page, saving } = await openBook()
+    page.held = { ...page.held, markdown: `${WHOLE} Typed.`, bookTitle: 'Older' }
+    // Storage refuses this page from now on.
+    store.transaction = () => Promise.reject(new Error('full'))
+    saving.touch()
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(unsaved.of(sectionId)).toMatchObject([{ bookTitle: 'Older' }])
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(unsaved.of(sectionId)).toMatchObject([{ markdown: `${WHOLE} Typed.`, bookTitle: 'Given' }])
+  })
+
+  it('waiting still as the writer types here: what is stored of that typing is no other name to this page', async () => {
+    const { deps, piece, page, saving } = await openBook()
+    names.keep(piece, 'Given')
+    // A step of the typing takes its place, and the library stores that.
+    expect(names.typed(piece.id, 'Typed')).toBe(true)
+    page.held = { ...page.held, bookTitle: 'Typed' }
+    saving.nameWaits('Typed')
+    saving.touch()
+    await rename(deps, piece, 'Typed')
+    names.stored(names.get(piece.id)!)
+    // The rest of it, and the page is closed at once.
+    page.held = { ...page.held, bookTitle: 'Typed to the end' }
+    saving.touch()
+    await saving.close()
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Typed to the end')
+  })
+
+  it('typed over one whose save hung and landed, the window gone before the next: the last one is stored at the next launch', async () => {
+    vi.useFakeTimers()
+    const { deps, store, piece, page, saving } = await openBook()
+    const { transaction } = store
+    // The save lands, and the page never hears of it.
+    store.transaction = async (fn) => {
+      await transaction(fn)
+      return new Promise(() => {})
+    }
+    page.held = { ...page.held, bookTitle: 'First try' }
+    saving.touch()
+    await vi.advanceTimersByTimeAsync(1100)
+    page.held = { ...page.held, bookTitle: 'Typed since' }
+    saving.touch()
+    await vi.advanceTimersByTimeAsync(1100)
+    store.transaction = transaction
+    expect((await storedPiece(deps, piece.id))?.title).toBe('First try')
+    for (const u of unsaved.all()) unsaved.closed(u.page!)
+    void settleAside({ deps, lock })
+    await vi.advanceTimersByTimeAsync(100)
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Typed since')
+  })
+
+  it('is what a page shows when it starts from words put aside with an older one', async () => {
+    const { deps, piece, sectionId } = await openBook()
+    unsaved.put('gone', {
+      piece,
+      pieceId: piece.id,
+      sectionId,
+      name: 'x.md',
+      markdown: `${WHOLE} Waiting.`,
+      title: null,
+      bookTitle: 'Older',
+      nameFrom: [''],
+      from: [{ print: printOf(WHOLE) }],
+    })
+    const shows = async (): Promise<string | null> => {
+      const field = { textContent: '', childNodes: [{ nodeName: 'BR' }], firstChild: { nodeName: 'BR' }, toggleAttribute() {} } as unknown as HTMLElement
+      const found = (await storedPiece(deps, piece.id))!
+      const opened = { piece: found, sectionId, content: WHOLE, readAt: 0 }
+      const aside = startsFrom(opened, new Set())!
+      expect(aside.markdown).toBe(`${WHOLE} Waiting.`)
+      fillTitleFields({ ...opened, aside }, { title: null, bookTitle: field, subtitle: null })
+      return field.textContent
+    }
+    expect(await shows()).toBe('Older')
+    await rename(deps, piece, 'Newer')
+    expect(await shows()).toBe('Newer')
   })
 
   // From #150: the hang, and another window that takes the piece meanwhile.
