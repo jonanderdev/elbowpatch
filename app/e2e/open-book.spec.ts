@@ -347,6 +347,9 @@ test('if the text cannot be read, the book lies open with blank sheets and still
   await page.reload()
   await expect(openPiece(page)).toBeVisible()
   await expect(page.locator('.open-book .open-sheet.left')).toBeVisible()
+  // A book's pages keep their own corners: only the journal's are rounder.
+  await expect(page.locator('.open-book .open-sheet.left')).toHaveCSS('border-radius', '4px 0px 0px 4px')
+  await expect(page.locator('.open-book .open-sheet.right')).toHaveCSS('border-radius', '0px 4px 4px 0px')
   await expect(page.locator('.open-book .open-text')).toHaveCount(0)
   await expect(page.locator('.open-book .open-head')).toHaveCount(0)
   await expect(openPiece(page).locator('.open-name')).toHaveText(BOOK)

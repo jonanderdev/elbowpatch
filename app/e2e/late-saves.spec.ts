@@ -3,8 +3,9 @@ import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
 import { seedBook, seedEssay } from './seeded'
 
 // The known ways to lose words (docs/decisions/0010, Known limits), on the built app, by their numbers in
-// src/ui/app/lateSaves.test.ts. Each plays the case as it happens today, then `test.fail()`, then what should be so
-// (docs/decisions/0020): what comes before must hold, and the test goes red once the case is fixed.
+// src/ui/app/lateSaves.test.ts. Cases 1 and 2 are fixed, and are ordinary tests of what docs/decisions/0020 says.
+// Each of the others plays the case as it happens today, then `test.fail()`, then what should be so: what comes
+// before must hold, and the test goes red once the case is fixed.
 //
 // A save hangs before its transaction starts: the connection has dropped, and opening the database again takes for
 // ever. The window waits for that with everything it asks after, its next tries too. `alone`: the browser also says the
@@ -74,7 +75,7 @@ async function refuseForGood(page: Page): Promise<void> {
 }
 
 /** All the app has of the section written in: its text, its moments, and what is put aside. */
-const everywhere = (page: Page): Promise<{ text: string; moments: string[]; aside: string[] }> =>
+const everywhere = (page: Page): Promise<{ text: string; moments: string[]; kept: string[]; aside: string[] }> =>
   page.evaluate(
     () =>
       new Promise((done) => {
@@ -85,11 +86,12 @@ const everywhere = (page: Page): Promise<{ text: string; moments: string[]; asid
           const versions = tx.objectStore('versions').getAll()
           tx.oncomplete = () => {
             open.result.close()
-            const here = (all: { sectionId: string; content: string }[]) => all.filter((w) => w.sectionId === 'ch0').map((w) => w.content)
+            const here = (all: { sectionId: string; content: string; kept?: boolean }[]) => all.filter((w) => w.sectionId === 'ch0').map((w) => w.content)
             const aside = Object.keys(localStorage)
               .filter((key) => key.startsWith('elbowpatch.unsaved.'))
               .map((key) => localStorage.getItem(key)!)
-            done({ text: here(working.result)[0]!, moments: here(versions.result), aside })
+            const kept = here(versions.result.filter((v: { kept?: boolean }) => v.kept))
+            done({ text: here(working.result)[0]!, moments: here(versions.result), kept, aside })
           }
         }
       }),
@@ -141,11 +143,12 @@ test('1. a save that lands late does not go over what another window wrote', asy
   const second = await secondWindow(context, ' From the second.')
   await land(page)
   await page.waitForTimeout(1000)
+  // Launched again, each window finds the second one's words, and the first one's are a moment kept for good.
   await second.reload()
-  await expect(second.locator('.body')).toContainText(START)
-
-  test.fail()
-  await expect(second.locator('.body')).toContainText('From the second.')
+  await expect(second.locator('.body')).toHaveText(`${START} From the second.`)
+  await page.reload()
+  await expect(page.locator('.body')).toHaveText(`${START} From the second.`)
+  expect((await everywhere(second)).kept).toEqual([`${START} From the first.`])
 })
 
 test('2. a closed page’s save that lands late does not go over what was written since in the same window', async ({ page }) => {
@@ -164,10 +167,8 @@ test('2. a closed page’s save that lands late does not go over what was writte
   await land(page)
   await page.waitForTimeout(1000)
   await page.reload()
-  await expect(page.locator('.body')).toContainText('Before leaving.')
-
-  test.fail()
-  await expect(page.locator('.body')).toContainText('Written since.')
+  await expect(page.locator('.body')).toHaveText(`${START} Before leaving. Written since.`)
+  expect((await everywhere(page)).kept).toEqual([`${START} Before leaving.`])
 })
 
 test('3. words typed while a save hangs are kept when another window takes the piece and the save fails', async ({ page, context }) => {

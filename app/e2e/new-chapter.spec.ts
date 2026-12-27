@@ -200,6 +200,46 @@ test('a title typed and taken back before it is saved stores nothing', async ({ 
   await expect.poll(() => storedBook(page)).toMatchObject({ titles: ['One', 'Two'], strayCounts: [] })
 })
 
+/** Types a letter and takes it back, then stops for longer than the second a save waits: the chapter is saved with nothing in it. */
+async function typeAndTakeBack(page: Page) {
+  await page.keyboard.type('T')
+  await page.keyboard.press('Backspace')
+  await page.waitForTimeout(1500)
+}
+
+/** The chapter is in the book, the last of three, and still there with its words when the app opens again. */
+async function joinedLast(page: Page, title: string, words: string) {
+  await saved(page, words)
+  // The title is stored with the words or just after: asked until it is.
+  await expect.poll(() => storedBook(page)).toMatchObject({ titles: ['One', 'Two', title], strayCounts: [] })
+  await page.reload()
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  await openContents(page)
+  await expect(titles(page)).toHaveText(['One', 'Two', title || 'Untitled'])
+  await contents(page).locator('.contents-row').last().click()
+  await expect(page.locator('.body')).toHaveText(words)
+}
+
+test('a letter typed in a new chapter and taken back, then a pause: what is written next joins the book', async ({ page }) => {
+  await importBook(page, TWO)
+  await newChapter(page)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.body')).toBeFocused()
+  await typeAndTakeBack(page)
+  await page.keyboard.type('Written after a pause.')
+  await joinedLast(page, '', 'Written after a pause.')
+})
+
+test('a title typed in a new chapter and taken back, then a pause: the words and the title given next join the book', async ({ page }) => {
+  await importBook(page, TWO)
+  await newChapter(page)
+  await typeAndTakeBack(page)
+  await page.keyboard.type('Three')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Written after a pause.')
+  await joinedLast(page, 'Three', 'Written after a pause.')
+})
+
 test('a chapter with only a title stays, with its page counted, and the next moment records it', async ({ page }) => {
   await importBook(page, TWO)
   // Each chapter laid out once, so the book's pages are known (measuring the rest comes with #59).

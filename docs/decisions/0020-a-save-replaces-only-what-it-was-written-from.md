@@ -1,6 +1,6 @@
 # 20. A save replaces only the words it was written from
 
-Date: 2026-12-27 · Status: accepted, not built yet: until it is, 0010 says what the app does
+Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule. Words put aside, the stuck save and the calm line are not built yet: for those, 0010 says what the app does
 
 ## Context
 One window at a time writes a piece (0010), but the lock is asked before a save starts, not as it lands. A save that gets stuck can land after another window, or a later page of the same window, has stored newer words. Comparing dates did not settle it: a date says when something was typed or failed, never what it was typed over, and each fix by date opened another gap.

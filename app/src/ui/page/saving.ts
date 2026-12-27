@@ -1,24 +1,13 @@
 // Saving one open section (docs/decisions/0005, 0010): its words about a second after typing,
-// at most every five; its titles when they changed; a moment when the writer pauses or leaves;
+// at most every five; its titles with them; a moment when the writer pauses or leaves;
 // and, when a save fails or the page hides, the words not stored yet into the unsaved journal,
 // so nothing is lost. Plain TypeScript: useSaving makes one per section.
 
 import { debounced, moments, type Scheduled } from '../../adapters/schedule'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece, Place, Screen } from '../../domain/model'
-import {
-  type Deps,
-  openPiece,
-  rename,
-  renameSection,
-  renameStored,
-  savePages,
-  savePlace,
-  setSubtitle,
-  takeMoment,
-  withOpenSection,
-  write,
-} from '../../domain/pieces'
+import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSection } from '../../domain/pieces'
+import { type PageWords, savePage } from '../../domain/savePage'
 import { settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { type Unsaved, unsaved } from '../stores/unsaved'
@@ -110,6 +99,11 @@ export function createSaving(o: SavingOptions): Saving {
   /** The last name given elsewhere, on its way to storage. */
   let naming: Promise<void> = Promise.resolve()
   let givenLast: string | null = null
+  /** Words this page tried to store and was told were refused: they may have landed all the same (0020). */
+  let tried: PageWords[] = []
+  /** Each save here in its turn, and the last one known to have landed: an earlier one landing after it writes nothing. */
+  let tries = 0
+  let landed = 0
 
   const essay = o.piece.kind === 'essay'
   const titleChanged = (h: Held): boolean => h.title !== null && (h.title !== stored.title || (essay && doubts > settledDoubts))
@@ -117,6 +111,13 @@ export function createSaving(o: SavingOptions): Saving {
 
   const changed = (h: Held): boolean =>
     h.markdown !== stored.markdown || titleChanged(h) || bookTitleChanged(h) || (h.subtitle !== null && h.subtitle !== stored.subtitle)
+
+  /** The words and titles a save goes by (0020). An essay's title, a book's or a journal's, is the piece's name, which keeps its own way. */
+  const wordsOf = (h: { markdown: string; title: string | null; subtitle: string | null }): PageWords => ({
+    words: h.markdown,
+    ...(o.piece.kind === 'book' && h.title !== null ? { title: h.title } : {}),
+    ...(h.subtitle !== null ? { subtitle: h.subtitle } : {}),
+  })
 
   /** What the journal keeps for this section: the words, and a title only when it changed. */
   const entry = (h: Held): Omit<Unsaved, 'at'> => ({
@@ -146,40 +147,50 @@ export function createSaving(o: SavingOptions): Saving {
       typed = null
       return
     }
+    const holds = wordsOf(held)
+    const name = essay ? (titleChanged(held) ? held.title : null) : bookTitleChanged(held) ? held.bookTitle : null
+    const mine = ++tries
     try {
-      await write(deps, piece, sectionId, held.markdown)
-      stored.markdown = held.markdown
-      // A journal day's title is its date, never written here (its title is null).
-      if (held.title !== null && titleChanged(held)) {
-        if (piece.kind === 'essay') await rename(deps, piece, held.title)
-        else await renameSection(deps, piece, sectionId, held.title)
-        stored.title = held.title
+      // One transaction, which holds the rule: these words replace only what they were written from (0020).
+      const saved = await savePage(deps, {
+        draft: piece,
+        sectionId,
+        holds,
+        // Only the titles this page has a field for: the others are not its to compare.
+        from: [wordsOf({ ...stored, title: held.title === null ? null : stored.title, subtitle: held.subtitle === null ? null : stored.subtitle }), ...tried],
+        ...(name === null ? {} : { name }),
+        ...(pages ? { pages } : {}),
+        // A page closed since, or one whose window lost the piece, never goes over what is stored.
+        open: () => !closed && !sealed && !o.readOnly(),
+        replaced: () => landed > mine,
+      })
+      landed = Math.max(landed, mine)
+      if (saved.stored) {
+        stored.markdown = held.markdown
+        // A journal day's title is its date, never written here. A name only when this save wrote it: one given elsewhere meanwhile is believed already.
+        if (holds.title !== undefined) stored.title = holds.title
+        if (name !== null) believe(name)
+        if (held.subtitle !== null) stored.subtitle = held.subtitle
+        settledDoubts = doubtsThen
+        tried = []
       }
-      if (held.bookTitle !== null && bookTitleChanged(held)) {
-        await rename(deps, piece, held.bookTitle)
-        stored.bookTitle = held.bookTitle
-      }
-      settledDoubts = doubtsThen
-      if (held.subtitle !== null && held.subtitle !== stored.subtitle) {
-        await setSubtitle(deps, piece, held.subtitle)
-        stored.subtitle = held.subtitle
-      }
-      // A new piece or chapter is stored by its first words or title: its pages are kept from then on.
-      if (pages) await savePages(deps, piece.id, pages.screen, sectionId, pages.count)
+      // Stored, or kept as a moment: either way these words wait for nothing more.
       if (typed === typedThen) typed = null
       // Clears only these words: newer ones kept meanwhile (the page hid) stay.
       unsaved.saved(sectionId, held.markdown, held.title)
-      const found = await openPiece(deps, o.piece.id)
-      if (found) {
-        // A journal renamed on a day still empty: the day stays in the draft, or its first words would not join.
-        piece = found.piece.kind === 'journal' ? withOpenSection(found.piece, piece, sectionId) : found.piece
-        o.onStored(found.piece)
+      if (saved.piece) {
+        // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.
+        // A chapter that has left the book is not one of those: the draft never brings it back, only something new does (0020).
+        if (saved.stored) piece = withOpenSection(saved.piece, piece, sectionId)
+        o.onStored(saved.piece)
       }
       if (failed) {
         failed = false
         o.onFailed(false)
       }
     } catch (error) {
+      // Refused, as far as this page is told: they may be stored all the same, and are then no other words to it.
+      if (!tried.some((t) => t.words === holds.words && t.title === holds.title && t.subtitle === holds.subtitle)) tried.push(holds)
       // The words stay; say so, and keep trying while this page is open (0010).
       // A closed page hands them on and never writes again.
       unsaved.keep(entry(held), since)

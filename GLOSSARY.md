@@ -101,7 +101,7 @@ The full-screen view of the whole piece as it stood at one moment.
 _Avoid_: History view, timeline
 
 **Tape**:
-The row of ticks at the foot of the Time Machine, one for each moment the section on screen changed.
+The row of ticks at the foot of the Time Machine, one for each moment the section on screen changed. The section that carries the title page also has one for a kept moment under another name or subtitle.
 _Avoid_: Timeline, slider, scrubber
 
 **Look back**:
