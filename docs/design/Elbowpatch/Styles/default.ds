@@ -468,3 +468,6 @@ radius.page.journal: 7
 
 // The title on a piece held on a phone: the whole piece grows by a twentieth, its title with it (1.05 × 15).
 font.size.cover.held: 15.75
+
+// The path in the desktop's head: a name that takes two or three lines has them 20px apart (15 × 1.3333).
+font.lineHeight.path: 1.3333
