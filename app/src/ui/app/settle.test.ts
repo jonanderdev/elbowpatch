@@ -409,7 +409,7 @@ describe('an entry whose draft could not be stored safely (F2)', () => {
     expect(unsaved.said(waits!)).toBe(true)
     expect(copyOf(waits!)).toEqual({ name: 'Odd.md', text: 'Words of an odd entry.\n' })
     // No page starts from it either.
-    expect(startsFrom({ sectionId: 'never stored', content: '', updatedAt: 0 }, new Set())).toBeUndefined()
+    expect(startsFrom({ piece: b.piece, sectionId: 'never stored', content: '', updatedAt: 0 }, new Set())).toBeUndefined()
     localStorage.removeItem('elbowpatch.unsaved.never stored')
   })
 
@@ -440,7 +440,7 @@ describe('an entry whose draft could not be stored safely (F2)', () => {
 
 describe('a page that opens, with words put aside for its section', () => {
   const opening = async (b: Awaited<ReturnType<typeof book>>, elsewhere: string[] = []) =>
-    startsFrom({ sectionId: b.first, content: await b.text(), updatedAt: 1_000_000 }, new Set(elsewhere))?.markdown
+    startsFrom({ piece: b.piece, sectionId: b.first, content: await b.text(), updatedAt: 1_000_000 }, new Set(elsewhere))?.markdown
 
   it('starts from the newest written from what is stored, and from none written from anything else', async () => {
     const b = await book()

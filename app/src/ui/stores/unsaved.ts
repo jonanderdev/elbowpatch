@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
+import { sectionIn } from '../../domain/pieces'
 import type { PageName, WrittenFrom } from '../../domain/savePage'
 
 // Words typed and not stored yet, put aside outside the page that holds them (0010, 0020): before each save, and
@@ -267,6 +268,9 @@ export const unsaved = {
   },
   /** What every page, in any window, has put aside for a section: the newest first. */
   of: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId),
+  /** Those that would be stored in this section of a piece just read: also a day's put aside under another id (0020). The odd ones are not. */
+  waitingIn: (piece: Piece, sectionId: string): Unsaved[] =>
+    read().filter((u) => !u.odd && u.pieceId === piece.id && sectionIn(piece, u.piece, u.sectionId) === sectionId),
   /** Those that may still be written to the section: all but the odd ones, which nothing writes from. */
   toSettle: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId && !u.odd),
   all: (): Unsaved[] => read(),
