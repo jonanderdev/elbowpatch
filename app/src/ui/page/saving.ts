@@ -6,13 +6,13 @@
 import { debounced, moments, type Scheduled } from '../../adapters/schedule'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece, Place, Screen } from '../../domain/model'
-import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSection } from '../../domain/pieces'
+import { type Deps, openPiece, savePlace, takeMoment, withOpenSection } from '../../domain/pieces'
 import { type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
 import { settledWithin } from '../app/settled'
 import { names } from '../stores/names'
 import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
-import { type GivenName, pageName } from './pageName'
+import { pageName } from './pageName'
 
 /** What the page holds now. A title is null when the page has no such field. */
 export interface Held {
@@ -76,13 +76,12 @@ export interface Saving {
   /** Another window writes the piece now. */
   readOnly(): boolean
   /**
-   * The piece got a name elsewhere, and the page has it. It is stored there, and no save of this page goes over it
-   * from now on. Only a name typed here may have been stored over it, before the page heard: then it is stored once
-   * more, by the same rule, the name alone. The text is not written for it, and no moment taken.
+   * The piece got a name elsewhere, and the page has it. It is stored there, never from here, and no save of this page
+   * goes over it from now on, but with a name typed here since.
    */
   named(title: string): void
-  /** The name typed here waits with the library's names too, and may be stored from there: it is no other name to this page. */
-  nameWaits(title: string): void
+  /** A name is typed here, at each step of the typing: whichever of them is stored, it is no other name to this page. */
+  nameTyped(title: string): void
 }
 
 /** How long a split waits for the words to be stored, and earlier pages to finish, before leaving the text as it is. */
@@ -98,8 +97,6 @@ export function createSaving(o: SavingOptions): Saving {
   let retry: ReturnType<typeof setTimeout> | undefined
   /** The writer's last change here not stored yet, made while this window held the piece. Without one, a page that loses the piece puts no words aside. */
   let typed: { at: number } | null = null
-  /** A name given elsewhere, stored once more over one typed here. */
-  let naming: Promise<void> = Promise.resolve()
   /** Words this page tried to store and was told were refused: they may have landed all the same (0020). */
   let tried: PageWords[] = []
   /** Each save here in its turn, and the last one known to have landed: an earlier one landing after it writes nothing. */
@@ -127,6 +124,7 @@ export function createSaving(o: SavingOptions): Saving {
   /** The piece's name, an essay's title or a book's or a journal's: it goes by the rule by itself, apart from the words and titles. */
   const name = pageName(essay ? o.stored.title : o.stored.bookTitle)
   const nameIn = (h: Held): string | null => (essay ? h.title : h.bookTitle)
+  const named = (h: Held, title: string): Held => (nameIn(h) === null ? h : { ...h, ...(essay ? { title } : { bookTitle: title }) })
   const nameChanged = (h: Held): boolean => name.changed(nameIn(h) ?? name.from()[0]!)
   const titleChanged = (h: Held): boolean => (essay ? nameChanged(h) : h.title !== null && h.title !== stored.title)
 
@@ -182,12 +180,11 @@ export function createSaving(o: SavingOptions): Saving {
   }
 
   /** A name was given elsewhere: it stands in place of this page's own in all the page still holds. */
-  function hears(title: string): GivenName {
-    const under = (h: Held): Held => (nameIn(h) === null ? h : { ...h, ...(essay ? { title } : { bookTitle: title }) })
+  function hears(title: string): void {
     piece = { ...piece, title }
-    if (heldAtClose) heldAtClose = under(heldAtClose)
-    if (aside) aside = { ...aside, held: under(aside.held) }
-    return name.given(title)
+    if (heldAtClose) heldAtClose = named(heldAtClose, title)
+    if (aside) aside = { ...aside, held: named(aside.held, title) }
+    name.given(title)
   }
 
   async function saveWords(): Promise<void> {
@@ -249,7 +246,7 @@ export function createSaving(o: SavingOptions): Saving {
         } else {
           if (typed === typedThen) typed = null
           // Only these words: newer ones put aside meanwhile stay.
-          went = settled(held)
+          went = settled(nameTry?.overtaken() ? named(held, name.from()[0]!) : held)
         }
         // Said by whichever page shows the section, or the book, next.
         toSay.add(piece.id, sectionId, saved, went)
@@ -292,19 +289,6 @@ export function createSaving(o: SavingOptions): Saving {
     if (place) await savePlace(o.deps, o.piece.id, place).catch(() => {})
     const found = await openPiece(o.deps, o.piece.id).catch(() => undefined)
     if (found) o.onStored(found.piece)
-  }
-
-  /** Stores a name given elsewhere once more, where one typed here went over it, and tries again while the page is open. */
-  async function giveAgain(title: string, given: GivenName): Promise<void> {
-    for (;;) {
-      const last = closed
-      try {
-        return await renameStored(o.deps, o.piece.id, (there) => (given.still() && given.over.includes(there) ? title : undefined))
-      } catch {
-        if (last) return
-        await new Promise((r) => setTimeout(r, 5000))
-      }
-    }
   }
 
   const save: Scheduled = debounced(saveWords, 1000, 5000)
@@ -351,26 +335,22 @@ export function createSaving(o: SavingOptions): Saving {
       unsaved.closed(page)
       // Nor does it hear of a name given since, but for this: its last saves, and what they put aside, then leave the name alone.
       const unheard = names.onGiven((k) => k.piece.id === o.piece.id && hears(k.title))
-      const last = Promise.all([flush(), naming])
-        .then(() => {})
-        .finally(() => {
-          unheard()
-          save.cancel()
-          moment.cancel()
-        })
+      const last = flush().finally(() => {
+        unheard()
+        save.cancel()
+        moment.cancel()
+      })
       closed = true
       return last
     },
     sealed: () => sealed,
     readOnly: () => o.readOnly(),
     named(title): void {
-      const given = hears(title)
-      if (given.over.length > 0) naming = giveAgain(title, given)
+      hears(title)
       // What is put aside has the older one.
       if (aside) putAside(aside.held, aside.at)
-      if (typed) save.touch()
     },
-    nameWaits: name.waits,
+    nameTyped: name.typed,
     async reshape(change, settle): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
       const others = unsaved.toSettle(o.sectionId).some((u) => u.page !== page)

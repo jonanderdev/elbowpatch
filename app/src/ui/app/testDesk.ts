@@ -168,7 +168,10 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
           el.textContent = text
         }
         const name = piece.kind === 'essay' ? fields.title : fields.bookTitle
-        if (name !== undefined && name !== null && names.typed(piece.id, name)) saving.nameWaits(name)
+        if (name !== undefined && name !== null) {
+          names.typed(piece.id, name)
+          saving.nameTyped(name)
+        }
         saving.touch()
       },
       // The foot says that another window writes before it says this (StatusLine).
