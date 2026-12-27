@@ -227,7 +227,7 @@ spacing.days.row.y: 9
 
 // A choice in a sheet (the export sheet's Markdown and PDF): its corners.
 radius.option: 12
-// A 10px space: a choice's top and bottom in the export sheet, the moment bar's when it holds one line, between a phone library's two icons, and before the sidebar's toggle in the desktop's head.
+// A 10px space: a choice's top and bottom in the export sheet, the moment bar's bottom when nothing is earlier, between a phone library's two icons, before the sidebar's toggle in the desktop's head, and the top and bottom of the earlier library's Foot line on a phone.
 spacing.option: 10
 // Between a choice's word and its line.
 spacing.option.gap: 3
@@ -275,7 +275,7 @@ spacing.menu: 12
 spacing.menu.mark: 9
 // A tooltip's top and bottom.
 spacing.tooltip: 7
-// Above the moment bar's line when it holds nothing else, and under a printed title page's title. The earlier library's objects used it too.
+// Above the moment bar's line when the bar has no tape (nothing earlier, or an error, which has Try again under it), and under a printed title page's title. The earlier library's objects used it too.
 spacing.start: 14
 // The large § in the earlier library, when it was empty; in Explorations only.
 font.size.mark.large: 96

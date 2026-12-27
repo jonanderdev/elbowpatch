@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798376690643
+  gen: 1798376690645
 ---
 d1b6f5549f24bafc fr p(0,0) s(390,844) f[(f432ec86608e4359,tok(color.page,#F3F3F0))] clip "Time Machine · An essay · 390"
   c8282cbeab9ec97a al(v,g(18:$spacing.paragraph.phone),pad(0:$spacing.none,24:$spacing.page.side.phone,0:$spacing.none,24:$spacing.page.side.phone)) p(0,64) s(390,602) f[] clip "Page"
@@ -788,7 +788,7 @@ fd366fe6a1272e92 fr p(13420,0) s(1440,900) f[(f7a64056eb8c6c4d,tok(color.page,#F
       override(cc013b46099186ed) slot ov[slotFollow_fda23a49]
         a3312a5c9cdea79d inst(Icon/moon,canvas(Components),emb) mref(a4ded6729fc96114) p(0,0) s(20,20) f[] "Icon/moon"
           8e10cfe439e681a2 v(nodes[(0,11.99,8,di),(1,8.49,8.27,mi),(2,5.4,6.59,mi),(3,3.73,3.5,mi),(4,3.9899999999999998,0,di),(5,1.4899999999999998,1.7599999999999998,mi),(6,0.14000000000000012,4.5,mi),(7,0.25,7.549999999999999,mi),(8,1.8199999999999998,10.18,mi),(9,4.440000000000001,11.74,mi),(10,7.5,11.860000000000001,mi),(11,10.24,10.5,mi)],edges[(0,0,1,-1.12,0.43,1.17,0.25),(1,1,2,-1.17,-0.25,0.85,0.85),(2,2,3,-0.85,-0.85,0.25,1.17),(3,3,4,-0.25,-1.17,-0.43,1.12),(4,4,5,-0.97,0.37,0.67,-0.79),(5,5,6,-0.67,0.79,0.22,-1.01),(6,6,7,-0.22,1.01,-0.29,-0.99),(7,7,8,0.29,0.99,-0.73,-0.73),(8,8,9,0.73,0.73,-0.99,-0.29),(9,9,10,0.99,0.29,-1.01,0.22),(10,10,11,1.01,-0.22,-0.79,0.67),(11,0,11,-0.37,0.97,0.79,-0.67)],regions[(0-11+10-9-8-7-6-5-4-3-2-1-)]) mref(96b14ef8b7005dec) ov[strokes] carry[strokes] p(3.61,4.4) s(11.99,11.99) st[(0f90e2c1d8f5dcb6,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))] "Glyph"
-  d0e5910aa2c12869 t("A copy of Sunday evening, kept as a new essay.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(c),lh(auto,1.46)) p(486,846) s(468,hug:19) f[(1f8c3f10b4d44ba8,tok(color.secondary,#676767))] "Calm line"
+  d0e5910aa2c12869 t("A copy of Sunday evening, kept as a new essay.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) p(486,846) s(468,hug:19) f[(1f8c3f10b4d44ba8,tok(color.secondary,#676767))] "Calm line"
 8bc7db7f8d861a93 fr p(16380,0) s(1440,900) f[(0a44690d6880a65f,tok(color.page,#F3F3F0))] clip "Time Machine · A removed chapter back in its place · 1440"
   c2ea18d41fd7fa68 al(v,g(16:$spacing.paragraph.desktop),pad(64:$spacing.page.top,36:$spacing.page.side.desktop,0:$spacing.none,36:$spacing.page.side.desktop)) p(450,33) s(540,697) f[] clip "Page"
     3fe07f3a50c38dca al(v,pad(4.9:$spacing.title.top.desktop,0:$spacing.none,8.6:$spacing.title.bottom.desktop,0:$spacing.none)) p(36,64) s(fill,hug:50.24) ext(468,) f[] "Title"
@@ -857,7 +857,7 @@ fd366fe6a1272e92 fr p(13420,0) s(1440,900) f[(f7a64056eb8c6c4d,tok(color.page,#F
       override(cc013b46099186ed) slot ov[slotFollow_fda23a49]
         9dc7481934cd81f8 inst(Icon/moon,canvas(Components),emb) mref(a4ded6729fc96114) p(0,0) s(20,20) f[] "Icon/moon"
           8205ff27debc4795 v(nodes[(0,11.99,8,di),(1,8.49,8.27,mi),(2,5.4,6.59,mi),(3,3.73,3.5,mi),(4,3.9899999999999998,0,di),(5,1.4899999999999998,1.7599999999999998,mi),(6,0.14000000000000012,4.5,mi),(7,0.25,7.549999999999999,mi),(8,1.8199999999999998,10.18,mi),(9,4.440000000000001,11.74,mi),(10,7.5,11.860000000000001,mi),(11,10.24,10.5,mi)],edges[(0,0,1,-1.12,0.43,1.17,0.25),(1,1,2,-1.17,-0.25,0.85,0.85),(2,2,3,-0.85,-0.85,0.25,1.17),(3,3,4,-0.25,-1.17,-0.43,1.12),(4,4,5,-0.97,0.37,0.67,-0.79),(5,5,6,-0.67,0.79,0.22,-1.01),(6,6,7,-0.22,1.01,-0.29,-0.99),(7,7,8,0.29,0.99,-0.73,-0.73),(8,8,9,0.73,0.73,-0.99,-0.29),(9,9,10,0.99,0.29,-1.01,0.22),(10,10,11,1.01,-0.22,-0.79,0.67),(11,0,11,-0.37,0.97,0.79,-0.67)],regions[(0-11+10-9-8-7-6-5-4-3-2-1-)]) mref(96b14ef8b7005dec) ov[strokes] carry[strokes] p(3.61,4.4) s(11.99,11.99) st[(0f90e2c1d8f5dcb6,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))] "Glyph"
-  47753f00237af65a t("Chapter 4 brought back from Sunday evening. The rest of the book is as it was.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(c),lh(auto,1.46)) p(486,846) s(468,hug:38) f[(771a58b0abbda6d5,tok(color.secondary,#676767))] "Calm line"
+  47753f00237af65a t("Chapter 4 brought back from Sunday evening. The rest of the book is as it was.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) p(486,836) s(468,hug:38) f[(771a58b0abbda6d5,tok(color.secondary,#676767))] "Calm line"
 059b0185698179b1 fr ds(, theme(night)) p(17860,0) s(1440,900) f[(92ae17c156fdcaa5,tok(color.page,#0E0E0E))] clip "Time Machine · Night · A chapter, the rail as it was · 1440"
   30e4b979016d3621 al(v,g(16:$spacing.paragraph.desktop),pad(64:$spacing.page.top,36:$spacing.page.side.desktop,0:$spacing.none,36:$spacing.page.side.desktop)) p(450,33) s(540,697) f[] clip "Page"
     e5afaba648a48a1e t("the window, as if she could keep the storm out with it.",Elbowpatch Text,16,light,align(l),lh(1.55),feat(onum)) p(36,64) s(fill,hug:24.8) ext(468,) f[(9ce7e3b4b5429682,tok(color.text,#B5B5B2))] $typography.body.desktop "Paragraph"
