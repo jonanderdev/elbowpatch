@@ -302,8 +302,6 @@ export interface BringBack {
    * book then. Left out, or where the book then did not list it, the time of the moment decides.
    */
   listedAt?: number
-  /** Words held for this section outside the database (the unsaved journal), if any. */
-  kept?: { at: number; content: string }
   /** Whether this window still writes the piece. Asked inside the transaction, before anything is written. */
   writes(): boolean
 }
@@ -319,7 +317,7 @@ export interface BroughtBack {
   changed: boolean
 }
 
-export type Refusal = 'not-writing' | 'left' | 'gone' | 'unstored'
+export type Refusal = 'not-writing' | 'left' | 'gone'
 
 /** A bring back that did not run, with nothing written. */
 export class BringBackRefused extends Error {
@@ -375,13 +373,13 @@ function withChapterBack(sections: OutlineSection[], back: OutlineSection, befor
  * chapter does (0005), so the outline in force at any earlier moment is still the one that was.
  *
  * Refused, with nothing written: when this window no longer writes the piece, when the section is not in the
- * piece (and is no chapter of a book removed since), when the moment has gone (thinning in another window took
- * it, so what the writer saw is not what is stored), and when words held for the section outside the database are
- * newer than what is stored, which a brought-back text stamped later would shut out.
+ * piece (and is no chapter of a book removed since), and when the moment has gone (thinning in another window took
+ * it, so what the writer saw is not what is stored). Words put aside for the section are settled before this is
+ * asked, and stop it while they cannot be (app/bringBack.ts).
  */
 export function bringBack(deps: Deps, pieceId: string, request: BringBack): Promise<BroughtBack> {
   return deps.store.transaction(async (tx) => {
-    const { sectionId, at, content, kept } = request
+    const { sectionId, at, content } = request
     if (!request.writes()) throw new BringBackRefused('not-writing')
     const found = await tx.piece(pieceId)
     if (!found) throw new BringBackRefused('left')
@@ -396,7 +394,6 @@ export function bringBack(deps: Deps, pieceId: string, request: BringBack): Prom
     // A section that already holds the text has nothing to bring back; so does a chapter removed since, but for its place in the book.
     if (!textChanged && inBook) return { piece: found, sectionId, content, updatedAt: now.updatedAt, changed: false }
     if (textChanged && then?.content !== content) throw new BringBackRefused('gone')
-    if (textChanged && kept && kept.at > now.updatedAt && kept.content !== now.content) throw new BringBackRefused('unstored')
 
     // A section with versions and no working copy: its text is its latest version, which the moment below needs to hold.
     const head = latest(await tx.versionsOf(sectionId))

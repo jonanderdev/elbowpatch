@@ -785,7 +785,11 @@ test.describe('a new name', () => {
     await expect.poll(() => kept(page)).not.toContain('elbowpatch.unsaved-name.')
     await title.fill('Typed name')
     // The title waiting with the page's words is the one it shows.
-    const waiting = () => page.evaluate(() => JSON.parse(localStorage.getItem('elbowpatch.unsaved.ch0') ?? '{}').title)
+    const waiting = () =>
+      page.evaluate(() => {
+        const key = Object.keys(localStorage).find((k) => k.startsWith('elbowpatch.unsaved.ch0.'))
+        return JSON.parse((key && localStorage.getItem(key)) || '{}').title
+      })
     await expect.poll(waiting, { timeout: 10_000 }).toBe('Typed name')
     await refuse(other, false)
     await expect.poll(() => titles(page), { timeout: 15_000 }).toEqual(['Typed name'])

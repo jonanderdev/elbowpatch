@@ -104,11 +104,14 @@ export function renameSection(deps: Pick<Deps, 'store' | 'clock'>, draft: Piece,
   })
 }
 
-/** Opening a journal lands on today: a new day joins the draft, and is stored by its first words. */
-export function withDay(deps: Pick<Deps, 'ids'>, piece: Piece, isoDay: string): { piece: Piece; sectionId: string } {
+/**
+ * Opening a journal lands on today: a new day joins the draft, and is stored by its first words. `as`: the section
+ * a new day is, when words already wait for that day under it.
+ */
+export function withDay(deps: Pick<Deps, 'ids'>, piece: Piece, isoDay: string, as?: string): { piece: Piece; sectionId: string } {
   const day = piece.sections.find((s) => s.title === isoDay)
   if (day) return { piece, sectionId: day.sectionId }
-  const sectionId = deps.ids.next()
+  const sectionId = as ?? deps.ids.next()
   const sections = [...piece.sections, { sectionId, title: isoDay }].sort((a, b) => a.title.localeCompare(b.title))
   return { piece: { ...piece, sections }, sectionId }
 }
@@ -428,8 +431,6 @@ export interface ChapterRejoin {
   /** Its text as the page holds it: the rejoin runs only if this is what is stored. */
   whole: string
   seam: Seam
-  /** When words not stored yet were kept for `into`, if any: newer than its text, they must reach it first. */
-  keptAt?: number
 }
 
 /** The chapter the text went back to, as it now stands. */
@@ -443,12 +444,12 @@ export interface Rejoined {
  * The reverse of a split, in one transaction: a moment first, so the chapter stays in history as it
  * stood, then its text back onto the end of the chapter before it, and the section out of the current
  * outline. Its versions stay, and earlier outlines still list it. Safe to run twice. Refused, with
- * nothing changed, unless `whole` is what is stored and `into` stands right before it, or while words
- * newer than `into`'s text wait to be stored: stamped newer than them, the joined text would shut them out.
+ * nothing changed, unless `whole` is what is stored and `into` stands right before it. Words put aside for `into`
+ * are settled before this is asked, and stop it while they cannot be (page/useRejoin.ts).
  */
 export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin): Promise<Rejoined> {
   return deps.store.transaction(async (tx) => {
-    const { sectionId, into, whole, seam, keptAt } = rejoin
+    const { sectionId, into, whole, seam } = rejoin
     const found = await tx.piece(pieceId)
     if (found?.kind !== 'book') throw new Error('Only a book has chapters.')
     const at = found.sections.findIndex((s) => s.sectionId === sectionId)
@@ -458,7 +459,6 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
     }
     if (found.sections[at - 1]?.sectionId !== into) throw new Error('The chapter it came from is not before it.')
     if ((await current(tx, sectionId)).content !== whole) throw new Error('The words are not stored yet.')
-    if (keptAt !== undefined && keptAt > (await current(tx, into)).updatedAt) throw new Error('The chapter it joins has words not stored yet.')
 
     await momentIn(tx, deps, pieceId)
     const piece = (await tx.piece(pieceId))!
@@ -466,7 +466,7 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
     const before = (await current(tx, into)).content
     const content = joinHalves(before, whole, seam, piece.sections[at]!.title)
     await tx.putWorking({ sectionId: into, pieceId, content, baseVersionId: await baseOf(tx, into), updatedAt: now })
-    // The chapter's copy stays, stamped now: words kept for it earlier are older, and never replay it into the book.
+    // The chapter's copy stays, stamped now: words the version before put aside for it are older, and no page starts from them.
     const left = await tx.working(sectionId)
     if (left) await tx.putWorking({ ...left, updatedAt: now })
     const { [sectionId]: _, ...words } = piece.words ?? {}
@@ -484,7 +484,7 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
   })
 }
 
-/** What the page or the unsaved journal holds of a chapter, beyond what is stored. */
+/** What the page holds of a chapter, or what is put aside for it, beyond what is stored. */
 export interface ChapterRemoval {
   sectionId: string
   /** Its text, its title, anything not stored yet: any of them not blank refuses. */
@@ -505,8 +505,8 @@ const blank = (text: string): boolean => text.trim() === ''
 /**
  * Takes an empty chapter out of the book, in one transaction: a moment first, so the outline before it stays
  * in history, then the section out of the current outline, and a moment after. Its versions stay, and
- * earlier outlines still list it. Its working copy stays too, stamped now: words kept for it earlier are older,
- * and never replay it into the book. Safe to run twice. Refused, with nothing changed and undefined back,
+ * earlier outlines still list it. Its working copy stays too, stamped now: words the version before put aside for
+ * it are older, and no page starts from them. Words put aside bring it back only by 0020. Safe to run twice. Refused, with nothing changed and undefined back,
  * unless its stored text and title and all that is held for it are blank, and another chapter stays.
  */
 export function removeChapter(deps: Deps, pieceId: string, removal: ChapterRemoval): Promise<Removed | undefined> {
@@ -567,7 +567,7 @@ export function storedChapters(deps: Pick<Deps, 'store'>, pieceId: string): Prom
 
 /**
  * The chapters Contents offers to remove, by the rule `removeChapter` holds to, so an offer is not refused:
- * stored, with no title, no text, nothing `held` in the unsaved journal, and another stored chapter to stay.
+ * stored, with no title, no text, nothing `held` among the words put aside, and another stored chapter to stay.
  * The open chapter goes by what its page holds. One not stored yet is not offered: leaving it already removes it.
  */
 export function removableChapters(

@@ -60,6 +60,8 @@ interface Props {
   reshapeRef: { current: ((change: (whole: string) => Promise<Piece | undefined>) => Promise<boolean>) | null }
   /** The closing pages' last saves, so the app lets go of the piece only after them. */
   closingRef: { current: Promise<void> }
+  /** Settles what is put aside for a section, as far as it can be, before the section is reshaped. */
+  settle(sectionIds?: string[]): Promise<void>
   /** The library shows over the page; the page stays laid out behind it, inert. */
   covered: boolean
   /** Changes when a chapter's page count was measured or forgotten, away from this page. */
@@ -103,6 +105,7 @@ export function Page({
   flushRef,
   reshapeRef,
   closingRef,
+  settle,
   covered,
   counted,
   onLibrary,
@@ -504,7 +507,7 @@ export function Page({
     return here < 0 ? undefined : sections[here + dir]?.sectionId
   }
 
-  // Going to another chapter: the words being left are safe in the journal first, in case the save
+  // Going to another chapter: the words being left are put aside first, in case the save
   // that follows never ends.
   function leaveFor(chosen: string, writing: boolean, at: OpenAt): void {
     saving?.journal()
@@ -582,7 +585,7 @@ export function Page({
   }
 
   // A new chapter opens with the caret in its title: the keyboard comes up from this tap, or not at
-  // all on iOS. As when choosing a chapter, the words being left are safe in the journal first.
+  // all on iOS. As when choosing a chapter, the words being left are put aside first.
   function addChapter(after?: string): void {
     saving?.journal()
     raiseKeyboard()
@@ -599,6 +602,7 @@ export function Page({
     saving,
     title: titles.title,
     keyboard,
+    settle,
     onAddAfter: () => addChapter(sectionId),
     onStarted: onChapterStarted,
   })
@@ -612,6 +616,7 @@ export function Page({
     editor,
     saving,
     keyboard,
+    settle,
     onRejoined: onChapterRejoined,
   })
 
@@ -624,6 +629,7 @@ export function Page({
     editor,
     saving,
     keyboard,
+    settle,
     onRemovedHere: onChapterRemoved,
     onRemoved(stored) {
       reported(stored)

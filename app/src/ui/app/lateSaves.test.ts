@@ -3,9 +3,9 @@ import type { Kind } from '../../domain/model'
 import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
 // The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it should end
-// (docs/decisions/0020). `it.fails` marks what is not so yet: it goes red once the case is fixed, and then loses its
-// `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be played is red too.
-// A plain `it` beside them holds today, and stops a fix that trades one loss for another.
+// (docs/decisions/0020). `it.fails` marks what is not so yet, cases 8 and 9: it goes red once the case is fixed, and
+// then loses its `.fails`. What happens is played in `beforeAll`, outside what may fail, so a case that cannot be
+// played is red too.
 
 const FIRST = `${START} Typed in the first window.`
 const MORE = `${FIRST} And typed on.`
@@ -22,19 +22,19 @@ function known(name: string, happens: () => Promise<void>, ends: () => void): vo
   })
 }
 
-const theTextIs = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
-  test(`the text is "${words}"`, async () => {
+const theTextIs = (words: string): void =>
+  it(`the text is "${words}"`, async () => {
     expect(await app.text()).toBe(words)
   })
 
-const isKept = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
-  test(`"${words}" is a kept moment`, async () => {
+const isKept = (words: string): void =>
+  it(`"${words}" is a kept moment`, async () => {
     expect(await app.keptMoments()).toContain(words)
   })
 
 /** The loss itself: they are not the text, nor a moment, nor put aside. */
-const isNotLost = (words: string, test: typeof it | typeof it.fails = it.fails): void =>
-  test(`"${words}" is not lost`, async () => {
+const isNotLost = (words: string): void =>
+  it(`"${words}" is not lost`, async () => {
     expect(await app.everywhere()).toContain(words)
   })
 
@@ -108,6 +108,107 @@ describe('with nothing held, windows and pages take turns', () => {
     expect(await app.text()).toBe(FIRST)
   })
 
+  it('and an ordinary save under way is never said in the library, in this window or another', async () => {
+    app = await startApp()
+    const window = await app.window()
+    const other = await app.window()
+    const page = await window.open()
+    const save = page.hold()
+    page.type({ markdown: FIRST })
+    await app.later(1100)
+    // The words are put aside, and their save has not landed.
+    expect(save.waits()).toBe(true)
+    expect(await app.text()).toBe(START)
+    expect(await app.everywhere()).toContain(FIRST)
+    expect([page.saysCannotSave(), window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([false, false, false])
+    await save.land()
+    await app.later(100)
+    expect(await app.text()).toBe(FIRST)
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([false, false])
+  })
+
+  it('and Save a copy in the library gives the words under their newest titles, in that window alone, and they still wait to be stored', async () => {
+    app = await startApp()
+    const window = await app.window()
+    const other = await app.window()
+    const page = await window.open()
+    const save = page.hold()
+    page.type({ markdown: FIRST, title: 'New title', bookTitle: 'New name', subtitle: 'New subtitle' })
+    await app.later(1000)
+    await save.refuse('for good')
+    await app.later(100)
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, true])
+
+    expect(await other.saveCopy()).toEqual([{ name: 'New name.md', text: `# New name\n\n*New subtitle*\n\n## New title\n\n${FIRST}\n` }])
+    expect([window.librarySaysCannotSave(), other.librarySaysCannotSave()]).toEqual([true, false])
+    // Pressed again, there is nothing more to hand over, and nothing was removed.
+    expect(await other.saveCopy()).toEqual([])
+    expect(await app.everywhere()).toContain(FIRST)
+
+    // The app is launched again, and storage works: they are stored, titles and all.
+    await app.launch()
+    expect(await app.text()).toBe(FIRST)
+    expect(await app.piece()).toMatchObject({ title: 'New name', subtitle: 'New subtitle', sections: [{ title: 'New title' }, {}] })
+  })
+
+  it('and words a closed page left, stored by the round that tries again, have the library read again: a new essay is listed (F5)', async () => {
+    app = await startApp()
+    const window = await app.window()
+    const page = await window.open()
+    const save = page.hold()
+    page.type({ markdown: FIRST })
+    await app.later(1000)
+    const left = window.leave()
+    await app.later(2000)
+    await left
+    await save.refuse()
+    await app.later(100)
+    expect(await app.text()).toBe(START)
+    expect(window.librarySaysCannotSave()).toBe(true)
+    const before = window.libraryReadAgain()
+    // Storage works again, and the round comes by.
+    await app.later(6000)
+    expect(await app.text()).toBe(FIRST)
+    expect(window.librarySaysCannotSave()).toBe(false)
+    expect(window.libraryReadAgain()).toBe(before + 1)
+    // With nothing more to settle, it is not read again.
+    await app.later(20_000)
+    expect(window.libraryReadAgain()).toBe(before + 1)
+  })
+
+  it.each([
+    ['storage still refuses', true],
+    ['storage works again', false],
+  ])('and a journal day never stored, whose words wait, is the day that opens again while %s: never a second day of that date (F6)', async (_, broken) => {
+    app = await startApp('journal')
+    const window = await app.window()
+    // Today, which nothing stores until it has words.
+    const page = await window.open()
+    expect(page.holds().markdown).toBe('')
+    const save = page.hold()
+    page.type({ markdown: 'Written today.' })
+    await app.later(1000)
+    const left = window.leave()
+    await app.later(2000)
+    await left
+    await save.refuse(broken ? 'for good' : undefined)
+    await app.later(100)
+    const days = async () => (await app.piece()).sections.length
+    const before = await days()
+
+    // Opened again at once, before any round comes by.
+    const again = await window.open()
+    expect(again.holds().markdown).toBe('Written today.')
+    again.type({ markdown: 'Written today. And more.' })
+    await app.later(8000)
+    await app.launch()
+    await app.later(8000)
+    expect(await days()).toBe(before + 1)
+    const { sections, words } = await app.piece()
+    expect(new Set(sections.map((d) => d.title)).size).toBe(sections.length)
+    expect(Object.values(words ?? {}).filter((n) => n > 0)).toHaveLength(before + 1)
+  })
+
   it('and a new name from the library is there in the other window', async () => {
     app = await startApp()
     const window = await app.window()
@@ -127,9 +228,9 @@ describe('words', () => {
       await andLater()
     },
     () => {
-      isNotLost(since(START), it)
-      theTextIs(since(START), it)
-      isKept(FIRST, it)
+      isNotLost(since(START))
+      theTextIs(since(START))
+      isKept(FIRST)
       it('and nothing else is', async () => {
         expect(await app.keptMoments()).toEqual([FIRST])
       })
@@ -150,9 +251,9 @@ describe('words', () => {
       await andLater()
     },
     () => {
-      isNotLost(MORE, it)
-      theTextIs(MORE, it)
-      isKept(FIRST, it)
+      isNotLost(MORE)
+      theTextIs(MORE)
+      isKept(FIRST)
     },
   )
 
@@ -196,7 +297,10 @@ describe('words', () => {
         await save.refuse()
         await app.launch()
       },
-      () => theTextIs(since(FIRST)),
+      () => {
+        theTextIs(since(FIRST))
+        isKept(FIRST)
+      },
     )
   })
 
@@ -221,7 +325,7 @@ describe('words', () => {
     const bothStay = (): void => {
       isNotLost(FIRST)
       isKept(FIRST)
-      theTextIs(typed, it)
+      theTextIs(typed)
     }
 
     known(
@@ -271,9 +375,9 @@ describe('words', () => {
       await andLater()
     },
     () => {
-      isNotLost(since(MORE), it)
-      theTextIs(since(MORE), it)
-      isKept(MORE, it)
+      isNotLost(since(MORE))
+      theTextIs(since(MORE))
+      isKept(MORE)
     },
   )
 })
@@ -309,10 +413,10 @@ describe('titles and names', () => {
           await app.launch()
         },
         () => {
-          it.fails('is stored', async () => {
+          it('is stored', async () => {
             expect(await titles()).toMatchObject(typed)
           })
-          theTextIs(FIRST, it)
+          theTextIs(FIRST)
         },
       )
   })
@@ -388,10 +492,10 @@ describe('what is said', () => {
       await app.launch()
     },
     () => {
-      it.fails('nothing says it can’t save', () => {
+      it('nothing says it can’t save', () => {
         expect(says).toBe(false)
       })
-      it.fails('and it stays as it was written', async () => {
+      it('and it stays as it was written', async () => {
         expect(await app.text()).toBe(WRITTEN)
       })
     },

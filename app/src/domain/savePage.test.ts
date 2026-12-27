@@ -19,7 +19,7 @@ import {
   withDay,
   write,
 } from './pieces'
-import { type PageSave, type PageWords, savePage } from './savePage'
+import { type PageSave, type PageWords, printOf, savePage } from './savePage'
 import { thin } from './thinning'
 
 // A save replaces only the words it was written from (docs/decisions/0020). Each test looks at what the writer can
@@ -94,6 +94,15 @@ async function emptied(s: Setup, b: Awaited<ReturnType<typeof book>>): Promise<v
   await takeMoment(s.deps, b.piece.id)
   s.clock.pass(MIN)
 }
+
+describe('the fingerprint of a text', () => {
+  it('is the same for the same text, and differs for another of the same length', () => {
+    expect(printOf('Salt on the windows.')).toBe(printOf('Salt on the windows.'))
+    expect(printOf('Salt on the windows.')).not.toBe(printOf('Rain on the windows.'))
+    expect(printOf('ab')).not.toBe(printOf('ba'))
+    expect(printOf('')).not.toBe(printOf(' '))
+  })
+})
 
 describe('a save written from what is stored', () => {
   it('becomes the text, with its title, its subtitle and its page count, and takes no moment', async () => {

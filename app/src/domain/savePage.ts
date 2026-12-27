@@ -15,6 +15,33 @@ export interface PageWords {
   subtitle?: string
 }
 
+/**
+ * What a save was written from: the words themselves, or their fingerprint, which is all that words put aside carry
+ * (a long text is not kept twice outside the database).
+ */
+export type WrittenFrom = Omit<PageWords, 'words'> & ({ words: string } | { print: string })
+
+let printed: { words: string; print: string } | undefined
+
+/** A short fingerprint of a text: its length and two hashes of it. Two texts with one fingerprint are taken to be the same. */
+export function printOf(words: string): string {
+  if (printed?.words === words) return printed.print
+  let a = 0xdeadbeef
+  let b = 0x41c6ce57
+  for (let i = 0; i < words.length; i++) {
+    const c = words.charCodeAt(i)
+    a = Math.imul(a ^ c, 2654435761)
+    b = Math.imul(b ^ c, 1597334677)
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  const print = `${words.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`
+  printed = { words, print }
+  return print
+}
+
+const wordsAre = (from: WrittenFrom, words: string): boolean => ('print' in from ? from.print === printOf(words) : from.words === words)
+
 export interface PageSave {
   /** The piece as the page knows it: a piece or a section never stored is written from this. */
   draft: Piece
@@ -25,7 +52,7 @@ export interface PageSave {
    * What that was written from. First what the page read as it opened or last stored; then each earlier try of its
    * own that may have landed, for a save reported as refused can have been stored all the same.
    */
-  from: PageWords[]
+  from: WrittenFrom[]
   /**
    * The piece's name, when it changed on this page. A name keeps the way it has (0010): it is stored as given
    * with the page's words, never compared, and no reason by itself to keep both.
@@ -100,7 +127,10 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
       // A chapter that has left the book comes back for something new, and otherwise nothing of it is written (0020).
       // Never new: blank, what its history has, or what the page read or last stored, which is the first of `from`.
       const read = save.from[0]
-      const newWords = !blank(holds.words) && ![words, read?.words, ...(await tx.versionsOf(sectionId)).map((v) => v.content)].includes(holds.words)
+      const newWords =
+        !blank(holds.words) &&
+        !(read && wordsAre(read, holds.words)) &&
+        ![words, ...(await tx.versionsOf(sectionId)).map((v) => v.content)].includes(holds.words)
       const had = [read?.title, ...outlines.flatMap((o) => o.sections.filter((s) => s.sectionId === sectionId).map((s) => s.title))]
       const newTitle = holds.title !== undefined && !blank(holds.title) && !had.includes(holds.title)
       // The name and subtitle are the book's from any page: the name as given, the subtitle only over the one it was written from.
@@ -178,8 +208,8 @@ const blank = (text: string): boolean => text.trim() === ''
  * Whether what is stored is what a page held: its words, and each title the saving page has a field for. A page is
  * never asked about a title it cannot show, whatever it is told it was written from.
  */
-function same(there: PageWords, page: PageWords, has: PageWords): boolean {
-  if (there.words !== page.words) return false
+function same(there: PageWords, page: WrittenFrom, has: PageWords): boolean {
+  if (!wordsAre(page, there.words)) return false
   if (has.title !== undefined && page.title !== undefined && there.title !== undefined && page.title !== there.title) return false
   return has.subtitle === undefined || page.subtitle === undefined || page.subtitle === there.subtitle
 }

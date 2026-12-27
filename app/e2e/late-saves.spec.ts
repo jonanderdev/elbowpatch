@@ -3,9 +3,9 @@ import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
 import { seedBook, seedEssay } from './seeded'
 
 // The known ways to lose words (docs/decisions/0010, Known limits), on the built app, by their numbers in
-// src/ui/app/lateSaves.test.ts. Cases 1 and 2 are fixed, and are ordinary tests of what docs/decisions/0020 says.
-// Each of the others plays the case as it happens today, then `test.fail()`, then what should be so: what comes
-// before must hold, and the test goes red once the case is fixed.
+// src/ui/app/lateSaves.test.ts. Cases 1, 2, 3 and 5 are fixed, and are ordinary tests of what docs/decisions/0020
+// says. Case 9 plays what happens today, then `test.fail()`, then what should be so: what comes before must hold,
+// and the test goes red once the case is fixed.
 //
 // A save hangs before its transaction starts: the connection has dropped, and opening the database again takes for
 // ever. The window waits for that with everything it asks after, its next tries too. `alone`: the browser also says the
@@ -182,9 +182,11 @@ test('3. words typed while a save hangs are kept when another window takes the p
   await page.waitForTimeout(8000)
   await page.close()
   expect(await has(second, 'The first words.')).toBe(true)
-
-  test.fail()
   expect(await has(second, 'The words after.')).toBe(true)
+  // The window that holds the piece settles them: a moment kept for good, beside what it wrote.
+  await expect.poll(async () => (await everywhere(second)).kept, { timeout: 20_000 }).toContain(`${START} The first words. The words after.`)
+  expect(await text(second)).toBe(`${START} From the second.`)
+  expect((await everywhere(second)).aside).toEqual([])
 })
 
 test.describe('5. words waiting for Save a copy are kept when the writer types in that section', () => {
@@ -211,8 +213,8 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
     await saved(second, 'And more.')
     await second.waitForTimeout(1000)
 
-    test.fail()
     expect(await has(second, 'Waiting.')).toBe(true)
+    await expect.poll(async () => (await everywhere(second)).kept, { timeout: 20_000 }).toContain(`${START} Waiting.`)
   })
 
   test('and goes to another chapter at once', async ({ page, context }) => {
@@ -224,8 +226,8 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
     await saved(second, 'And more.')
     await second.waitForTimeout(1000)
 
-    test.fail()
     expect(await has(second, 'Waiting.')).toBe(true)
+    await expect.poll(async () => (await everywhere(second)).kept, { timeout: 20_000 }).toContain(`${START} Waiting.`)
   })
 
   test('and goes to another piece during a slow save', async ({ page, context }) => {
@@ -239,8 +241,8 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
     await saved(second, 'And more.')
     await second.waitForTimeout(1000)
 
-    test.fail()
     expect(await has(second, 'Waiting.')).toBe(true)
+    await expect.poll(async () => (await everywhere(second)).kept, { timeout: 20_000 }).toContain(`${START} Waiting.`)
   })
 })
 

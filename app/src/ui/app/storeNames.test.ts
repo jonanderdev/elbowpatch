@@ -3,6 +3,7 @@ import { memoryStore } from '../../adapters/memory-store'
 import { newPiece, rename, storedPiece, write } from '../../domain/pieces'
 import type { Store } from '../../domain/ports'
 import { named, names } from '../stores/names'
+import { forgetAside } from '../stores/testAside'
 import { unsaved } from '../stores/unsaved'
 import { replayNames, storeName } from './storeNames'
 
@@ -139,10 +140,10 @@ describe('a new name not stored yet', () => {
   it('takes the place of an older one waiting with the words of its page', async () => {
     const { piece } = await nights()
     const sectionId = piece.sections[0]!.sectionId
-    unsaved.keep({ piece, pieceId: piece.id, sectionId, name: 'x.md', markdown: 'More words.', title: 'Older' })
+    unsaved.put('a page', { piece, pieceId: piece.id, sectionId, name: 'x.md', markdown: 'More words.', title: 'Older', from: [] })
     unsaved.renamed(piece)
-    expect(unsaved.get(sectionId)).toMatchObject({ markdown: 'More words.', title: null })
-    unsaved.saved(sectionId)
+    expect(unsaved.of(sectionId)[0]).toMatchObject({ markdown: 'More words.', title: null, from: [] })
+    forgetAside()
   })
 
   it('is the newest one as it is stored, given after storing was asked', async () => {

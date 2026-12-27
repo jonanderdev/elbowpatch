@@ -18,6 +18,8 @@ interface Options {
   editor: Editor | null
   saving: Saving | null
   keyboard: boolean
+  /** Settles what is put aside for a section, as far as it can be. */
+  settle(sectionIds: string[]): Promise<void>
   onRejoined(piece: Piece, sectionId: string, content: string): void
 }
 
@@ -25,7 +27,7 @@ interface Options {
  * Undo past the start of a chapter born of a split (0003). The function it returns is called when undo
  * has no step left, in the text or in the title; true when that puts the chapter back onto the one before it.
  */
-export function useRejoin({ deps, pieceId, sectionId, writes, chapterBefore, editor, saving, keyboard, onRejoined }: Options): () => boolean {
+export function useRejoin({ deps, pieceId, sectionId, writes, chapterBefore, editor, saving, keyboard, settle, onRejoined }: Options): () => boolean {
   /** A rejoin is running: a second undo waits for nothing and does nothing. */
   const running = useRef(false)
 
@@ -35,8 +37,11 @@ export function useRejoin({ deps, pieceId, sectionId, writes, chapterBefore, edi
     const inText = editor.view.hasFocus()
     let back: Rejoined | undefined
     const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      // Read here, past the wait: a closing save that failed keeps its words as it ends.
-      back = await rejoinChapter(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam, keptAt: unsaved.get(split.into)?.at })
+      // Here, past the wait: a closing save that failed leaves its words put aside as it ends. They reach the chapter
+      // it joins first, as its text or a moment; while they cannot, the joined text would shut them out.
+      await settle([split.into])
+      if (unsaved.toSettle(split.into).length > 0) throw new Error('The chapter it joins has words not stored yet.')
+      back = await rejoinChapter(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam })
       return back.piece
     })
     if (done && back) {
