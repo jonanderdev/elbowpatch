@@ -67,7 +67,11 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
     const { draft, sectionId, holds } = save
     const pieceId = draft.id
-    const now = async (stored: boolean, kept?: 'words' | 'titles'): Promise<PageSaved> => ({ piece: await tx.piece(pieceId), stored, ...(kept ? { kept } : {}) })
+    const now = async (stored: boolean, kept?: 'words' | 'titles'): Promise<PageSaved> => ({
+      piece: await tx.piece(pieceId),
+      stored,
+      ...(kept ? { kept } : {}),
+    })
     const found = await tx.piece(pieceId)
     if (save.replaced?.()) return now(false)
 

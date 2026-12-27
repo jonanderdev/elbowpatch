@@ -127,7 +127,13 @@ describe('a save written from what is stored', () => {
     const s = setup()
     const b = await book(s)
     const added = withChapter(s.deps, b.piece)
-    await savePage(s.deps, { draft: added.piece, sectionId: added.sectionId, holds: { words: '', title: 'Three' }, from: [{ words: '', title: '' }], open: () => true })
+    await savePage(s.deps, {
+      draft: added.piece,
+      sectionId: added.sectionId,
+      holds: { words: '', title: 'Three' },
+      from: [{ words: '', title: '' }],
+      open: () => true,
+    })
     expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
   })
 
@@ -163,7 +169,15 @@ describe('a save that finds its own words stored', () => {
     await b.save({ words: MINE })
     const before = (await b.versions()).length
     const next = `${MINE} And on.`
-    const saved = await b.save({ words: next }, { from: [{ words: START, title: 'One' }, { words: MINE, title: 'One' }] })
+    const saved = await b.save(
+      { words: next },
+      {
+        from: [
+          { words: START, title: 'One' },
+          { words: MINE, title: 'One' },
+        ],
+      },
+    )
     expect(saved).toMatchObject({ stored: true })
     expect(saved.kept).toBeUndefined()
     expect(await b.text()).toBe(next)
@@ -358,9 +372,20 @@ describe('a late save that finds other words stored', () => {
     expect(await b.text('new')).toBe(' The gulls.')
     const piece = (await storedPiece(s.deps, b.piece.id))!
     const draft: Piece = { ...piece }
-    await rejoinChapter(s.deps, b.piece.id, { sectionId: 'new', into: b.sectionId, whole: ' The gulls.', seam: { front: 'apart', ending: START, raw: false, escaped: false } })
+    await rejoinChapter(s.deps, b.piece.id, {
+      sectionId: 'new',
+      into: b.sectionId,
+      whole: ' The gulls.',
+      seam: { front: 'apart', ending: START, raw: false, escaped: false },
+    })
     const joined = await b.text()
-    await savePage(s.deps, { draft, sectionId: 'new', holds: { words: ' The gulls. Typed late.', title: '' }, from: [{ words: ' The gulls.', title: '' }], open: () => false })
+    await savePage(s.deps, {
+      draft,
+      sectionId: 'new',
+      holds: { words: ' The gulls. Typed late.', title: '' },
+      from: [{ words: ' The gulls.', title: '' }],
+      open: () => false,
+    })
     expect(await b.text()).toBe(joined)
     expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.sectionId)).toEqual([b.sectionId, b.second])
     expect((await b.kept('new')).map((m) => m.content)).toEqual([' The gulls. Typed late.'])
