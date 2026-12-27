@@ -12,6 +12,16 @@ export function settledWithin(p: Promise<unknown>, wait: number): Promise<boolea
   ])
 }
 
+/**
+ * Whether a save ended before it counts as stuck. A window that slept meanwhile, or was frozen, hears its timers before
+ * the answers that came: they get a second more.
+ */
+export async function inTime(saving: Promise<unknown>): Promise<boolean> {
+  const began = Date.now()
+  if (await settledWithin(saving, STUCK)) return true
+  return Date.now() - began > STUCK + 500 && settledWithin(saving, 1000)
+}
+
 /** A promise that settled, or two seconds, whichever comes first; never rejects. */
 export async function settled(p: Promise<unknown>): Promise<void> {
   await settledWithin(p, 2000)

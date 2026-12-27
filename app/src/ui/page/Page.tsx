@@ -17,7 +17,7 @@ import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { download } from '../files/download'
 import { pdfNote, savedAs } from '../files/exportCopy'
-import { markdownFile, pieceAsPageHolds } from '../files/markdownFile'
+import { copyOfPage, markdownFile, pieceAsPageHolds } from '../files/markdownFile'
 import { savePdf } from '../files/pdfFile'
 import { names } from '../stores/names'
 import { useSettings } from '../stores/settings'
@@ -709,9 +709,9 @@ export function Page({
     return () => clearTimeout(t)
   }, [line])
 
-  async function exportMarkdown(): Promise<string | undefined> {
+  async function saveMarkdown(made: typeof markdownFile): Promise<string | undefined> {
     if (!editor) return undefined
-    const file = await markdownFile(deps, piece, sectionId, editor.markdown(), titles.title.current?.textContent ?? '')
+    const file = await made(deps, piece, sectionId, editor.markdown(), titles.title.current?.textContent ?? '')
     download(file.name, file.text)
     return file.name
   }
@@ -942,7 +942,7 @@ export function Page({
             },
           }}
           onMarkdown={async () => {
-            const name = await exportMarkdown()
+            const name = await saveMarkdown(markdownFile)
             closeSheet()
             if (name) setLine(savedAs(name))
           }}
@@ -951,7 +951,15 @@ export function Page({
       ) : null}
 
       {/* shortcut: Save a copy holds the unsaved section only, not the whole piece. */}
-      <StatusLine writer={writer} failed={failed} line={line} note={refused} calm={calm} onWriteHere={onWriteHere} onSaveCopy={() => void exportMarkdown()} />
+      <StatusLine
+        writer={writer}
+        failed={failed}
+        line={line}
+        note={refused}
+        calm={calm}
+        onWriteHere={onWriteHere}
+        onSaveCopy={() => void saveMarkdown(copyOfPage)}
+      />
 
       <div className="visually-hidden" aria-live="polite">
         {said?.over === announcement ? said.text : announcement}

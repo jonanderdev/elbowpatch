@@ -1,8 +1,8 @@
 import { type Deps, storedSection } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
-import { type PageSaved, savePage } from '../../domain/savePage'
+import { type PageSave, type PageSaved, savePage } from '../../domain/savePage'
 import { type Unsaved, unsaved } from '../stores/unsaved'
-import { STUCK, settledWithin } from './settled'
+import { inTime } from './settled'
 
 /** Where the app stands to settle words put aside. */
 export interface SettleSeams {
@@ -39,7 +39,7 @@ export async function settleAside(seams: SettleSeams, only?: string[]): Promise<
     if (u.odd || !unsaved.still(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
     under.add(u.key)
     const settling = settle(seams, u).finally(() => under.delete(u.key))
-    if (!(await settledWithin(settling, STUCK))) unsaved.failed(u)
+    if (!(await inTime(settling))) unsaved.failed(u)
   }
 }
 
@@ -73,11 +73,7 @@ function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
  * An entry from the version before does not say what it was written from. The newer of the two stays the text, by
  * date, as that version had it, and now the other is kept as a moment.
  */
-async function storeFromBefore(
-  deps: Deps,
-  u: Unsaved,
-  save: Pick<Parameters<typeof savePage>[1], 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>,
-): Promise<PageSaved> {
+async function storeFromBefore(deps: Deps, u: Unsaved, save: Pick<PageSave, 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>): Promise<PageSaved> {
   const { working } = await storedSection(deps, u.pieceId, u.sectionId)
   const newer = !working || working.updatedAt < u.at
   return savePage(deps, { ...save, from: [], open: () => newer })

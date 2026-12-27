@@ -265,6 +265,13 @@ test.describe('9. a save that hangs is said after 5 seconds', () => {
     await page.clock.runFor(6000)
     await expect(said(page)).toContainText(LINE)
     await expect(page.getByRole('button', { name: 'Save a copy' })).toBeVisible()
+    // Pressed while everything hangs, it gives the words as the page holds them.
+    const copy = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save a copy' }).click()
+    await page.clock.runFor(3000)
+    const chunks: string[] = []
+    for await (const chunk of (await (await copy).createReadStream()) as unknown as AsyncIterable<Uint8Array>) chunks.push(new TextDecoder().decode(chunk))
+    expect(chunks.join('')).toBe(`# The harbour\n\n${START} Not stored.\n`)
     // The writer goes on, and every try hangs with the first.
     await page.keyboard.type(' And on.')
     await page.clock.runFor(60_000)

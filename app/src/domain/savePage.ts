@@ -62,8 +62,17 @@ export interface PageSave {
   pages?: { screen: Screen; count: number }
   /** Whether this is the open page of the window that holds the piece. Asked inside the transaction. */
   open(): boolean
-  /** Whether the same page has stored newer words since this try began. Asked inside the transaction. */
+  /** Whether what is to be stored waits no more: settled, or put aside anew, since it was read. Asked inside the transaction. */
   replaced?(): boolean
+}
+
+/**
+ * A save that says what it stores only once the store gets to it, inside the transaction: however long it waited, it
+ * is then what the page holds. Nothing, when nothing of the page waits to be stored by then. Asked again if run twice.
+ */
+export interface SaveOnceReached {
+  pieceId: string
+  reached(): PageSave | undefined
 }
 
 export interface PageSaved {
@@ -72,7 +81,7 @@ export interface PageSaved {
   /**
    * Whether nothing of what the page holds waits any more: it is the section's text and titles now, or, for a chapter
    * that has left the book and stays out, there was nothing new in it to write. False: the text is not this page's.
-   * Either both are kept, or the page has replaced this try since and it wrote nothing.
+   * Either both are kept, or nothing waited to be stored any more and nothing was written.
    */
   stored: boolean
   /** Other words were stored, or the same under other titles: both are kept, one as a kept moment of the section. */
@@ -92,23 +101,24 @@ export interface PageSaved {
  *
  * When both are kept, the open page of the window that holds the piece stays the text, and what was stored becomes
  * a kept moment. Any other save leaves the text as it is, and its own words become the kept moment, under the
- * titles of its page. The same words are never kept twice. A try the same page has replaced since writes nothing.
+ * titles of its page. The same words are never kept twice. What waits no more by the time the store is reached is not written.
  *
  * A page is compared only on the titles it has a field for. A chapter that has left the book, by being removed or
  * rejoined, comes back when the save holds something new for it, with a kept moment of what it left with and one of
  * what brought it back; otherwise nothing of it is written. Safe to run twice.
  */
-export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
+export function savePage(deps: Deps, asked: PageSave | SaveOnceReached): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
-    const { draft, sectionId, holds } = save
-    const pieceId = draft.id
+    const pieceId = 'reached' in asked ? asked.pieceId : asked.draft.id
     const now = async (stored: boolean, kept?: 'words' | 'titles'): Promise<PageSaved> => ({
       piece: await tx.piece(pieceId),
       stored,
       ...(kept ? { kept } : {}),
     })
     const found = await tx.piece(pieceId)
-    if (save.replaced?.()) return now(false)
+    const save = 'reached' in asked ? asked.reached() : asked
+    if (!save || save.replaced?.()) return now(false)
+    const { sectionId, holds } = save
 
     const listed = found?.sections.find((s) => s.sectionId === sectionId)
     const outlines = found && !listed ? await tx.outlinesOf(pieceId) : []
