@@ -62,9 +62,9 @@ export interface PageSaved {
  * titles of its page. The same words are never kept twice. A try the same page has replaced since writes nothing.
  *
  * A page is compared only on the titles it has a field for. A chapter that has left the book is never put back, and
- * keeps the title it left with. Only its words go by the rule, as its text out of the book: written from what is
- * stored for it they become that text, whoever saves them; otherwise both are kept. A late save's titles, which
- * nothing lists any more, are kept once with its words; the open page's are not followed. Safe to run twice.
+ * keeps the title it left with. Its words go by the rule as its text out of the book, and the book's name and
+ * subtitle as from any page. Its own title, which nothing lists any more, is kept once with a late save's words;
+ * the open page's is not followed. Safe to run twice.
  */
 export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
@@ -91,24 +91,29 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
     const late: Kept = { ...holds, ...(save.name === undefined ? {} : { name: save.name }) }
 
     if (!listed) {
-      // A chapter that has left the book stays out of it, with the title it left with. Only its words go by the
-      // rule, as its text out of the book: nothing lists it, so its page's titles have nowhere to be stored.
+      // A chapter that has left the book stays out of it, with the title it left with: nothing lists it, so its page's
+      // title has nowhere to be stored. Its words go by the rule, as its text out of the book, and with them the
+      // book's name and subtitle, which are the book's from any page.
       const left = lastListing(await tx.outlinesOf(pieceId), sectionId)
-      const open = save.open()
-      if (words === holds.words || save.from.some((from) => from.words === words)) {
+      // Only a title other than the one it left with is the page's own to keep.
+      const { title: _, ...untitled } = late
+      const lateTitle = left !== undefined && holds.title !== undefined && holds.title !== left.title ? { title: holds.title } : {}
+      const there: PageWords = { words, subtitle }
+      if (knows(there)) {
         await storeOutOfBook(tx, deps, save)
-        // A late save's titles are not lost for that: they are kept once, with its words. The open page's are not followed.
-        const titles = !open && !same({ words: holds.words, ...(left ? { title: left.title } : {}), subtitle }, holds, holds)
-        if (titles) await keepBeside(tx, deps, pieceId, sectionId, late, left)
-        return titles ? now(true, 'titles') : now(true)
+        // A late save's title is not lost for that: it is kept once, with its words. The open page's is not followed.
+        const titled = 'title' in lateTitle && !save.open()
+        if (titled) await keepBeside(tx, deps, pieceId, sectionId, { words: holds.words, ...lateTitle }, left)
+        return titled ? now(true, 'titles') : now(true)
       }
-      if (open) {
-        await keepStored(tx, deps, pieceId, sectionId, { words })
+      const kept = words === holds.words ? 'titles' : 'words'
+      if (save.open()) {
+        await keepStored(tx, deps, pieceId, sectionId, { ...there, name: found.title })
         await storeOutOfBook(tx, deps, save)
-        return now(true, 'words')
+        return now(true, kept)
       }
-      await keepBeside(tx, deps, pieceId, sectionId, late, left)
-      return now(false, 'words')
+      await keepBeside(tx, deps, pieceId, sectionId, { ...untitled, ...lateTitle }, left)
+      return now(false, kept)
     }
 
     const there: PageWords = { words, title: listed.title, subtitle }
@@ -209,10 +214,19 @@ async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise
   if (changed) await tx.putPiece(piece)
 }
 
-/** The page's words become the text of a chapter that has left the book, which stays out of it. Nothing else of the page is stored. */
+/**
+ * The page's words become the text of a chapter that has left the book, which stays out of it. The book's name and
+ * subtitle are stored as from any page. The chapter's own title is not: nothing lists it.
+ */
 async function storeOutOfBook(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise<void> {
-  const working = await workingOf(tx, save.draft.id, save.sectionId)
-  if (working.content !== save.holds.words) await tx.putWorking({ ...working, content: save.holds.words, updatedAt: deps.clock.now() })
+  const { draft, sectionId, holds, name } = save
+  const stamp = deps.clock.now()
+  const working = await workingOf(tx, draft.id, sectionId)
+  if (working.content !== holds.words) await tx.putWorking({ ...working, content: holds.words, updatedAt: stamp })
+  const piece = (await tx.piece(draft.id))!
+  const title = name ?? piece.title
+  const subtitle = holds.subtitle ?? piece.subtitle ?? ''
+  if (title !== piece.title || subtitle !== (piece.subtitle ?? '')) await tx.putPiece({ ...piece, title, subtitle, updatedAt: stamp })
 }
 
 /** Words to keep, with the titles they stood under. */
