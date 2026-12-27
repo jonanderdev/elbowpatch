@@ -53,12 +53,12 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 - **Who settles an entry:** its own page, by saving, while that page is open. Once the page is gone, any window that holds the piece or can take its lock: at launch, before the section opens, before a bring back, a split, a rejoin or a removal, and every 5 seconds while any wait. An entry is removed only if it still holds what was stored or kept.
 - **A page still open elsewhere** holds a Web Lock of its own for as long as it lives, which the browser lets go when its window dies. Entries of such pages are left alone, and no page starts from them. A browser without Web Locks has no such mark, as it has no writer's lock (0010).
 - **A page starts from an entry** only when it was written from what is stored. Any other is settled first, and is then a kept moment.
-- **The library says so** only for entries storage refused, or left by the version before. *Save a copy* hands the words over and leaves the entry.
+- **The library says so** only for entries storage refused, left by the version before, or odd (below). *Save a copy* hands the words over and leaves the entry.
 - **An entry read a while ago** is asked for again inside the transaction that settles it: one its page settled or wrote again meanwhile writes nothing.
 - **When `localStorage` takes no more,** a page's newer words wait in memory, over the older ones it could not replace there, which stay for a window that dies. Both go once the newer are stored.
 - **An odd entry,** whose draft is not a piece that could be stored with its section in it, is never written from: it would break the library, or leave words where no chapter lists them. It stays where it is, stops nothing, and the library offers its words with *Save a copy*.
 - **A split** settles what other pages put aside for the chapter first, then stores what its own page holds once more, so the page's words are the text it splits and the others are kept.
-- **A journal's day not stored yet** opens again as the day its waiting words were put aside for, not as a second day of that date.
+- **A journal's day not stored yet** opens again as the day its waiting words were put aside for, not as a second day of that date, in a journal never stored too.
 - **An entry of the version before** says no more than a date. The newer of it and the stored text stays the text, as that version had it, and the other is now kept as a moment.
 
 ### A stuck save is said

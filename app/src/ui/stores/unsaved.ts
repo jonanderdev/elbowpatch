@@ -199,7 +199,8 @@ export const unsaved = {
     const key = `${PREFIX}${u.sectionId}.${page}`
     const entry = { ...u, at, page }
     const raw = JSON.stringify(entry)
-    parsed.set(key, { ...entry, key, raw })
+    // As it would be read, odd or not, without parsing a long text again.
+    parsed.set(key, { ...entry, key, raw, ...(storable(u.piece, u.sectionId) ? {} : { odd: true }) })
     write(key, raw)
     changed()
   },

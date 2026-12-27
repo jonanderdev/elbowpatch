@@ -16,6 +16,11 @@ export function heldIn(kept: Unsaved): string[] {
   return [kept.markdown, kept.title ?? '', kept.bookTitle ?? '', kept.subtitle ?? '']
 }
 
+/** The chapters something not blank waits for: Contents offers none of them for removal. Never an odd entry, which stops nothing (0020). */
+export function heldFor(waiting: Unsaved[]): ReadonlySet<string> {
+  return new Set(waiting.filter((u) => !u.odd && heldIn(u).some((text) => text.trim())).map((u) => u.sectionId))
+}
+
 /**
  * Takes an empty chapter out of the book, looking first at what every page, in any window, has put aside for it:
  * what can be settled is, so it is the chapter's text or a moment, and while any of the rest is not blank the chapter
