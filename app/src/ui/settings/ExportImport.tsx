@@ -31,9 +31,7 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
   const [loose, setLoose] = useState<LooseFile[] | null>(null)
   const [working, setWorking] = useState<'export' | 'import' | null>(null)
   const busy = working !== null
-  // shortcut: a phone says neither yet; its frames draw the working line too (#131 is the desktop's).
   const phone = usePhone()
-  const said = phone ? null : working
   const picker = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -144,18 +142,20 @@ export function ExportImport({ deps, beforeExport, onChanged }: Props): ReactEle
         <Row
           name="Everything"
           action="Export"
-          status={said === 'export' ? 'Putting everything in one file…' : exportLine}
+          status={working === 'export' ? 'Putting everything in one file…' : exportLine}
           onAction={() => void exportEverything()}
           busy={busy}
-          announce={said === 'export' || !!exportStatus}
+          working={working === 'export'}
+          announce={working === 'export' || !!exportStatus}
         />
         <Row
           name="Files"
           action="Import"
-          status={said === 'import' ? 'Reading your files…' : (importStatus ?? 'An Elbowpatch export, or loose .md files. Nothing here is ever replaced.')}
+          status={working === 'import' ? 'Reading your files…' : (importStatus ?? 'An Elbowpatch export, or loose .md files. Nothing here is ever replaced.')}
           onAction={() => picker.current?.click()}
           busy={busy}
-          announce={said === 'import' || !!importStatus}
+          working={working === 'import'}
+          announce={working === 'import' || !!importStatus}
         />
       </div>
       <input ref={picker} type="file" accept=".zip,.md,.markdown,.txt" multiple hidden onChange={(e) => void chosen((e.target as HTMLInputElement).files)} />

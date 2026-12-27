@@ -488,38 +488,6 @@ test.describe('on desktop, an open area has the others beside it in the rail', (
       expect(box.x).toBeGreaterThanOrEqual(336)
       expect(box.x + box.width).toBeLessThanOrEqual(width)
     })
-
-  test('Export & import says what it is doing while it works', async ({ page }) => {
-    desktopOnly(page)
-    await page.goto('./#/settings/export')
-    await expect(page.getByText('To export one piece, use the export button on its page, or right-click it in the library.')).toBeVisible()
-    // Exporting is over in an instant here, so what the row says is written down as it changes.
-    const everything = page.locator('.area-row').first().locator('.area-status')
-    await everything.evaluate((line) => {
-      new MutationObserver(() => {
-        if (line.textContent === 'Putting everything in one file…') document.body.dataset.saidSo = 'yes'
-      }).observe(line, { childList: true, characterData: true, subtree: true })
-    })
-    await page.getByRole('button', { name: 'Export Everything' }).click()
-    await expect(everything).toHaveText(/^Everything is in Elbowpatch .*\.zip\.$/)
-    await expect(page.locator('body')).toHaveAttribute('data-said-so', 'yes')
-
-    // Reading a file waits until it is let go.
-    await page.evaluate(() => {
-      const held = new Promise<void>((go) => Object.assign(window, { letGo: go }))
-      const read = Blob.prototype.arrayBuffer
-      Blob.prototype.arrayBuffer = async function () {
-        await held
-        return read.call(this)
-      }
-    })
-    await page.locator('input[type=file]').setInputFiles('e2e/fixtures/walk.md')
-    await expect(page.getByText('Reading your files…')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Import Files' })).toBeDisabled()
-    await page.evaluate(() => (window as unknown as { letGo(): void }).letGo())
-    await expect(page.getByRole('dialog', { name: 'Import' })).toBeVisible()
-    await expect(page.getByText('Reading your files…')).toHaveCount(0)
-  })
 })
 
 test('no letter of an area’s name is cut at its foot', async ({ page }) => {
@@ -532,4 +500,86 @@ test('no letter of an area’s name is cut at its foot', async ({ page }) => {
   // Drawn whole, with nothing to cut it, it looks the same.
   await page.addStyleTag({ content: '.row-title { overflow: visible !important }' })
   expect((await drawn()) === asItIs).toBe(true)
+})
+
+test.describe('Export & import says what it is doing while it works', () => {
+  // The service worker would answer for the file the zip code is in, and it could not be held.
+  test.use({ serviceWorkers: 'block' })
+
+  /** Holds back the code that makes the zip until the test lets it through, or fails it. */
+  async function heldZip(page: Page) {
+    let release!: (ok: boolean) => void
+    const held = new Promise<boolean>((done) => {
+      release = done
+    })
+    await page.route('**/assets/browser-*.js', async (route) => ((await held) ? route.continue() : route.abort()))
+    return release
+  }
+
+  /** Holds back reading a chosen file until the test lets it through, or fails it. */
+  async function heldRead(page: Page) {
+    await page.evaluate(() => {
+      const held = new Promise<boolean>((done) => Object.assign(window, { release: done }))
+      const read = Blob.prototype.arrayBuffer
+      Blob.prototype.arrayBuffer = async function () {
+        if (!(await held)) throw new Error('unreadable')
+        return read.call(this)
+      }
+    })
+    return (ok: boolean) => page.evaluate((ok) => (window as unknown as { release(ok: boolean): void }).release(ok), ok)
+  }
+
+  /** Where everything on the area stands, but the status lines themselves. */
+  const places = (page: Page) =>
+    page.locator('.settings-lead, .area-name, .area-action, .settings-note').evaluateAll((els) => els.map((el) => JSON.stringify(el.getBoundingClientRect())))
+
+  async function open(page: Page) {
+    await page.goto('./#/settings/export')
+    // The size of the storage comes a moment after the area does.
+    await expect(page.locator('.area-status').first()).toHaveText(/B · never exported yet$/)
+    await page.evaluate(() => document.fonts.ready)
+  }
+
+  const working = async (page: Page, text: string) => {
+    await expect(page.getByRole('status')).toHaveText(text)
+    await expect(page.getByRole('button', { name: 'Export Everything' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Import Files' })).toBeDisabled()
+  }
+
+  for (const ok of [true, false]) {
+    test(`an export that ${ok ? 'is done' : 'fails'}`, async ({ page }) => {
+      const release = await heldZip(page)
+      await open(page)
+      const before = await places(page)
+      await page.getByRole('button', { name: 'Export Everything' }).click()
+      await working(page, 'Putting everything in one file…')
+      expect(await places(page)).toEqual(before)
+      release(ok)
+      await expect(page.getByRole('status')).toHaveText(
+        ok ? /^Everything is in Elbowpatch .*\.zip\.$/ : "Couldn't export just now. Nothing has changed; try again.",
+      )
+      await expect(page.getByText('Putting everything in one file…')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Export Everything' })).toBeEnabled()
+    })
+
+    test(`an import that ${ok ? 'is done' : 'fails'}`, async ({ page }) => {
+      await open(page)
+      const release = await heldRead(page)
+      const before = await places(page)
+      await page.locator('input[type=file]').setInputFiles('e2e/fixtures/walk.md')
+      await working(page, 'Reading your files…')
+      expect(await places(page)).toEqual(before)
+      await release(ok)
+      if (ok) await expect(page.getByRole('dialog', { name: 'Import' })).toBeVisible()
+      else await expect(page.getByRole('status')).toHaveText('walk.md could not be read. Nothing from it was added.')
+      await expect(page.getByText('Reading your files…')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Import Files' })).toBeEnabled()
+    })
+  }
+
+  test('the note says how to export one piece, as this screen does it', async ({ page }) => {
+    await page.goto('./#/settings/export')
+    const how = page.viewportSize()!.width < 700 ? 'press and hold' : 'right-click'
+    await expect(page.locator('.settings-note')).toHaveText(`To export one piece, use the export button on its page, or ${how} it in the library.`)
+  })
 })
