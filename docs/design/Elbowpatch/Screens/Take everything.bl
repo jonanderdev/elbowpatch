@@ -2,7 +2,6 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798376690648
 ---
 9557d87d24c692e3 fr p(0,0) s(595,842) f[(ffb4fc42e619ad1d,tok(color.print,#FFFFFF))] clip "Printed book · A4 · Contents"
   88e09e1c73160cef al(v,g(17.05:$spacing.print.paragraph)) p(131,71) s(333,hug:172) f[] "Column"
@@ -444,9 +443,11 @@ eb71bb5b0f573648 fr ds(, theme(night)) p(8776,0) s(390,844) f[(0123e42ebded5486,
         override(cc013b46099186ed) slot ov[slotFollow_5ac18b80]
           a78fcbcbde0e424f t("Aa",Elbowpatch Text:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) mref(bf1ded5dc74bf349) p(-0.18,2) s(hug:20.36,hug:16) f[(f4e3d2a7f8a26415,tok(color.title,#E6E6E3))] "Aa"
       60b95a1e18d0dfc0 inst("Icon button",canvas(Components)) at(state(rest)) p(226.93,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
-        override(cc013b46099186ed) slot ov[slotFollow_ea9326c0]
-          06fd812c6f57937f inst(Icon/moon,canvas(Components),emb) mref(946cab466b6a5073) p(0,0) s(20,20) f[] "Icon/moon"
-            cfc008f0f7cebf02 v(nodes[(0,11.99,8,di),(1,8.49,8.27,mi),(2,5.4,6.59,mi),(3,3.73,3.5,mi),(4,3.9899999999999998,0,di),(5,1.4899999999999998,1.7599999999999998,mi),(6,0.14000000000000012,4.5,mi),(7,0.25,7.549999999999999,mi),(8,1.8199999999999998,10.18,mi),(9,4.440000000000001,11.74,mi),(10,7.5,11.860000000000001,mi),(11,10.24,10.5,mi)],edges[(0,0,1,-1.12,0.43,1.17,0.25),(1,1,2,-1.17,-0.25,0.85,0.85),(2,2,3,-0.85,-0.85,0.25,1.17),(3,3,4,-0.25,-1.17,-0.43,1.12),(4,4,5,-0.97,0.37,0.67,-0.79),(5,5,6,-0.67,0.79,0.22,-1.01),(6,6,7,-0.22,1.01,-0.29,-0.99),(7,7,8,0.29,0.99,-0.73,-0.73),(8,8,9,0.73,0.73,-0.99,-0.29),(9,9,10,0.99,0.29,-1.01,0.22),(10,10,11,1.01,-0.22,-0.79,0.67),(11,0,11,-0.37,0.97,0.79,-0.67)],regions[(0-11+10-9-8-7-6-5-4-3-2-1-)]) mref(96b14ef8b7005dec) p(3.61,4.4) s(11.99,11.99) st[(0f90e2c1d8f5dcb6,tok(color.title,#E6E6E3),w(1.5:$stroke.width.icon),dashcap(r))] "Glyph"
+        override(cc013b46099186ed) slot ov[slotContent]
+          a5a8b704ce3cb81a inst(Icon/sun,canvas(Components),emb) mid(b0562df2e8b1f5e2) p(0,0) s(20,20) f[] "Icon/sun"
+            6fe16078c59f3e15 fr mref(b03a17c9823d87cf) p(2.8,2.8) s(hug:14.4,hug:14.4) f[] "Glyph"
+              596ecce194e76a9c v(nodes[(0,6.4,3.2,mi),(1,3.2,6.4,mi),(2,0,3.2,mi),(3,3.2,0,mi)],edges[(0,0,1,0,1.77,1.77,0),(1,1,2,-1.77,0,0,1.77),(2,2,3,0,-1.77,-1.77,0),(3,0,3,0,-1.77,1.77,0)],regions[(0+1+2+3-)]) mref(6db0b90f936f1076) p(4,4) s(6.4,6.4) st[(1927acf559587d70,tok(color.title,#E6E6E3),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
+              26332c349b161a63 v(nodes[(0,7.2,0,st),(1,7.2,1.4,st),(2,7.2,13,st),(3,7.2,14.4,st),(4,0,7.2,st),(5,1.4,7.2,st),(6,13,7.2,st),(7,14.4,7.2,st),(8,2.1,2.1,st),(9,3.1,3.1,st),(10,11.3,11.3,st),(11,12.3,12.3,st),(12,2.1,12.3,st),(13,3.1,11.3,st),(14,11.3,3.1,st),(15,12.3,2.1,st)],edges[(0,0,1,0,0,0,0),(1,2,3,0,0,0,0),(2,4,5,0,0,0,0),(3,6,7,0,0,0,0),(4,8,9,0,0,0,0),(5,10,11,0,0,0,0),(6,12,13,0,0,0,0),(7,14,15,0,0,0,0)]) mref(eb9d8914c220dc99) p(0,0) s(14.4,14.4) st[(32d8fb929f3383bf,tok(color.title,#E6E6E3),w(1.5:$stroke.width.icon),dashcap(r))] "Path"
       9942e356a92316b4 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(262.93,13) s(hug:9,18) f[] "Separator"
         ade220bd1741bbb4 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#2A2A2A))] "Line"
       6ae4db0a5cc1cf26 inst("Icon button",canvas(Components)) at(state(rest)) p(271.93,4) ext(36,36) mref(92be042b791958fa) "Close"

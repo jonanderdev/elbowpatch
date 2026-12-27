@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798376690648
+  gen: 0
 ---
 0e19672a269937d5 al(v) p(0,0) s(390,844) f[(e365f79bd638c848,tok(color.page,#F3F3F0))] clip "Page · 390"
   a505896f5188ccb4 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -446,4 +446,47 @@ ec0e22ad54234b6d al(v,x(c),y(c)) ds(, theme(night)) p(7070,0) s(1440,900) f[(1ca
           f12a5062d0334d43 inst(Icon/sun,canvas(Components)) mid(b0562df2e8b1f5e2) p(0,0) ext(20,20) "Icon/sun"
             override(6db0b90f936f1076) ov[strokes] st[(1927acf559587d70,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))]
             override(eb9d8914c220dc99) ov[strokes] st[(32d8fb929f3383bf,tok(color.secondary,#8C8C8A),w(1.5:$stroke.width.icon),dashcap(r))]
+7996c5d2c04138b0 al(v) p(9020,0) s(390,844) f[(0f2763f96f88f78d,tok(color.page,#F3F3F0))] clip "Page · Writing, save failed · 390"
+  75a426209a9b3481 fr p(0,0) s(fill,476) ext(390,) f[] clip "Page"
+    47caab44adf9db29 al(v,g(18:$spacing.paragraph.phone)) p(24,-267) s(342,hug:668.53) f[] "Text, slid up"
+      b21bdbe14b51fbb1 al(v,pad(5.5:$spacing.title.top.phone,0:$spacing.none,9.7:$spacing.title.bottom.phone,0:$spacing.none)) p(0,0) s(fill,hug:56.53) ext(342,) f[] "Title"
+        f4cd4b30550f3630 t("The second draft",Elbowpatch Title,36.9,light,align(l),lh(1.12),ls(-0.4428px)) p(0,5.5) s(fill,hug:41.33) ext(342,) f[(2dab3b275bc0b62b,tok(color.title,#1F1F1F))] $typography.title.phone "Title"
+      3f6ae17251d8c749 t("Nobody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say. It has the right shape in the way a coat thrown over a chair has the right shape: you can tell what it is, and you would not wear it out.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(0,74.53) s(fill,hug:223.2) ext(342,) f[(fbd1861bfd880929,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+      84c7d2edd22ac622 t("The second draft is where the piece begins to listen to itself. A sentence that seemed clever on Tuesday turns out to be standing in front of a better one. A paragraph that took an hour to write can go in a moment, and the page is lighter for it. Most of the work is not adding. It is noticing what was already there.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(0,315.73) s(fill,hug:251.1) ext(342,) f[(a3c1c37dc4f2d7c4,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+      1575e35b5a3a8d3c t("This is why writers keep their old pages. Not out of sentiment, or not only, but because the thing you cut on Tuesday is",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(0,584.83) s(fill,hug:83.7) ext(342,) f[(ce5dd4d8aee4ac54,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+    95cb97b52e26ef81 inst("Scroll mark",canvas(Components)) mid(1ac0a41e2f409821) p(376.5,237) ext(3,70) ov[layoutBehavior] s(3,70) "Scroll mark"
+    b6f8d1b1d5a45eb7 r p(0,64) s(390,104) f[(5531dca920c67f80,linear(0.5,0,0.5,1,stop(tok(color.page,#F3F3F0),0),stop(tok(color.page,#F3F3F0),0.15),stop(tok(color.page,#F3F3F0),1,o(0:$visibility.clear))))] "Fade"
+    b3827b62ff02ca38 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(390,64) f[(c39161822f460e3f,tok(color.page,#F3F3F0))] "Head"
+      6c163eb5df8abc85 inst("Home mark",canvas(Components)) mid(ffa1af70188e3cc2) p(24,10) ext(44,44) "Home"
+      4078dd756d98393a t("The second draft",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(c),lh(auto,1.46),italic) p(24,22.5) s(342,hug:19) f[(7966147d759cac18,tok(color.secondary,#676767))] abs "Running head"
+    a1b1bf11e35d206b r p(361,381) s(2,21) f[(48fb95c6b0cfef29,tok(color.title,#1F1F1F))] rd(9999:$radius.full) "Caret"
+  ae6ec46236992a1c al(h,x(sb),y(c),g(6:$spacing.tools),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,476) s(fill,68) ext(390,) f[] "Writing row"
+    12c1e94c31f8f4ef inst("Writing bar",canvas(Components),emb,al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,6:$spacing.tools))) mid(144f1767a20ad54e) p(16,12) s(hug:268,44) f[(4df5c759b9341896,tok(color.surface,#FAFAF8))] st[(612632a19f98a349,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(b7d51658e4d5bbf0)) shadow(o(0.08),y(8),blur(28),id(41eafe05682832af)) $shadow.lift "Writing bar"
+      3ee7da5f63c3f68b inst("Icon button",canvas(Components)) at(state(rest)) p(6,4) ext(36,36) mref(5c3ae5f6617dcef5) "Undo"
+        override(cc013b46099186ed) slot ov[slotFollow_9a4b5cc0]
+          457a9bc9a799d3f2 inst(Icon/undo,canvas(Components)) p(0,0) ext(20,20) mref(3a13e396f36009c1) "Icon/undo"
+      0c2a189fe6e4aa13 inst("Icon button",canvas(Components)) at(state(rest)) p(44,4) ext(36,36) mref(c0fa0c290526503e) "Redo"
+        override(cc013b46099186ed) slot ov[slotFollow_0f541cee]
+          617d68b2cf9647e7 inst(Icon/redo,canvas(Components)) p(0,0) ext(20,20) mref(759e9026260838c4) "Icon/redo"
+      97c1e54e658de630 inst("Bar separator",canvas(Components)) p(82,13) ext(13,18) mref(12145589ffc07312) "Separator"
+      e81dd91fcae05200 inst("Icon button",canvas(Components)) at(state(rest)) p(97,4) ext(36,36) mref(3ecfd2a7684165b7) "Bold"
+        override(cc013b46099186ed) slot ov[slotFollow_bc335936]
+          634c498b7526f656 t("B",Elbowpatch Text:$font.family.text,17:$font.size.glyph,sb:$font.weight.bold,align(l),lh(1:$font.lineHeight.single)) mref(be7e7b55cd0fe44a) p(4.24,1.5) s(hug:11.53,hug:17) f[(f7ae258b9f4d6a85,tok(color.title,#1F1F1F))] "B"
+      4a63535a66b5c280 inst("Icon button",canvas(Components)) at(state(rest)) p(135,4) ext(36,36) mref(849d9e1698291a69) "Italic"
+        override(cc013b46099186ed) slot ov[slotFollow_2be30c75]
+          4fb75e5e86b9c91c t("I",Elbowpatch Text:$font.family.text,17:$font.size.glyph,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single),italic) mref(d1f166bfea439f8b) p(6.95,1.5) s(hug:6.11,hug:17) f[(32c9da687ff1855f,tok(color.title,#1F1F1F))] "I"
+      53be4bf384b23d27 inst("Icon button",canvas(Components)) at(state(rest)) p(173,4) ext(36,36) mref(4df8616b9d17933b) "Pull quote"
+        override(cc013b46099186ed) slot ov[slotFollow_f3e43bf4]
+          45cdaf02214b64cc inst(Icon/quote,canvas(Components)) p(0,0) ext(20,20) mref(f6c9cd0082aac0dc) "Icon/quote"
+      38565428a825f33e inst("Icon button",canvas(Components),emb,al(h,x(c),y(c))) at(state(rest)) ov[isVisible] mref(9e300c7530603897,isVisible) p(211,4) s(36,36) f[] rd(9999:$radius.full) hidden "New chapter"
+        4fbad79d96688b5e al(h,x(c),y(c)) slot mref(cc013b46099186ed) ov[slotFollow_cf8da497] p(8,8) s(20,20) f[] "Icon"
+          b61fcbc5b065970a inst(Icon/section,canvas(Components)) p(0,0) ext(20,20) mref(bc0f91bca25132b6) "Icon/section"
+      5a7fe66ddbadae39 inst("Bar separator",canvas(Components)) p(211,13) ext(13,18) mref(3431209b2452c9ad) "Separator"
+      30cfc91e34dcb47d inst("Icon button",canvas(Components)) at(state(rest)) p(226,4) ext(36,36) mref(3dcedb29b59e08f5) "Hide keyboard"
+        override(cc013b46099186ed) slot ov[slotFollow_9e995cb3]
+          9a6a1381dd23cdfa inst(Icon/keyboard,canvas(Components)) p(0,0) ext(20,20) mref(8966421446023d0e) "Icon/keyboard"
+    96e1019f889a591c inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,12) ext(44,44) "Page button"
+  0568132fe66c1412 al(v,x(c),y(c)) p(0,544) s(fill,300) ext(390,) f[(b7f52717b73b0086,tok(color.hairline,#E2E2DE))] "Keyboard"
+    00eb129b207d5cee t("The phone's own keyboard",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),italic) p(119.55,140.5) s(hug:150.9,hug:19) f[(92e2783cc52bb376,tok(color.secondary,#676767))] "Label"
+  f26ef424e7ec2763 inst("Page line",canvas(Components)) at(state(failed)) mid(f8b51898b000f9ec) p(16,417.6) ext(302,58.4) ov[layoutBehavior] s(302,hug:58.4) abs "Page line"
 bp:end
