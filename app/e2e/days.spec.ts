@@ -230,6 +230,18 @@ test('a day before all the others, its journal renamed on its title page, still 
   await expect(page.locator('.body')).toHaveText('Written late.')
 })
 
+test('a letter typed on a new day and taken back, then a pause: what is written next joins the journal', async ({ page }) => {
+  await openJournal(page)
+  await caretToEnd(page)
+  await page.keyboard.type('T')
+  await page.keyboard.press('Backspace')
+  // Longer than the second a save waits: the day is saved with nothing in it.
+  await page.waitForTimeout(1500)
+  await page.keyboard.type('Written after a pause.')
+  await saved(page, 'Written after a pause.')
+  expect(await storedDays(page)).toEqual([...Object.keys(DAYS), '2026-10-30'])
+})
+
 test('days still to come cannot be opened; today can', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)
