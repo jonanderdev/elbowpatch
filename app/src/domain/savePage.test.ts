@@ -350,6 +350,37 @@ describe('a late save that finds other words stored', () => {
     expect((await storedPiece(s.deps, b.piece.id))!.subtitle).toBe('A year by the sea')
   })
 
+  it('leaves the other chapters’ moments as they are: words not yet in a moment there are never stamped under its titles', async () => {
+    const s = setup()
+    const b = await book(s)
+    await setSubtitle(s.deps, b.piece, 'A year by the sea')
+    await write(s.deps, b.piece, b.second, 'The ferry at seven. Not in a moment yet.')
+    s.clock.pass(MIN)
+    await b.late(
+      { words: MINE, title: 'One, as typed', subtitle: 'Typed late' },
+      { from: [{ words: START, title: 'One', subtitle: '' }], name: 'A name typed late' },
+    )
+    const listing = (await listingOf(s.deps, b.piece.id))!
+    for (const moment of await b.moments(b.second)) {
+      const shape = shapeAt(listing, moment.at)
+      expect([shape.title, shape.subtitle ?? '', shape.sections[0]!.title]).not.toEqual(['A name typed late', 'Typed late', 'One, as typed'])
+    }
+    expect((await b.moments(b.second)).map((m) => m.content)).toEqual(['The ferry at seven.', 'The ferry at seven. Not in a moment yet.'])
+  })
+
+  it('a late title for a removed first chapter adds no tick to the chapter that is first now', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    s.clock.pass(MIN)
+    await takeMoment(s.deps, b.piece.id, { kept: true })
+    s.clock.pass(MIN)
+    const before = await b.moments(b.second)
+    await b.late({ words: '', title: 'Typed late' }, { from: [{ words: '', title: '' }] })
+    expect(await b.moments(b.second)).toEqual(before)
+  })
+
   it('does not put back a removed chapter: its words are a kept moment of the chapter that left', async () => {
     const s = setup()
     const b = await book(s)
@@ -394,12 +425,50 @@ describe('a late save that finds other words stored', () => {
     expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['Two'])
     expect(await b.kept()).toEqual([])
     expect((await b.moments()).at(-1)).toMatchObject({ content: `${MINE} And on.` })
-    // A title it types is the chapter's from then on: kept once, with the words it stood over.
-    const titled = { words: `${MINE} And on.`, title: 'Typed there' }
-    expect(await b.save(titled, { from: [{ words: `${MINE} And on.`, title: '' }] })).toMatchObject({ stored: true, kept: 'titles' })
-    await b.save({ ...titled, words: `${MINE} And on, and on.` }, { from: [titled] })
-    expect(await b.kept()).toEqual([{ content: `${MINE} And on.`, title: 'Typed there' }])
-    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['Two'])
+  })
+
+  it('a title typed on the open page of a chapter that left keeps no moment, however often it changes', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    await b.save({ words: MINE, title: 'The' }, { from: [{ words: '', title: '' }] })
+    await b.save({ words: MINE, title: 'The harbour' }, { from: [{ words: MINE, title: 'The' }] })
+    expect(await b.kept()).toEqual([])
+    expect((await b.moments()).at(-1)).toMatchObject({ content: MINE, title: '' })
+  })
+
+  it('a closed page’s words for a chapter that left, written from what is stored for it, become its text and not a moment', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    const without = (await storedPiece(s.deps, b.piece.id))!.sections
+    await b.save({ words: MINE, title: '' }, { from: [{ words: '', title: '' }] })
+    const saved = await b.late({ words: `${MINE} And on.`, title: '' }, { from: [{ words: MINE, title: '' }] })
+    expect(saved).toMatchObject({ stored: true })
+    expect(saved.kept).toBeUndefined()
+    expect(await b.kept()).toEqual([])
+    expect((await b.moments()).at(-1)).toMatchObject({ content: `${MINE} And on.` })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections).toEqual(without)
+  })
+
+  it('no two outlines of the piece, and no two versions of a section, ever share a place in their order', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    // Other words stored for the chapter that left, a rename not yet in a moment, and a title typed on its open page.
+    await b.save({ words: THEIRS, title: '' }, { from: [{ words: '', title: '' }] })
+    await renameSection(s.deps, b.piece, b.second, 'Two, renamed')
+    await b.save({ words: MINE, title: 'Typed there' }, { from: [{ words: '', title: '' }] })
+    await b.late({ words: `${MINE} Late.`, title: 'Typed late' }, { from: [{ words: '', title: '' }] })
+    const outlines = await s.store.transaction((tx) => tx.outlinesOf(b.piece.id))
+    expect(new Set(outlines.map((o) => o.seq)).size).toBe(outlines.length)
+    for (const id of [b.sectionId, b.second]) {
+      const versions = await b.versions(id)
+      expect(new Set(versions.map((v) => v.seq)).size).toBe(versions.length)
+    }
   })
 
   it('other words stored for a chapter that left are kept before its open page writes on', async () => {

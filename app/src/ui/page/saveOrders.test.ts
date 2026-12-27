@@ -40,6 +40,8 @@ interface Landed {
   open: boolean
   /** The page knew what it found: it had opened on it, or storage had taken it from this page. */
   knew: boolean
+  /** The same, for the words alone: all that is compared for a chapter that has left the book. */
+  knewWords: boolean
 }
 
 interface DeskPage {
@@ -60,6 +62,8 @@ interface DeskPage {
   transactions: number
   /** What its words are written from: what it opened on or last stored, and each try of its own that storage took though the page was told it was refused. Words, title, and the subtitle if it has that field. */
   knows: Set<string>
+  /** The same, for the words alone. */
+  knowsWords: Set<string>
 }
 
 /** What a page compares: its words and chapter title, and the subtitle where it has a field for it. */
@@ -159,12 +163,19 @@ async function desk() {
               // A page's save answers whether its words are stored: nothing else the page asks does.
               const saves = typeof answer === 'object' && answer !== null && 'stored' in answer
               seen = saves
-                ? { before, after: await there(tx, me.sectionId), open: !me.closed && !me.readOnly, knew: me.knows.has(seenBy(me, before)) }
+                ? {
+                    before,
+                    after: await there(tx, me.sectionId),
+                    open: !me.closed && !me.readOnly,
+                    knew: me.knows.has(seenBy(me, before)),
+                    knewWords: me.knowsWords.has(before.words),
+                  }
                 : undefined
               return answer
             })
             if (seen) {
               if (seenBy(me, seen.after) === heldBy(me, holds)) me.knows.add(heldBy(me, holds))
+              if (seen.after.words === holds.markdown) me.knowsWords.add(holds.markdown)
               landed.push({ page: me, held: holds, ...seen })
             }
           }
@@ -174,6 +185,7 @@ async function desk() {
           }
           // Told its words are stored, the page goes on from them alone: an older text found again later is other words.
           if (seen && seenBy(me, seen.after) === heldBy(me, holds)) me.knows = new Set([heldBy(me, holds)])
+          if (seen && seen.after.words === holds.markdown) me.knowsWords = new Set([holds.markdown])
           return result
         },
       },
@@ -214,6 +226,7 @@ async function desk() {
       closed: false,
       transactions: 0,
       knows: new Set(),
+      knowsWords: new Set([markdown]),
       ...g,
       saving: createSaving({
         deps: { ...deps, store: g.store },
@@ -540,13 +553,6 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
       if (page.held.subtitle === null && after.subtitle !== before.subtitle) say('changed a subtitle its page has no field for')
       // Which words and titles are the section's: the open page's, or any written from what was stored; otherwise what was there.
       // A chapter that has left the book keeps its title as it last stood there.
-      // A chapter that has left the book is the open page's to write on, out of the book; a late save leaves it as it left.
-      const stands = open || (knew && before.listed) ? mine : found
-      if (left !== stands) say(`left ${left}, not ${stands}`)
-      // A moment is kept for good only when two sets of words or titles met: never in ordinary writing. For a chapter that
-      // left, that is any late save that differs, and for its open page other words found, or a title, which nothing else holds.
-      const met = before.listed ? !knew : open ? !knew || held.title !== before.title : true
-      if (after.kept > before.kept && (mine === found || !met)) say(`kept a moment with nothing to keep apart: found ${found}, held ${mine}`)
       const asSeen = (t: { words: string; title: string | null; subtitle: string | null }, why: string) => ({
         sectionId: page.sectionId,
         words: t.words,
@@ -554,8 +560,36 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
         subtitle: page.held.subtitle === null ? null : t.subtitle,
         why: `save ${i}, of ${page.name}: ${why}`,
       })
-      if (left !== found && !knew) owed.push(asSeen(before, 'what it found'))
-      if (left !== mine) owed.push(asSeen({ words: held.markdown, title: held.title, subtitle: held.subtitle }, 'what it held'))
+      if (after.kept > before.kept + 1) say('kept more than one moment')
+      if (before.listed) {
+        // Which words and titles are the section's: the open page's, or any written from what was stored; otherwise what was there.
+        const stands = open || knew ? mine : found
+        if (left !== stands) say(`left ${left}, not ${stands}`)
+        // A moment is kept for good only when two sets of words or titles met: never in ordinary writing.
+        if (after.kept > before.kept && (mine === found || knew)) say(`kept a moment with nothing to keep apart: found ${found}, held ${mine}`)
+        if (left !== found && !knew) owed.push(asSeen(before, 'what it found'))
+        if (left !== mine) owed.push(asSeen({ words: held.markdown, title: held.title, subtitle: held.subtitle }, 'what it held'))
+        continue
+      }
+      // A chapter that has left the book: only its words are compared, and they are its text out of the book by the same
+      // rule. It keeps the title it left with. A title typed there is kept only from a late save, with its words.
+      const words = open || save.knewWords ? held.markdown : before.words
+      if (after.words !== words) say(`left "${after.words}" for a chapter that left the book, not "${words}"`)
+      if (after.title !== before.title) say('changed the title a chapter left the book with')
+      const lateTitle = !open && held.title !== before.title
+      if (after.kept > before.kept && (save.knewWords || held.markdown === before.words) && !lateTitle) {
+        say(`kept a moment of a chapter that left with nothing to keep apart: found "${before.words}", held "${held.markdown}", ${open ? 'open' : 'late'}`)
+      }
+      if (after.words !== before.words && !save.knewWords) owed.push(asSeen({ words: before.words, title: null, subtitle: null }, 'what it found'))
+      if (after.words !== held.markdown || lateTitle)
+        owed.push(asSeen({ words: held.markdown, title: open ? null : held.title, subtitle: null }, 'what it held'))
+    }
+    // The order of a piece's outlines, and of a section's versions, never has two in one place (0005).
+    const outlines = await d.deps.store.transaction((tx) => tx.outlinesOf(d.pieceId))
+    if (new Set(outlines.map((o) => o.seq)).size !== outlines.length) wrong.push('two outlines share a place in their order')
+    for (const id of d.sectionIds) {
+      const versions = await d.versions(id)
+      if (new Set(versions.map((v) => v.seq)).size !== versions.length) wrong.push(`two versions of ${chapter(id)} share a place in their order`)
     }
     // Years on, thinned: only what is kept for good is still there.
     vi.setSystemTime(Date.now() + 800 * DAY)
