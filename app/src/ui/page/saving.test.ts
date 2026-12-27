@@ -1378,18 +1378,21 @@ describe('a save that is stuck', () => {
     }
   })
 
-  it('carrying an older name does not end over one given elsewhere, though the page’s next save was refused and the page is closed', async () => {
+  it('carrying an older name does not end over one given elsewhere, though every save the page tries after it is refused, and the page is closed', async () => {
     const b = await openStuck()
     b.type({ bookTitle: 'Typed first' })
     await b.later(7000)
     b.page.held = { ...b.page.held, bookTitle: 'Given' }
     const { transaction } = b.through.store
-    let refused = 0
-    b.store.transaction = (fn) => (refused++ ? transaction(fn) : Promise.reject(new Error('The disk is full.')))
+    let refuse = 1
+    b.store.transaction = (fn) => (refuse-- > 0 ? Promise.reject(new Error('The disk is full.')) : transaction(fn))
     b.saving.named('Given')
     await b.later(100)
+    // Its last save and its moment.
+    refuse = 2
     void b.saving.close()
     await b.later(100)
+    refuse = 0
     await b.let(0)
     await b.later(20_000)
     expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Given')
