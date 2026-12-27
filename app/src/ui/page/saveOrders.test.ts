@@ -139,6 +139,19 @@ async function desk() {
     })
   }
 
+  /** Each of the section's moments kept for good: its words, and the chapter title, name and subtitle it stands under. */
+  async function keptAs(id: string): Promise<string[]> {
+    return store.transaction(async (tx) => {
+      const outlines = await tx.outlinesOf(draft.id)
+      return (await tx.versionsOf(id))
+        .filter((v) => v.kept)
+        .map((v) => {
+          const o = outlineAt(outlines, v.createdAt)
+          return JSON.stringify([v.content, titleIn(outlines, id, v.createdAt), o?.title, o?.subtitle ?? ''])
+        })
+    })
+  }
+
   /** The store as one page reaches it. */
   function gate(page: () => DeskPage): Pick<DeskPage, 'hold' | 'holds' | 'land' | 'refuseOnceLanded' | 'twice'> & { store: Store } {
     let held = false
@@ -259,7 +272,7 @@ async function desk() {
   }
   const later = async (ms: number): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms))
 
-  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, type, close, later, text, versions, kept, has }
+  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, type, close, later, text, versions, kept, has, keptAs }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -590,6 +603,11 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     for (const id of d.sectionIds) {
       const versions = await d.versions(id)
       if (new Set(versions.map((v) => v.seq)).size !== versions.length) wrong.push(`two versions of ${chapter(id)} share a place in their order`)
+    }
+    // The same words under the same titles are never kept twice, by a save run twice or tried again.
+    for (const id of d.sectionIds) {
+      const kept = await d.keptAs(id)
+      if (new Set(kept).size !== kept.length) wrong.push(`${chapter(id)} has the same words kept twice: ${kept.filter((k, i) => kept.indexOf(k) !== i)}`)
     }
     // Years on, thinned: only what is kept for good is still there.
     vi.setSystemTime(Date.now() + 800 * DAY)

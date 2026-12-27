@@ -473,6 +473,55 @@ describe('a late save that finds other words stored', () => {
     }
   })
 
+  it('late words for a chapter that left, under the title it left with, are not kept twice', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    const late = () => b.late({ words: MINE, title: '' }, { from: [{ words: START, title: '' }] })
+    expect(await late()).toMatchObject({ stored: false, kept: 'words' })
+    const once = await b.versions()
+    const outlines = await s.store.transaction((tx) => tx.outlinesOf(b.piece.id))
+    s.clock.pass(MIN)
+    expect(await late()).toMatchObject({ stored: false, kept: 'words' })
+    expect(await b.versions()).toEqual(once)
+    expect(await s.store.transaction((tx) => tx.outlinesOf(b.piece.id))).toEqual(outlines)
+  })
+
+  it('the book’s name and subtitle typed on the page of a chapter that left are stored, as from any page', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    const from = [{ words: '', title: '', subtitle: '' }]
+    const saved = await b.save({ words: MINE, title: '', subtitle: 'A year by the sea' }, { from, name: 'The harbour' })
+    expect(saved).toMatchObject({ stored: true })
+    expect(await storedPiece(s.deps, b.piece.id)).toMatchObject({ title: 'The harbour', subtitle: 'A year by the sea' })
+    expect((await storedPiece(s.deps, b.piece.id))!.sections.map((c) => c.title)).toEqual(['Two'])
+    // A late save written from what is stored: its name is stored as given, and its subtitle with its words.
+    const then = [{ words: MINE, title: '', subtitle: 'A year by the sea' }]
+    await b.late({ words: MINE, title: '', subtitle: 'Two years by the sea' }, { from: then, name: 'The harbour, again' })
+    expect(await storedPiece(s.deps, b.piece.id)).toMatchObject({ title: 'The harbour, again', subtitle: 'Two years by the sea' })
+    expect(await b.kept()).toEqual([])
+  })
+
+  it('a late save for a chapter that left does not go over a newer subtitle: both are kept, as anywhere', async () => {
+    const s = setup()
+    const b = await book(s)
+    await emptied(s, b)
+    await removeChapter(s.deps, b.piece.id, { sectionId: b.sectionId, held: [] })
+    await setSubtitle(s.deps, b.piece, 'Stored since')
+    s.clock.pass(MIN)
+    const saved = await b.late({ words: '', title: '', subtitle: 'Typed late' }, { from: [{ words: '', title: '', subtitle: '' }], name: 'Typed late too' })
+    expect(saved).toMatchObject({ stored: false, kept: 'titles' })
+    expect(await storedPiece(s.deps, b.piece.id)).toMatchObject({ title: '', subtitle: 'Stored since' })
+    const outlines = await s.store.transaction((tx) => tx.outlinesOf(b.piece.id))
+    expect(outlines.some((o) => o.subtitle === 'Typed late' && o.title === 'Typed late too')).toBe(true)
+    // The open page of a window that holds the piece stays the book's, and what was stored is kept.
+    await b.save({ words: '', title: '', subtitle: 'Typed here' }, { from: [{ words: '', title: '', subtitle: '' }] })
+    expect((await storedPiece(s.deps, b.piece.id))!.subtitle).toBe('Typed here')
+  })
+
   it('other words stored for a chapter that left are kept before its open page writes on', async () => {
     const s = setup()
     const b = await book(s)
