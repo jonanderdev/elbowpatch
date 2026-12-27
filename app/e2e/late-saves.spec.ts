@@ -7,15 +7,18 @@ import { seedBook, seedEssay } from './seeded'
 // (docs/decisions/0020): what comes before must hold, and the test goes red once the case is fixed.
 //
 // A save hangs before its transaction starts: the connection has dropped, and opening the database again takes for
-// ever. Everything asked after it goes through a connection of its own, as when the browser says the first is gone.
+// ever. The window waits for that with everything it asks after, its next tries too. `alone`: the browser also says the
+// connection is gone, so what is asked after the save goes through another, and only the save hangs.
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'the connection is dropped by hand, and tried in Chromium alone')
 
 const START = 'Salt on the windows.'
 
 interface Late {
-  /** The next transaction hangs. */
-  drop: boolean
+  /** The next transaction hangs: with all that follow, or alone. */
+  drop?: 'all' | 'alone' | undefined
+  /** Every transaction is refused. */
+  broken?: boolean
   hung?: IDBOpenDBRequest
 }
 type WithLate = Window & { late: Late }
@@ -24,13 +27,15 @@ type WithLate = Window & { late: Late }
 test.beforeEach(({ context }) =>
   context.addInitScript(() => {
     window.requestIdleCallback = () => 0
-    const late: Late = { drop: false }
+    const late: Late = {}
     ;(window as unknown as WithLate).late = late
     const { transaction } = IDBDatabase.prototype
     const { open } = IDBFactory.prototype
     IDBDatabase.prototype.transaction = function (...args) {
+      if (late.broken) throw new DOMException('The disk is full.', 'QuotaExceededError')
       if (!late.drop) return transaction.apply(this, args)
-      late.drop = false
+      const { drop } = late
+      late.drop = undefined
       IDBFactory.prototype.open = function (...name) {
         IDBFactory.prototype.open = open
         const request = open.apply(this, name)
@@ -39,17 +44,17 @@ test.beforeEach(({ context }) =>
         late.hung = request
         return request
       }
-      setTimeout(() => this.dispatchEvent(new Event('close')))
+      if (drop === 'alone') setTimeout(() => this.dispatchEvent(new Event('close')))
       throw new DOMException('The connection is gone.', 'InvalidStateError')
     }
   }),
 )
 
 /** Types, and the save of it hangs. */
-async function typeAndHang(page: Page, words: string): Promise<void> {
-  await page.evaluate(() => {
-    ;(window as unknown as WithLate).late.drop = true
-  })
+async function typeAndHang(page: Page, words: string, what: 'all' | 'alone' = 'all'): Promise<void> {
+  await page.evaluate((what) => {
+    ;(window as unknown as WithLate).late.drop = what
+  }, what)
   await page.keyboard.type(words)
   await page.waitForFunction(() => (window as unknown as WithLate).late.hung !== undefined)
   // Past the longest any save waits: none but the one that hangs would store them.
@@ -60,6 +65,13 @@ const end = (how: 'success' | 'error') => (page: Page) =>
   page.evaluate((how) => void (window as unknown as WithLate).late.hung!.dispatchEvent(new Event(how)), how)
 const land = end('success')
 const refuse = end('error')
+/** Refused, as is all this window asks from then on. */
+async function refuseForGood(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    ;(window as unknown as WithLate).late.broken = true
+  })
+  await refuse(page)
+}
 
 /** All the app has of the section written in: its text, its moments, and what is put aside. */
 const everywhere = (page: Page): Promise<{ text: string; moments: string[]; aside: string[] }> =>
@@ -117,6 +129,7 @@ async function secondWindow(context: BrowserContext, words: string): Promise<Pag
   await page.goto('./#/p/book')
   await page.getByRole('button', { name: 'Write here' }).click()
   await toWrite(page)
+  await expect(page.locator('.body')).toHaveText(START)
   await page.keyboard.type(words)
   await saved(page, words)
   return page
@@ -137,7 +150,7 @@ test('1. a save that lands late does not go over what another window wrote', asy
 
 test('2. a closed page’s save that lands late does not go over what was written since in the same window', async ({ page }) => {
   await firstWindow(page)
-  await typeAndHang(page, ' Before leaving.')
+  await typeAndHang(page, ' Before leaving.', 'alone')
   await page.locator('.head .home').click()
   await expect(library(page)).toBeVisible()
   await write(page, 'Essay')
@@ -174,13 +187,13 @@ test('3. words typed while a save hangs are kept when another window takes the p
 })
 
 test.describe('5. words waiting for Save a copy are kept when the writer types in that section', () => {
-  /** " Waiting." is put aside, older than what the second window wrote; the writer goes on typing there. */
-  async function typesWhileWaiting(page: Page, context: BrowserContext, kind?: 'book'): Promise<Page> {
+  /** " Waiting." is put aside, older than what the second window wrote, by a window that could store nothing more. */
+  async function wordsWait(page: Page, context: BrowserContext, kind?: 'book'): Promise<Page> {
     test.slow()
     await firstWindow(page, kind)
     await typeAndHang(page, ' Waiting.')
     const second = await secondWindow(context, ' From the second.')
-    await refuse(page)
+    await refuseForGood(page)
     await page.waitForTimeout(8000)
     await page.close()
     expect(await has(second, 'Waiting.')).toBe(true)
@@ -188,7 +201,7 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
   }
 
   test('and hides the tab', async ({ page, context }) => {
-    const second = await typesWhileWaiting(page, context)
+    const second = await wordsWait(page, context)
     await second.keyboard.type(' And more.')
     await second.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
@@ -202,7 +215,7 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
   })
 
   test('and goes to another chapter at once', async ({ page, context }) => {
-    const second = await typesWhileWaiting(page, context, 'book')
+    const second = await wordsWait(page, context, 'book')
     // Contents is a rail on desktop and a sheet on a phone, which takes longer to reach: a page turned past the end is as quick on both.
     await second.keyboard.type(' And more.')
     await second.keyboard.press('PageDown')
@@ -215,8 +228,8 @@ test.describe('5. words waiting for Save a copy are kept when the writer types i
   })
 
   test('and goes to another piece during a slow save', async ({ page, context }) => {
-    const second = await typesWhileWaiting(page, context)
-    await typeAndHang(second, ' And more.')
+    const second = await wordsWait(page, context)
+    await typeAndHang(second, ' And more.', 'alone')
     await second.locator('.head .home').click()
     await expect(library(second)).toBeVisible()
     await write(second, 'Essay')

@@ -264,6 +264,8 @@ describe('words', () => {
       await window.leave()
       await secondWrites(MORE)
       await rest.land()
+      await app.later(10_000)
+      await app.launch()
     },
     () => {
       isNotLost(since(MORE))
