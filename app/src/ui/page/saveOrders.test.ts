@@ -787,7 +787,8 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     // And chapters do leave, the one with the title page too, and come back.
     expect(back).toBeGreaterThan(50)
     expect(firstRemoved).toBeGreaterThan(20)
-    // And chapters new in a draft join it.
+    // And chapters are started, new in a draft, and join it.
+    expect(added).toBeGreaterThan(500)
     expect(joined).toBeGreaterThan(200)
   }, 240_000)
 })
