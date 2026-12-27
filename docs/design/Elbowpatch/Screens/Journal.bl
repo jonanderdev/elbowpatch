@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798376690643
+  gen: 1798376690648
 ---
 a03e0bdf2c53f920 al(v) p(0,0) s(390,844) f[(272b44b536d278ec,tok(color.page,#F3F3F0))] clip "Journal title page · Name selected · 390"
   d27203f0772e786d r p(24,64) s(1,780) f[(8bec7af309e68977,tok(color.hairline,#E2E2DE))] abs "Margin rule"
@@ -111,28 +111,27 @@ de5ebd2da7204c6e al(v) p(2580,0) s(390,844) f[(34e8f4547ac63980,tok(color.page,#
     20e9ffd281a69101 t("Walked to the bakery anyway, under the big umbrella. The woman at the counter remembered the rye from last Monday and had already wrapped one. Small things like that carry a whole day.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,259.93) s(fill,hug:167.4) ext(322,) f[(a4d0577021e430ab,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
     07bb3929e804a214 t("Wrote for an hour after lunch. Not much came, but what came was honest, and I did not delete it. The chapter about the harbour is starting to sound like the harbour.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,445.33) s(fill,hug:139.5) ext(322,) f[(7c96c370c4423564,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
     dd7bc3425dd507b7 t("Tonight I want to be in bed before eleven. Saying it here so I have to.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,602.83) s(fill,hug:55.8) ext(322,) f[(83f877bb09c7767c,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
-  6a7b76ae719d15e1 al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
-    7c28a2f4dd30164c fr p(44,45.5) s(1,1) f[] "Spacer"
-    2121fa589c865bd4 inst("Tools bar · phone",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) mid(684e1b9e9e5cc26c) p(48.18,24) s(hug:325.82,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar"
-      beb161454ac31620 al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) mref(22cd9071745b6223) p(4,13) s(hug:119.82,hug:18) f[] "Count"
-        62c8c8a0a4e54763 t("26 Oct · 312 words",Elbowpatch Text:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) mref(61a423b6d9bee663) ov[textData] p(10,0) s(hug:103.82,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
-      c57e0657914eb906 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(123.82,13) s(hug:9,18) f[] "Separator"
+  6a7b76ae719d15e1 al(h,x(e),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
+    2121fa589c865bd4 inst("Tools bar · phone",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) mid(684e1b9e9e5cc26c) p(43.38,24) s(hug:330.62,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar"
+      beb161454ac31620 al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) mref(22cd9071745b6223) p(4,13) s(hug:124.62,hug:18) f[] "Count"
+        62c8c8a0a4e54763 t("26 Oct  ·  312 words",Elbowpatch Text:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) mref(61a423b6d9bee663) ov[textData] p(10,0) s(hug:108.62,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
+      c57e0657914eb906 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(128.62,13) s(hug:9,18) f[] "Separator"
         eef5121bda3af759 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
-      d8b9f3c1616855ec inst("Icon button",canvas(Components)) at(state(rest)) p(132.82,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
+      d8b9f3c1616855ec inst("Icon button",canvas(Components)) at(state(rest)) p(137.62,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
         override(cc013b46099186ed) slot ov[slotFollow_ff32393f]
           e8e06212d4724633 inst(Icon/export,canvas(Components)) p(0,0) ext(20,20) mref(e1d15c8cbd113326) "Icon/export"
-      4fa58ce35a56174b inst("Icon button",canvas(Components)) at(state(rest)) p(168.82,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
+      4fa58ce35a56174b inst("Icon button",canvas(Components)) at(state(rest)) p(173.62,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
         override(cc013b46099186ed) slot ov[slotFollow_141e02af]
           e0aa27e2c00512b1 inst(Icon/history,canvas(Components)) p(0,0) ext(20,20) mref(fdf01f4bf5b27ac7) "Icon/history"
-      4f4f5f1cd1f8edb5 inst("Icon button",canvas(Components)) at(state(rest)) p(204.82,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
+      4f4f5f1cd1f8edb5 inst("Icon button",canvas(Components)) at(state(rest)) p(209.62,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
         override(cc013b46099186ed) slot ov[slotFollow_5ac18b80]
           3598d6b8dc8bb272 t("Aa",Elbowpatch Text:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) mref(bf1ded5dc74bf349) p(-0.18,2) s(hug:20.36,hug:16) f[(f4e3d2a7f8a26415,tok(color.title,#1F1F1F))] "Aa"
-      ecdb70a01f9dc0e9 inst("Icon button",canvas(Components)) at(state(rest)) p(240.82,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
+      ecdb70a01f9dc0e9 inst("Icon button",canvas(Components)) at(state(rest)) p(245.62,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
         override(cc013b46099186ed) slot ov[slotFollow_ea9326c0]
           0f5ce1186dabd4af inst(Icon/moon,canvas(Components)) p(0,0) ext(20,20) mref(946cab466b6a5073) "Icon/moon"
-      5ba2b4636a25436f inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(276.82,13) s(hug:9,18) f[] "Separator"
+      5ba2b4636a25436f inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(281.62,13) s(hug:9,18) f[] "Separator"
         e1e83958141a33b9 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
-      de563bb97039ec96 inst("Icon button",canvas(Components)) at(state(rest)) p(285.82,4) ext(36,36) mref(92be042b791958fa) "Close"
+      de563bb97039ec96 inst("Icon button",canvas(Components)) at(state(rest)) p(290.62,4) ext(36,36) mref(92be042b791958fa) "Close"
         override(cc013b46099186ed) slot ov[slotFollow_29e48777]
           860d5e335223f08f inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(251e0e36d00c4e1b) "Icon/close"
   d4da61f7d1f5a997 inst("Days sheet · month",canvas(Components),emb,al(v,pad(14:$spacing.month.top,12:$spacing.sheet.edge,16:$spacing.sheet.bottom,12:$spacing.sheet.edge))) ov[layoutBehavior] mid(2f9d871eb3f13cdb) p(12,412) s(366,hug:352) f[(e8b157a83aa411f2,tok(color.surface,#FAFAF8))] st[(7a6955e7b85cb12e,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(20:$radius.sheet) shadow(o(0.04),y(1),blur(2),id(ad572b78e10acf6c)) shadow(o(0.08),y(8),blur(28),id(84173bfb52a76785)) abs $shadow.lift "Days"
@@ -279,28 +278,27 @@ de5ebd2da7204c6e al(v) p(2580,0) s(390,844) f[(34e8f4547ac63980,tok(color.page,#
     1c9e0d3af9aa3578 t("Walked to the bakery anyway, under the big umbrella. The woman at the counter remembered the rye from last Monday and had already wrapped one. Small things like that carry a whole day.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,259.93) s(fill,hug:167.4) ext(322,) f[(8363e5cc54db3b83,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
     942eb74d03ff3836 t("Wrote for an hour after lunch. Not much came, but what came was honest, and I did not delete it. The chapter about the harbour is starting to sound like the harbour.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,445.33) s(fill,hug:139.5) ext(322,) f[(515d23033ac0726f,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
     50d496c932d66183 t("Tonight I want to be in bed before eleven. Saying it here so I have to.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,602.83) s(fill,hug:55.8) ext(322,) f[(c062f004f741d2a5,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
-  1d889f439c26a555 al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
-    95f29f6a7debde30 fr p(44,45.5) s(1,1) f[] "Spacer"
-    05305dd05c5c3b8a inst("Tools bar · phone",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) mid(684e1b9e9e5cc26c) p(48.18,24) s(hug:325.82,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar"
-      b549926666f08d1e al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) mref(22cd9071745b6223) p(4,13) s(hug:119.82,hug:18) f[] "Count"
-        1aa3a23e30c1ff81 t("26 Oct · 312 words",Elbowpatch Text:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) mref(61a423b6d9bee663) ov[textData] p(10,0) s(hug:103.82,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
-      dfcaf1859c0351d3 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(123.82,13) s(hug:9,18) f[] "Separator"
+  1d889f439c26a555 al(h,x(e),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
+    05305dd05c5c3b8a inst("Tools bar · phone",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) mid(684e1b9e9e5cc26c) p(43.38,24) s(hug:330.62,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar"
+      b549926666f08d1e al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) mref(22cd9071745b6223) p(4,13) s(hug:124.62,hug:18) f[] "Count"
+        1aa3a23e30c1ff81 t("26 Oct  ·  312 words",Elbowpatch Text:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) mref(61a423b6d9bee663) ov[textData] p(10,0) s(hug:108.62,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
+      dfcaf1859c0351d3 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(128.62,13) s(hug:9,18) f[] "Separator"
         0021207635fe665b r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
-      830f8d9faf7911db inst("Icon button",canvas(Components)) at(state(rest)) p(132.82,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
+      830f8d9faf7911db inst("Icon button",canvas(Components)) at(state(rest)) p(137.62,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
         override(cc013b46099186ed) slot ov[slotFollow_ff32393f]
           bfab6f820d4d1f80 inst(Icon/export,canvas(Components)) p(0,0) ext(20,20) mref(e1d15c8cbd113326) "Icon/export"
-      bbfd2783ca4ba301 inst("Icon button",canvas(Components)) at(state(rest)) p(168.82,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
+      bbfd2783ca4ba301 inst("Icon button",canvas(Components)) at(state(rest)) p(173.62,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
         override(cc013b46099186ed) slot ov[slotFollow_141e02af]
           abd6a55ac4557040 inst(Icon/history,canvas(Components)) p(0,0) ext(20,20) mref(fdf01f4bf5b27ac7) "Icon/history"
-      106edfc008d28b25 inst("Icon button",canvas(Components)) at(state(rest)) p(204.82,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
+      106edfc008d28b25 inst("Icon button",canvas(Components)) at(state(rest)) p(209.62,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
         override(cc013b46099186ed) slot ov[slotFollow_5ac18b80]
           92a349bd6dda1cd2 t("Aa",Elbowpatch Text:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) mref(bf1ded5dc74bf349) p(-0.18,2) s(hug:20.36,hug:16) f[(f4e3d2a7f8a26415,tok(color.title,#1F1F1F))] "Aa"
-      bcb630ac5372b40c inst("Icon button",canvas(Components)) at(state(rest)) p(240.82,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
+      bcb630ac5372b40c inst("Icon button",canvas(Components)) at(state(rest)) p(245.62,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
         override(cc013b46099186ed) slot ov[slotFollow_ea9326c0]
           18290df85d85fced inst(Icon/moon,canvas(Components)) p(0,0) ext(20,20) mref(946cab466b6a5073) "Icon/moon"
-      a95e0c0492d71ef1 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(276.82,13) s(hug:9,18) f[] "Separator"
+      a95e0c0492d71ef1 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(281.62,13) s(hug:9,18) f[] "Separator"
         bb7cee4ff5798bfb r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
-      c7f4ee6355f525f6 inst("Icon button",canvas(Components)) at(state(rest)) p(285.82,4) ext(36,36) mref(92be042b791958fa) "Close"
+      c7f4ee6355f525f6 inst("Icon button",canvas(Components)) at(state(rest)) p(290.62,4) ext(36,36) mref(92be042b791958fa) "Close"
         override(cc013b46099186ed) slot ov[slotFollow_29e48777]
           2c3889ec858a60f7 inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(251e0e36d00c4e1b) "Icon/close"
   dde1677b5f6a053e inst("Days sheet · list",canvas(Components),emb,al(v,pad(18:$spacing.list.top,10:$spacing.list.side,16:$spacing.sheet.bottom,10:$spacing.list.side))) ov[layoutBehavior] mid(7312e6a979dd5663) p(12,377) s(366,hug:388) f[(3a0f0eb2cfa32e5a,tok(color.surface,#FAFAF8))] st[(5d1e31d9dc307eb8,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(20:$radius.sheet) shadow(o(0.04),y(1),blur(2),id(ec3ff5beb7fd7960)) shadow(o(0.08),y(8),blur(28),id(360adacd08fe42d0)) abs $shadow.lift "Days sheet"
