@@ -20,6 +20,8 @@ export function useSettling(o: {
   ready: boolean
   /** Whether this window holds the piece right now. */
   holds(pieceId: string): boolean
+  /** A round that tries again stored or kept some: what the library shows may have changed, a piece new to it too. */
+  onSettled?(): void
 }): {
   /** Settles what is put aside, for these sections or for all, as far as it can be. Never throws. */
   settle(sectionIds?: string[]): Promise<void>
@@ -57,12 +59,22 @@ export function useSettling(o: {
     const again = setInterval(() => {
       if (going) return
       going = true
-      void settle().finally(() => {
+      let some = false
+      const { deps, lock } = now.current
+      void settleAside({
+        deps,
+        lock,
+        holds: (id) => now.current.holds(id),
+        settled() {
+          some = true
+        },
+      }).finally(() => {
         going = false
+        if (some) now.current.onSettled?.()
       })
     }, AGAIN)
     return () => clearInterval(again)
-  }, [waiting, settle])
+  }, [waiting])
 
   return { settle, open }
 }

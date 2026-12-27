@@ -75,7 +75,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
   /** Whether this window holds a piece right now: set below, once the lock is followed. */
   const holdsPiece = useRef<(pieceId: string) => boolean>(() => false)
   // Words put aside are settled while any wait, and for a section before it opens (0020).
-  const { settle, open } = useSettling({ deps, lock, ready, holds: (id) => holdsPiece.current(id) })
+  const { settle, open } = useSettling({ deps, lock, ready, holds: (id) => holdsPiece.current(id), onSettled: () => void refresh().catch(() => {}) })
 
   // Startup (0010): open the store and run its migrations, bring back text a
   // crash left, lay out the last piece behind the library, wait for the fonts,

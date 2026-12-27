@@ -151,6 +151,31 @@ describe('with nothing held, windows and pages take turns', () => {
     expect(await app.piece()).toMatchObject({ title: 'New name', subtitle: 'New subtitle', sections: [{ title: 'New title' }, {}] })
   })
 
+  it('and words a closed page left, stored by the round that tries again, have the library read again: a new essay is listed (F5)', async () => {
+    app = await startApp()
+    const window = await app.window()
+    const page = await window.open()
+    const save = page.hold()
+    page.type({ markdown: FIRST })
+    await app.later(1000)
+    const left = window.leave()
+    await app.later(2000)
+    await left
+    await save.refuse()
+    await app.later(100)
+    expect(await app.text()).toBe(START)
+    expect(window.librarySaysCannotSave()).toBe(true)
+    const before = window.libraryReadAgain()
+    // Storage works again, and the round comes by.
+    await app.later(6000)
+    expect(await app.text()).toBe(FIRST)
+    expect(window.librarySaysCannotSave()).toBe(false)
+    expect(window.libraryReadAgain()).toBe(before + 1)
+    // With nothing more to settle, it is not read again.
+    await app.later(20_000)
+    expect(window.libraryReadAgain()).toBe(before + 1)
+  })
+
   it('and a new name from the library is there in the other window', async () => {
     app = await startApp()
     const window = await app.window()

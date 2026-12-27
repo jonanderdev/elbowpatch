@@ -50,6 +50,8 @@ export interface Desk<G> {
   leave(): Promise<void>
   rename(title: string): Promise<void>
   librarySaysCannotSave(): boolean
+  /** How often the library was read again because words put aside were settled while the app ran. */
+  libraryReadAgain(): number
   /** *Save a copy* in the library: the files it hands over. */
   saveCopy(): { name: string; text: string }[]
   putAside(sectionId: string): string[]
@@ -60,6 +62,7 @@ export interface Desk<G> {
 export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string, gate: () => G): Desk<G> {
   const lock = writerLock()
   let page: OpenPage<G> | null = null
+  let readAgain = 0
   let app!: Pick<Desk<G>, 'writer' | 'open' | 'writeHere' | 'leave' | 'librarySaysCannotSave' | 'saveCopy'> & { rename(piece: Piece, title: string): void }
 
   function App(): ReactElement {
@@ -72,7 +75,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       [],
     )
     const holdsPiece = useRef<(id: string) => boolean>(() => false)
-    const { open } = useSettling({ deps, lock, ready: true, holds: (id) => holdsPiece.current(id) })
+    const { open } = useSettling({ deps, lock, ready: true, holds: (id) => holdsPiece.current(id), onSettled: () => void readAgain++ })
     const { writer, holds, writeHere } = useWriterLock(lock, opened?.piece.id, flushPage, closing)
     holdsPiece.current = (id) => id === opened?.piece.id && holds()
     const { rename } = useNames({ deps, ready: true, pieces: [], saveFirst, refresh: async () => {} })
@@ -193,6 +196,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       app.rename((await storedPiece(deps, pieceId))!, title)
     },
     librarySaysCannotSave: () => app.librarySaysCannotSave(),
+    libraryReadAgain: () => readAgain,
     saveCopy: () => app.saveCopy(),
     putAside: (sectionId) => unsaved.of(sectionId).map((u) => u.markdown),
     settleLastSession: () => settleLastSession(deps, lock),

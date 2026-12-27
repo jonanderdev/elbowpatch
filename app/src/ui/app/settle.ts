@@ -10,6 +10,8 @@ export interface SettleSeams {
   lock: WriterLock
   /** Whether this window holds the piece right now: its lock is then not asked for again. */
   holds?(pieceId: string): boolean
+  /** An entry went, its words stored or kept. */
+  settled?(u: Unsaved): void
 }
 
 /** How long one entry may take before the next is tried. A save that lands later still settles it. */
@@ -43,13 +45,13 @@ export async function settleAside(seams: SettleSeams, only?: string[]): Promise<
   }
 }
 
-async function settle({ deps, lock, holds }: SettleSeams, u: Unsaved): Promise<void> {
+async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): Promise<void> {
   // One writer at a time (0010): while another window holds the piece, its words are that window's to settle.
   const held = holds?.(u.pieceId) ? undefined : await lock.hold(u.pieceId, async () => {}).catch(() => null)
   if (held === null) return
   try {
     const saved = await store(deps, u)
-    if (saved.stored || saved.kept) unsaved.settled(u)
+    if ((saved.stored || saved.kept) && unsaved.settled(u)) settled?.(u)
   } catch {
     unsaved.failed(u)
   } finally {
