@@ -50,14 +50,19 @@ export function useChapterStart({ deps, pieceId, sectionId, writes, editor, savi
     const newSectionId = deps.ids.next()
     let piece: Piece | undefined
     // The text cannot change from here, so the halves stay true to it.
-    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      // Words another page put aside for this chapter reach it first, as its text or a moment: split under them, they
-      // would land on half of what they were written from. While they cannot be settled, the text stays whole.
-      await settle([sectionId])
-      if (unsaved.toSettle(sectionId).length > 0) throw new Error('The chapter has words not stored yet.')
-      piece = await startChapterAt(deps, pieceId, { sectionId, whole, ...halves, newSectionId })
-      return piece
-    })
+    // Words another page put aside for this chapter reach it first, as its text or a moment: split under them, they
+    // would land on half of what they were written from. While they cannot be settled, the text stays whole.
+    const done = await reshapeHeld(
+      editor,
+      saving,
+      keyboard,
+      async (whole) => {
+        if (unsaved.toSettle(sectionId).length > 0) throw new Error('The chapter has words not stored yet.')
+        piece = await startChapterAt(deps, pieceId, { sectionId, whole, ...halves, newSectionId })
+        return piece
+      },
+      () => settle([sectionId]),
+    )
     if (done && piece) {
       rememberSplit(newSectionId, { into: sectionId, after: halves.after, seam: halves.seam })
       onStarted(piece, newSectionId, halves.after)

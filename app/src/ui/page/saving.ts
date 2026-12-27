@@ -64,8 +64,11 @@ export interface Saving {
    * for the text it holds is no longer the section's. False, with everything as it was, when the words could not
    * be stored, an earlier page has not finished, or `change` failed. `change` may also decline, with undefined:
    * nothing went wrong, so nothing is said, and the page goes on as before.
+   *
+   * `settle`: settles what other pages put aside for the section, first. That can change the text under this page,
+   * so what the page holds is then stored once more, by the rule: it stays the text, and the other words are kept.
    */
-  reshape(change: (whole: string) => Promise<Piece | undefined>): Promise<boolean>
+  reshape(change: (whole: string) => Promise<Piece | undefined>, settle?: () => Promise<void>): Promise<boolean>
   /** A split is running or has run: what this page holds and counts is no longer the section's. */
   sealed(): boolean
   /** Another window writes the piece now. */
@@ -351,10 +354,14 @@ export function createSaving(o: SavingOptions): Saving {
     nameInDoubt(): void {
       doubts++
     },
-    async reshape(change): Promise<boolean> {
+    async reshape(change, settle): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
-      // Text read differently from how it is stored counts as a change too: it is stored first.
-      if (changed(reads())) save.touch()
+      const others = unsaved.toSettle(o.sectionId).some((u) => u.page !== page)
+      if (others) await settle?.()
+      if (closed || sealed || o.readOnly()) return false
+      // Text read differently from how it is stored counts as a change too: it is stored first. So is the page's
+      // text when words settled just now may have taken its place.
+      if (changed(reads()) || (others && settle)) save.touch()
       const [closedBehind, stored] = await Promise.all([
         settledWithin(o.closing(), SPLIT_WAIT),
         Promise.race([

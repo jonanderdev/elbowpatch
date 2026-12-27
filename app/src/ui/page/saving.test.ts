@@ -249,6 +249,32 @@ describe('a split through the page that holds the text', () => {
     expect((await b.texts()).join('')).toBe(BEFORE + AFTER)
   })
 
+  it('words another page put aside, settled as the text under this page, do not refuse it: the page’s words stay the text, and the others are kept (F4)', async () => {
+    const b = await openBook()
+    // A page closed elsewhere typed from the same text this one shows, and its words still wait.
+    unsaved.put('elsewhere', {
+      piece: b.piece,
+      pieceId: b.piece.id,
+      sectionId: b.sectionId,
+      name: 'x.md',
+      markdown: `${WHOLE} Typed elsewhere.`,
+      title: null,
+      titles: {},
+      from: [{ print: printOf(WHOLE) }],
+    })
+    const settle = () => settleAside({ deps: b.deps, lock, holds: () => true }, [b.sectionId])
+    // As § does it (useChapterStart).
+    const done = await b.saving.reshape(async (w) => {
+      if (unsaved.toSettle(b.sectionId).length > 0) throw new Error('The chapter has words not stored yet.')
+      return b.split(w)
+    }, settle)
+    expect(done).toBe(true)
+    expect(b.page.failed).toBe(false)
+    expect(await b.texts()).toEqual([BEFORE, AFTER])
+    expect((await momentsOf(b.deps, b.piece.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content)).toEqual([`${WHOLE} Typed elsewhere.`])
+    expect(unsaved.all()).toEqual([])
+  })
+
   it('takes the closing moment after it', async () => {
     const b = await openBook()
     await b.saving.reshape((w) => b.split(w))
