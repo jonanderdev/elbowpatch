@@ -1,6 +1,6 @@
 # 20. A save replaces only the words it was written from
 
-Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside. The stuck save and the calm line are not built yet: for those, 0010 says what the app does
+Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside, and a stuck save is said. The calm line is not built yet
 
 ## Context
 One window at a time writes a piece (0010), but the lock is asked before a save starts, not as it lands. A save that gets stuck can land after another window, or a later page of the same window, has stored newer words. Comparing dates did not settle it: a date says when something was typed or failed, never what it was typed over, and each fix by date opened another gap.
@@ -63,6 +63,13 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 
 ### A stuck save is said
 After 5 seconds a save not finished counts as refused: the page says so, and tries again.
+
+*Added 2026-12-27, as built:*
+- **The page does not wait for the stuck save.** It tries again as after a refused one, every few seconds while it is open, so several saves of one page can be under way and land in any order.
+- **Once a newer try has reached the store, an older one writes nothing.** The store runs one transaction at a time, so by then the newer one has ended. If it was refused, its page still holds the words and tries again. Nor does any try write once a split has taken the page's words along.
+- **A stuck save that lands before a newer one is stored as any save,** and the newer finds its own earlier words, which are no conflict. The line stays until the newest words are stored, and what waits is then tried at once.
+- **A closed page has finished closing** only when none of its saves can still land, stuck ones too, so a split or a removal still waits for them, and refuses if they take too long.
+- **The library** says it for a closed page's words when that page's last save, or settling them, has taken 5 seconds. A new name keeps its 2 seconds (0010).
 
 ### Nothing stored changes
 The database and the export stay as they are. A kept moment is a version like any other.
