@@ -10,6 +10,7 @@ import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSect
 import { type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
 import { settledWithin } from '../app/settled'
 import { names } from '../stores/names'
+import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
 import { type GivenName, pageName } from './pageName'
 
@@ -171,11 +172,13 @@ export function createSaving(o: SavingOptions): Saving {
     aside = { held: h, at }
   }
 
-  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. */
-  function settled(h: Held): void {
-    if (!aside || !sameHeld(aside.held, h)) return
-    for (const u of unsaved.of(o.sectionId)) if (u.page === page) unsaved.settled(u)
+  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. True if it went by this. */
+  function settled(h: Held): boolean {
+    if (!aside || !sameHeld(aside.held, h)) return false
+    let went = false
+    for (const u of unsaved.of(o.sectionId)) if (u.page === page && unsaved.settled(u)) went = true
     aside = null
+    return went
   }
 
   async function saveWords(): Promise<void> {
@@ -229,6 +232,7 @@ export function createSaving(o: SavingOptions): Saving {
       if (saved.stored || saved.kept) {
         // Another name was there, which this page had not heard of. The one typed here goes over it with the next save,
         // written from it then, unless it is heard of meanwhile. A page that writes no more leaves the piece as it is.
+        let went = false
         const writes = !closed && !sealed && !o.readOnly()
         if (saved.piece && nameTry?.found(saved.piece.title, writes)) {
           journal()
@@ -236,8 +240,10 @@ export function createSaving(o: SavingOptions): Saving {
         } else {
           if (typed === typedThen) typed = null
           // Only these words: newer ones put aside meanwhile stay.
-          settled(held)
+          went = settled(held)
         }
+        // Said by whichever page shows the section, or the book, next.
+        toSay.add(piece.id, sectionId, saved, went)
       }
       if (saved.piece) {
         // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.

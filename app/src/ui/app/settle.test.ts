@@ -4,11 +4,12 @@ import { momentsOf } from '../../domain/lookBack'
 import type { Piece } from '../../domain/model'
 import { newPiece, openPiece, removeChapter, rename, renameSection, storedPiece, takeMoment, withChapter, write } from '../../domain/pieces'
 import type { Store, WriterLock } from '../../domain/ports'
-import { printOf } from '../../domain/savePage'
+import { printOf, savePage } from '../../domain/savePage'
 import { thin } from '../../domain/thinning'
 import { startsFrom } from '../page/fields'
 import { heldFor, removeSettled } from '../page/useRemoveChapter'
 import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
+import { toSay } from '../stores/toSay'
 import { copyOf, type PutAside, unsaved } from '../stores/unsaved'
 import { openUnstored } from './openAt'
 import { settleAside } from './settle'
@@ -658,5 +659,38 @@ describe('a journal never stored, opened on a day (F9)', () => {
     const opened = await openUnstored(deps, draft, draft.sections[1]!.sectionId)
     expect(opened.piece.sections).toEqual(draft.sections.slice(0, 1))
     expect(opened.aside).toBeUndefined()
+  })
+})
+
+describe('what a page has to say of words settled', () => {
+  const says = () => toSay.all().map((t) => t.what)
+  const late = `${START} Typed.`
+
+  it('those a save kept, in a window that died before it could say so', async () => {
+    const b = await book()
+    await write(b.deps, b.piece, b.first, `${START} Written since.`)
+    b.aside('a', late, START)
+    await savePage(b.deps, { draft: b.piece, sectionId: b.first, holds: { words: late }, from: [{ words: START }], open: () => false })
+    await b.settle()
+    expect(await b.kept()).toEqual([late])
+    expect(says()).toEqual(['kept'])
+  })
+
+  it('those kept here, though their entry went before this window heard of it', async () => {
+    const b = await book()
+    await write(b.deps, b.piece, b.first, `${START} Written since.`)
+    b.aside('a', late, START)
+    const [entry] = unsaved.all()
+    // Another window's save finds them kept, and takes the entry away.
+    const store: Store = {
+      async transaction(fn) {
+        const done = await b.deps.store.transaction(fn)
+        unsaved.settled(entry!)
+        return done
+      },
+    }
+    await settleAside({ deps: { ...b.deps, store }, lock: free })
+    expect(await b.kept()).toEqual([late])
+    expect(says()).toEqual(['kept'])
   })
 })

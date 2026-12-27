@@ -3,8 +3,8 @@
 //
 // What is still copied, being woven into the screens: from App, saveFirst, how a section is opened, left and taken, and
 // which piece this window is taken to hold when words put aside are settled;
-// from Page, what its text and title fields hold, putting words aside before another section (leaveFor), telling the
-// names store what is typed (nameTyped), and taking a name given elsewhere while it is open (takeName).
+// from Page, what its text and title fields hold, what stands before the calm line at its foot, putting words aside before another
+// section (leaveFor), telling the names store what is typed (nameTyped), and taking a name given elsewhere while it is open (takeName).
 
 import { createElement, Fragment, type ReactElement, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { render } from 'react-dom'
@@ -17,7 +17,9 @@ import type { Editor } from '../../page/editor'
 import { useCannotSave } from '../library/useCannotSave'
 import { fillTitleFields, keptFor, type Opened, type TitleRefs } from '../page/fields'
 import type { Held, Saving } from '../page/saving'
+import { useOutline } from '../page/useOutline'
 import { useSaving } from '../page/useSaving'
+import { useToSayLine } from '../page/useToSayLine'
 import { names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 import { settled } from './settled'
@@ -38,6 +40,10 @@ export interface OpenPage<G> {
   holds(): Held
   type(what: OnPage): void
   saysCannotSave(): boolean
+  /** The calm line at its foot that says other words were kept, or that a chapter is back. */
+  says(): string | null
+  /** The chapters its Contents lists. */
+  contents(): string[]
   /** Page, leaveFor. */
   leaveFor(): void
 }
@@ -138,9 +144,11 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       readOnly,
       place: () => undefined,
       pages: () => ({ screen: 'phone', count: 1 }),
-      onStored: () => {},
+      onStored: (stored) => live.stored(stored),
       ...refs,
     })
+    const live = useOutline(deps, piece, sectionId, 0)
+    const line = useToSayLine({ deps, piece, sectionId, live, writes: !readOnly, free: !failed })
 
     const now: OpenPage<G> = {
       gate: mine,
@@ -165,6 +173,8 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       },
       // The foot says that another window writes before it says this (StatusLine).
       saysCannotSave: () => failed && writer !== 'elsewhere',
+      says: () => line,
+      contents: () => live.outline.sections.map((s) => s.sectionId),
       leaveFor: () => saving?.journal(),
     }
     const taking = useRef(saving)

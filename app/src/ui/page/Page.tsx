@@ -44,6 +44,7 @@ import { useRail } from './useRail'
 import { useRejoin } from './useRejoin'
 import { heldFor, useRemoveChapter } from './useRemoveChapter'
 import { useSaving } from './useSaving'
+import { LINE_STAYS, useToSayLine } from './useToSayLine'
 import { FieldBar, SelectionMenu, useKeyboard, WritingBar } from './Writing'
 
 export type { OpenAt, Opened } from './fields'
@@ -692,8 +693,22 @@ export function Page({
     return () => window.removeEventListener('pointerdown', onDown)
   }, [covered, closeSheet])
 
-  /** The line the page opened with, or one said after a passage was brought back, is calm: secondary, with no surface, and the folio stands aside for it. */
-  const calm = line !== null && (line === opened.line || line === brought) && writer !== 'elsewhere' && !failed
+  // A sheet over the page: the phone's, which a tap outside closes. The focus can stay in the text under it,
+  // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
+  // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
+  const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
+  // Said once, so not while the foot is out of sight, behind the library, a sheet, or the phone's keyboard and its bar;
+  // nor while the tools bar is there, which would lift it onto the text.
+  const kept = useToSayLine({
+    deps,
+    piece,
+    sectionId,
+    live,
+    writes: !readOnly,
+    free: !failed && line === null && !covered && !tools && !sheetOver && !keyboard,
+  })
+  /** The line the page opened with, one said after a passage was brought back, or after a save kept both, is calm: secondary, with no surface, and the folio or the day's words stand aside for it. */
+  const calm = kept !== null || (line !== null && (line === opened.line || line === brought) && writer !== 'elsewhere' && !failed)
 
   // What was said of a passage that did not come back stays a few seconds, as any line does.
   useEffect(() => {
@@ -705,7 +720,7 @@ export function Page({
   // A calm line at the foot for a few seconds.
   useEffect(() => {
     if (!line) return
-    const t = setTimeout(() => setLine(null), 4000)
+    const t = setTimeout(() => setLine(null), LINE_STAYS)
     return () => clearTimeout(t)
   }, [line])
 
@@ -737,10 +752,6 @@ export function Page({
 
   const openingAt = titlePage ? 1 : 0
   const openingPage = page === openingAt
-  // A sheet over the page: the phone's, which a tap outside closes. The focus can stay in the text under it,
-  // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
-  // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
-  const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
   // A journal's count goes by the day on the page.
   const dayShown = journal ? { day: dayShort(dayOpen, deps.clock.now()) } : {}
 
@@ -951,7 +962,15 @@ export function Page({
       ) : null}
 
       {/* shortcut: Save a copy holds the unsaved section only, not the whole piece. */}
-      <StatusLine writer={writer} failed={failed} line={line} note={refused} calm={calm} onWriteHere={onWriteHere} onSaveCopy={() => void exportMarkdown()} />
+      <StatusLine
+        writer={writer}
+        failed={failed}
+        line={line ?? kept}
+        note={refused}
+        calm={calm}
+        onWriteHere={onWriteHere}
+        onSaveCopy={() => void exportMarkdown()}
+      />
 
       <div className="visually-hidden" aria-live="polite">
         {said?.over === announcement ? said.text : announcement}

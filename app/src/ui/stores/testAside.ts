@@ -2,6 +2,7 @@
 // left them there.
 
 import { vi } from 'vitest'
+import { toSay } from './toSay'
 import { memoryLost, type PutAside, unsaved } from './unsaved'
 
 /** Gives the test file a localStorage, as one window has it. Call it once, before the tests. */
@@ -27,7 +28,8 @@ export function leftByVersionBefore(u: Pick<PutAside, 'piece' | 'sectionId' | 'm
 /** The window is gone, and with it what it held in memory because localStorage would not take it. */
 export const windowGone = (): void => memoryLost()
 
-/** Nothing is left put aside for the next test. */
+/** Nothing is left put aside, or to be said of it, for the next test. */
 export function forgetAside(): void {
   for (const u of unsaved.all()) unsaved.settled(u)
+  toSay.done(toSay.all())
 }
