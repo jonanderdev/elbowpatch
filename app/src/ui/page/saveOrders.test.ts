@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Outline, Piece } from '../../domain/model'
+import { withNeverJoined } from '../../domain/neverJoined'
 import {
   type Deps,
   newPiece,
@@ -864,6 +865,10 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     const writers = (): DeskPage[] => d.pages.filter((p) => !p.closed && !p.readOnly)
     await opens()
     const wrong: string[] = []
+    /** No order here loses a chapter, so there is none for a launch to join, whatever was removed, rejoined or brought back (#174). */
+    const nothingNeverJoined = async (when: string): Promise<void> => {
+      if ((await withNeverJoined(d.deps)).length > 0) wrong.push(`${when}, a chapter is taken for one that never joined the book`)
+    }
     /** What is read for a page is what it last put aside, never older words of its own. */
     const readsNewest = (): void => {
       const last = new Map(puts.mock.calls.map(([page, u]) => [page, u.markdown]))
@@ -926,6 +931,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
         told.push('what is put aside is settled')
       } else if (event === 22) {
         if (pick(2)) continue
+        await nothingNeverJoined(`at step ${step}`)
         await d.relaunch()
         await slowly
         slowly = undefined
@@ -1144,7 +1150,9 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     /** Pages whose window died with what they had not put aside. The others had all the time they needed. */
     const died = new Set(d.pages.filter((p) => p.dead))
     // The last launch: every window is gone, storage works, and all that was put aside is settled. None is left waiting.
+    await nothingNeverJoined('before the last launch')
     await d.relaunch()
+    await nothingNeverJoined('after the last launch')
     for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
     // A name never goes over a newer one. Without window locks, two pages can each be typed a name neither hears of, and
     // the one still open stays: there it is asked of the names given in the library alone, which every page hears.
@@ -1195,6 +1203,7 @@ describe('whatever the order of typing, emptying, saving, hanging, landing late,
     vi.setSystemTime(Date.now() + 800 * DAY)
     await takeMoment(d.deps, d.pieceId)
     await thin(d.deps)
+    await nothingNeverJoined('years on, thinned')
     const lost: string[] = []
     const book = await inBook()
     for (const o of owed) {

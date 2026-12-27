@@ -288,7 +288,7 @@ interface Kept extends PageWords {
 }
 
 /** The section's working copy, or the one its latest version stands for. */
-async function workingOf(tx: Tx, pieceId: string, sectionId: string): Promise<Working> {
+export async function workingOf(tx: Tx, pieceId: string, sectionId: string): Promise<Working> {
   const working = await tx.working(sectionId)
   if (working) return working
   const head = latest(await tx.versionsOf(sectionId))

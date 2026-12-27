@@ -4,10 +4,26 @@ import type { WriterLock } from '../../domain/ports'
 import { type Opened, startsFrom } from '../page/fields'
 import { unsaved, useUnsaved } from '../stores/unsaved'
 import { openAt } from './openAt'
-import { settleAside } from './settle'
+import { type SettleSeams, settleAside } from './settle'
 
 /** How soon words put aside are tried again while any wait, in ms: so they are settled once storage works again. */
 const AGAIN = 5000
+
+/** One round of trying again. `onSettled`: it stored or kept some, in the round or later than the round waits. */
+export async function settleRound(seams: SettleSeams, onSettled: () => void): Promise<void> {
+  let some = false
+  let over = false
+  await settleAside({
+    ...seams,
+    settled() {
+      // One that lands after the round stopped waiting for it says so by itself.
+      if (over) onSettled()
+      else some = true
+    },
+  })
+  over = true
+  if (some) onSettled()
+}
 
 /**
  * Settling words put aside while the app runs (0020, settle.ts): again and again while any wait, and for a section
@@ -59,18 +75,9 @@ export function useSettling(o: {
     const again = setInterval(() => {
       if (going) return
       going = true
-      let some = false
       const { deps, lock } = now.current
-      void settleAside({
-        deps,
-        lock,
-        holds: (id) => now.current.holds(id),
-        settled() {
-          some = true
-        },
-      }).finally(() => {
+      void settleRound({ deps, lock, holds: (id) => now.current.holds(id) }, () => now.current.onSettled?.()).finally(() => {
         going = false
-        if (some) now.current.onSettled?.()
       })
     }, AGAIN)
     return () => clearInterval(again)

@@ -201,7 +201,8 @@ export const unsaved = {
     const key = `${PREFIX}${u.sectionId}.${page}`
     const entry = { ...u, at, page }
     const raw = JSON.stringify(entry)
-    parsed.set(key, { ...entry, key, raw })
+    // As it would be read, odd or not, without parsing a long text again.
+    parsed.set(key, { ...entry, key, raw, ...(storable(u.piece, u.sectionId) ? {} : { odd: true }) })
     write(key, raw)
     changed()
   },
@@ -236,7 +237,7 @@ export const unsaved = {
   },
   /**
    * Whether the library says these words cannot be saved: their page was told so, or settling them was refused
-   * here, or the version before left them. Never an entry in the ordinary second before its save lands.
+   * here, or the version before left them, or they are odd. Never an entry in the ordinary second before its save lands.
    */
   said: (u: Unsaved): boolean => (u.refused === true || u.from === undefined || u.odd === true || failed.has(markOf(u))) && !copied.has(markOf(u)),
   /**

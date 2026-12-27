@@ -20,7 +20,7 @@ import { readLast, writeLast } from '../stores/last'
 import { named } from '../stores/names'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
-import { nextReading } from './openAt'
+import { nextReading, openUnstored } from './openAt'
 import { askToPersist } from './persist'
 import { settled, settledWithin } from './settled'
 import { settleLastSession } from './settleLastSession'
@@ -219,9 +219,8 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     const next = await open(draft.id, sectionId).catch(() => undefined)
     if (going.current === where) going.current = ''
     if (next === undefined || turn !== chosen.current) return
-    // Nothing stored yet: a journal's day joins an empty draft, by its date; a book keeps its first chapter.
-    const unstored = draft.kind === 'journal' ? withDay(deps, { ...draft, sections: [] }, sectionId) : { piece: neverStored(draft), sectionId }
-    const there = next ?? { ...unstored, content: '', readAt: nextReading() }
+    const there = next ?? (await openUnstored(deps, draft, sectionId))
+    if (turn !== chosen.current) return
     setOpened({ ...there, at, writing })
   }
 
