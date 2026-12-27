@@ -179,8 +179,9 @@ export function createSaving(o: SavingOptions): Saving {
       // Clears only these words: newer ones kept meanwhile (the page hid) stay.
       unsaved.saved(sectionId, held.markdown, held.title)
       if (saved.piece) {
-        // A journal renamed on a day still empty: the day stays in the draft, or its first words would not join.
-        if (saved.stored) piece = saved.piece.kind === 'journal' ? withOpenSection(saved.piece, piece, sectionId) : saved.piece
+        // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.
+        // A chapter that has left the book is not one of those: the draft never brings it back, only something new does (0020).
+        if (saved.stored) piece = withOpenSection(saved.piece, piece, sectionId)
         o.onStored(saved.piece)
       }
       if (failed) {

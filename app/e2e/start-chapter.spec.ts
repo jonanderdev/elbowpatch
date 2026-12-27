@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { bookPages, pieceNamed, saved, write } from './helpers'
+import { bookPages, caretToEnd, pieceNamed, saved, write } from './helpers'
 
 // § and `# ` (#56): a chapter started in the text, which takes the words after that point with it.
 const onDesktop = (page: Page) => page.viewportSize()!.width >= 700
@@ -293,6 +293,24 @@ test('at the very end of the text, § adds an empty chapter right after this one
   await page.keyboard.type('Between')
   await saved(page, 'The end.')
   await expect.poll(async () => (await stored(page)).chapters.map((c) => c.title)).toEqual(['One', 'Between', 'Two'])
+})
+
+test('an empty chapter added by §, typed in, emptied and left a while, still joins right after this one', async ({ page }) => {
+  phoneOnly(page)
+  await importBook(page, ONE)
+  await keyboardUp(page)
+  await caretToEnd(page)
+  await section(page).click()
+  await expect(page.locator('.title')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.body')).toBeFocused()
+  await page.keyboard.type('T')
+  await page.keyboard.press('Backspace')
+  // Longer than the second a save waits: the chapter is saved with nothing in it.
+  await page.waitForTimeout(1500)
+  await page.keyboard.type('Written after a pause.')
+  await saved(page, 'Written after a pause.')
+  expect((await stored(page)).chapters).toMatchObject([{ title: 'One' }, { title: '', text: 'Written after a pause.' }, { title: 'Two' }])
 })
 
 test('pasted headings stay plain paragraphs', async ({ page }) => {

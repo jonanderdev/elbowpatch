@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
-import type { Outline } from '../../domain/model'
+import type { Outline, Piece } from '../../domain/model'
 import { type Deps, newPiece, openPiece, outlineAt, removeChapter, renameSection, storedPiece, takeMoment, withChapter, write } from '../../domain/pieces'
 import type { Store, Tx } from '../../domain/ports'
 import { thin } from '../../domain/thinning'
@@ -239,10 +239,11 @@ async function desk() {
   }
 
   /** Opens a page on what is stored of a chapter, the first unless one is named. `starts`: on other words, as when words put aside start the page. */
-  async function open(starts?: string, id = sectionId, closing: () => Promise<void> = () => Promise.resolve()): Promise<DeskPage> {
+  async function open(starts?: string, id = sectionId, closing: () => Promise<void> = () => Promise.resolve(), added?: Piece): Promise<DeskPage> {
     const found = (await openPiece(deps, draft.id))!
-    const markdown = found.sections.find((c) => c.sectionId === id)!.content
-    const title = found.piece.sections.find((c) => c.sectionId === id)!.title
+    // A chapter new in the draft has nothing stored: no words, no title.
+    const markdown = found.sections.find((c) => c.sectionId === id)?.content ?? ''
+    const title = found.piece.sections.find((c) => c.sectionId === id)?.title ?? ''
     // Only the first chapter's page carries the title page, with the book's name and subtitle.
     const titlePage = found.piece.sections[0]!.sectionId === id
     const bookTitle = titlePage ? found.piece.title : null
@@ -260,7 +261,7 @@ async function desk() {
       ...g,
       saving: createSaving({
         deps: { ...deps, store: g.store },
-        piece: found.piece,
+        piece: added ?? found.piece,
         sectionId: id,
         stored: { markdown, title, bookTitle: found.piece.title, subtitle: found.piece.subtitle ?? '' },
         read: () => page.held,
@@ -289,7 +290,14 @@ async function desk() {
   }
   const later = async (ms: number): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms))
 
-  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, type, close, later, text, versions, kept, has, keptAs }
+  /** A page opens on a chapter added at the end of the book, which nothing stores until it has words or a title. */
+  async function add(): Promise<DeskPage> {
+    const added = withChapter(deps, (await storedPiece(deps, draft.id))!)
+    sectionIds.push(added.sectionId)
+    return open(undefined, added.sectionId, undefined, added.piece)
+  }
+
+  return { deps, pieceId: draft.id, sectionId, sectionIds, pages, landed, open, add, type, close, later, text, versions, kept, has, keptAs }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -503,6 +511,25 @@ describe('a chapter removed on its own page', () => {
   })
 })
 
+describe('a page whose draft still lists a chapter that left the book', () => {
+  it('never brings it back by that: only something new does', async () => {
+    const d = await desk()
+    const third = d.sectionIds[2]!
+    const page = await d.open(undefined, third)
+    await removeChapter(d.deps, d.pieceId, { sectionId: third, held: [] })
+    // Each save answers that nothing waits, and the draft keeps the open chapter after it.
+    for (const markdown of [' ', '', '\n']) {
+      d.type(page, { markdown })
+      await d.later(10_000)
+      expect((await storedPiece(d.deps, d.pieceId))!.sections.map((c) => c.sectionId)).not.toContain(third)
+    }
+    d.type(page, { markdown: 'Something new.' })
+    await d.later(10_000)
+    expect((await storedPiece(d.deps, d.pieceId))!.sections.map((c) => c.sectionId)).toEqual(d.sectionIds)
+    expect(d.landed.map((l) => l.answer.back)).toEqual([undefined, undefined, undefined, 'removed'])
+  })
+})
+
 /** A small seeded generator: the same seed plays the same order of events. */
 function seeded(seed: number): (below: number) => number {
   let a = seed >>> 0
@@ -515,13 +542,7 @@ function seeded(seed: number): (below: number) => number {
   }
 }
 
-/**
- * Left out of the orders played, by name, until its fix reaches this branch from `main`: a chapter new in the draft,
- * typed in, emptied, saved, then written in again never joins the book. Every page here opens on a chapter already stored.
- */
-const NOT_PLAYED = 'a chapter added to a stored book, typed in, emptied, saved, then written in'
-
-describe('whatever the order of typing, saving, hanging, landing late, taking over, closing and removing a chapter', () => {
+describe('whatever the order of typing, emptying, saving, hanging, landing late, taking over, closing, and adding or removing a chapter', () => {
   /**
    * Plays one order of events over a book of four chapters, in windows that hold the piece in turn, or, every third
    * time, in a browser without window locks, where each of them writes. A page's name is not typed: it keeps its own way.
@@ -533,6 +554,8 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     const told: string[] = [locks ? 'one window at a time holds the piece' : 'no window locks: every window writes']
     let typed = 0
     let firstRemoved = 0
+    let added = 0
+    let joined = 0
     const anyOf = <T>(all: T[]): T => all[pick(all.length)]!
     const inBook = async (): Promise<string[]> => (await storedPiece(d.deps, d.pieceId))!.sections.map((c) => c.sectionId)
     const chapter = (id: string): string => `chapter ${d.sectionIds.indexOf(id) + 1}`
@@ -545,7 +568,7 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     await opens()
 
     for (let step = 0; step < steps; step++) {
-      const event = pick(17)
+      const event = pick(18)
       const writer = anyOf(writers())
       if (event < 4) {
         // No two texts are ever the same, so each can be followed.
@@ -589,6 +612,12 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
         }
         told.push('another window opens the piece')
         await opens()
+      } else if (event === 17) {
+        // The writer starts a chapter: the page closes, and one opens on a chapter only its draft has.
+        d.close(writer)
+        const page = await d.add()
+        added++
+        told.push(`${writer.name} is closed, and ${page.name} opens on ${chapter(page.sectionId)}, new in its draft`)
       } else if (event === 16) {
         d.type(writer, { markdown: '', title: '' })
         told.push(`${writer.name} empties its page`)
@@ -656,6 +685,22 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
         if (left !== mine) owed.push(asSeen(compared(held), 'what it held'))
         continue
       }
+      if (before.titles.length === 0) {
+        // A chapter no outline has listed has not left the book: it joins from its page's draft with its first words or title, and until then nothing stores it.
+        const joins = held.markdown !== '' || (held.title ?? '') !== ''
+        if (after.listed !== joins) say(joins ? 'did not join the book' : 'joined the book empty')
+        if (joins && left !== mine) say(`joined the book as ${left}, not ${mine}`)
+        if (
+          after.chapters
+            .split(' ')
+            .filter((c) => c !== id)
+            .join(' ') !== before.chapters
+        )
+          say('changed the other chapters in the book')
+        if (after.kept > 0 || answer.back) say('kept a moment of a chapter new to the book')
+        if (joins) joined++
+        continue
+      }
       // A chapter that has left the book comes back for something new, open page or not, and otherwise nothing of it is written.
       const read = save.from[0]!
       const newWords = !blank(held.markdown) && ![before.words, read.words, ...before.history].includes(held.markdown)
@@ -715,14 +760,16 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
       else if (book.includes(o.sectionId) && o.words !== (await d.text(o.sectionId)) && !(await d.kept(o.sectionId)).includes(o.words))
         lost.push(`no tick for ${says}`)
     }
-    return { told, wrong, lost, saves: d.landed.length, kept: owed.length, back: back.length, firstRemoved }
+    return { told, wrong, lost, saves: d.landed.length, kept: owed.length, back: back.length, firstRemoved, added, joined }
   }
 
-  it(`every text and title storage took is in the book or a moment kept for good, unless a page that knew it wrote over it; nothing else is kept; and a chapter that left comes back only for something new, once (not played: ${NOT_PLAYED})`, async () => {
+  it(`every text and title storage took is in the book or a moment kept for good, unless a page that knew it wrote over it; nothing else is kept; and a chapter that left comes back only for something new, once`, async () => {
     let saves = 0
     let kept = 0
     let back = 0
     let firstRemoved = 0
+    let added = 0
+    let joined = 0
     for (let seed = 1; seed <= 600; seed++) {
       const run = await play(seed, 40)
       const failed = run.wrong.length + run.lost.length > 0
@@ -731,6 +778,8 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
       kept += run.kept
       back += run.back
       firstRemoved += run.firstRemoved
+      added += run.added
+      joined += run.joined
     }
     // The orders played do reach the rule: saves land, and some find other words.
     expect(saves).toBeGreaterThan(2000)
@@ -738,5 +787,7 @@ describe('whatever the order of typing, saving, hanging, landing late, taking ov
     // And chapters do leave, the one with the title page too, and come back.
     expect(back).toBeGreaterThan(50)
     expect(firstRemoved).toBeGreaterThan(20)
+    // And chapters new in a draft join it.
+    expect(joined).toBeGreaterThan(200)
   }, 240_000)
 })
