@@ -171,8 +171,8 @@ export function createSaving(o: SavingOptions): Saving {
       unsaved.saved(sectionId, held.markdown, held.title)
       const found = await openPiece(deps, o.piece.id)
       if (found) {
-        // A journal renamed on a day still empty: the day stays in the draft, or its first words would not join.
-        piece = found.piece.kind === 'journal' ? withOpenSection(found.piece, piece, sectionId) : found.piece
+        // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.
+        piece = withOpenSection(found.piece, piece, sectionId)
         o.onStored(found.piece)
       }
       if (failed) {

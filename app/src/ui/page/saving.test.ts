@@ -158,6 +158,63 @@ describe('a day of a journal, stored only by its first words', () => {
   })
 })
 
+describe('a new chapter, stored only by its first words or title', () => {
+  /** A stored book of two chapters, open on a new one between them, saved once with nothing in it. */
+  async function savedEmpty() {
+    const { deps, piece: book, sectionId: one } = await openBook()
+    const last = withChapter(deps, book)
+    await write(deps, last.piece, last.sectionId, 'The end.')
+    const { piece, sectionId } = withChapter(deps, (await openPiece(deps, book.id))!.piece, one)
+    const page = { held: { markdown: '', title: '', bookTitle: null, subtitle: null } as Held }
+    const saving = createSaving({
+      deps,
+      piece,
+      sectionId,
+      stored: { markdown: '', title: '', bookTitle: '', subtitle: '' },
+      read: () => page.held,
+      readOnly: () => false,
+      place: () => undefined,
+      pages: () => ({ screen: 'phone', count: 1 }),
+      onStored: () => {},
+      onFailed: () => {},
+      closing: () => Promise.resolve(),
+    })
+    const holds = (held: Partial<Held>) => {
+      page.held = { ...page.held, ...held }
+      saving.touch()
+      return saving.flush()
+    }
+    // A letter typed and taken back: the save finds nothing to store.
+    await holds({})
+    const chapters = async () => (await openPiece(deps, book.id))!.sections.map((c) => [c.title, c.content])
+    expect(await chapters()).toEqual([
+      ['One', WHOLE],
+      ['', 'The end.'],
+    ])
+    return { holds, chapters }
+  }
+
+  it('saved while empty, it still joins the book where it was started, with its first words', async () => {
+    const { holds, chapters } = await savedEmpty()
+    await holds({ markdown: 'Written after a pause.' })
+    expect(await chapters()).toEqual([
+      ['One', WHOLE],
+      ['', 'Written after a pause.'],
+      ['', 'The end.'],
+    ])
+  })
+
+  it('saved while empty, it still joins the book where it was started, with its first title', async () => {
+    const { holds, chapters } = await savedEmpty()
+    await holds({ title: 'Between' })
+    expect(await chapters()).toEqual([
+      ['One', WHOLE],
+      ['Between', ''],
+      ['', 'The end.'],
+    ])
+  })
+})
+
 describe('a split through the page that holds the text', () => {
   it('runs on the words as the page holds them, stored first', async () => {
     const b = await openBook()
