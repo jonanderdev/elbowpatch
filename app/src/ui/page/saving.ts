@@ -171,11 +171,13 @@ export function createSaving(o: SavingOptions): Saving {
     aside = { held: h, at }
   }
 
-  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. */
-  function settled(h: Held): void {
-    if (!aside || !sameHeld(aside.held, h)) return
-    for (const u of unsaved.of(o.sectionId)) if (u.page === page) unsaved.settled(u)
+  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. True if it went by this. */
+  function settled(h: Held): boolean {
+    if (!aside || !sameHeld(aside.held, h)) return false
+    let went = false
+    for (const u of unsaved.of(o.sectionId)) if (u.page === page && unsaved.settled(u)) went = true
     aside = null
+    return went
   }
 
   async function saveWords(): Promise<void> {
@@ -227,16 +229,13 @@ export function createSaving(o: SavingOptions): Saving {
         settledDoubts = doubtsThen
         tried = []
       }
-      // Said by whichever page shows the section, or the book, next. Not for words of this page that someone settled
-      // before this save came to them: if they were kept then, that was said. If they became the text then, and were
-      // written over since, they are kept only now, and go unsaid: nothing here tells the two apart (0020).
-      const settledSince = !saved.stored && aside && !unsaved.of(sectionId).some((u) => u.page === page)
-      if (saved.back || !settledSince) toSay.add(piece.id, sectionId, saved)
       // Stored, or kept as a moment: either way these words wait for nothing more. Not a try replaced since, which wrote nothing.
       if (saved.stored || saved.kept) {
         if (typed === typedThen) typed = null
         // Only these words: newer ones put aside meanwhile stay.
-        settled(held)
+        const went = settled(held)
+        // Said by whichever page shows the section, or the book, next.
+        toSay.add(piece.id, sectionId, saved, went)
       }
       if (saved.piece) {
         // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.

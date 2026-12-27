@@ -52,9 +52,8 @@ async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): 
   if (held === null) return
   try {
     const saved = await store(deps, u)
-    const went = (saved.stored || saved.kept) && unsaved.settled(u)
-    // An entry its page's last save settled first is said by that save.
-    if (saved.back || went) toSay.add(u.pieceId, u.sectionId, saved)
+    const went = (saved.stored || saved.kept !== undefined) && unsaved.settled(u)
+    toSay.add(u.pieceId, u.sectionId, saved, went)
     if (went) settled?.(u)
   } catch {
     unsaved.failed(u)

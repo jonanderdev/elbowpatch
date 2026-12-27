@@ -110,6 +110,22 @@ describe('other words were kept', () => {
     expect(await app.keptMoments()).toEqual([joined])
   })
 
+  it('stored words this page wrote over are said though they were a kept moment before, also while the writer types on', async () => {
+    const app = await startApp('journal')
+    const page = await (await app.window()).open(app.sectionIds[0])
+    await app.leftAside(SECOND, 'something else')
+    expect(await heard(app, page, 15_000)).toEqual([other('day')])
+    await app.store(SECOND)
+    const save = page.hold()
+    page.type({ markdown: FIRST })
+    await app.later(1000)
+    page.type({ markdown: `${FIRST} And on.` })
+    await app.later(1000)
+    await save.land()
+    expect(await heard(app, page, 10_000)).toEqual([other('day')])
+    expect(await app.keptMoments()).toEqual([SECOND])
+  })
+
   it('several at once are one line', async () => {
     const { app, first, page } = await twoWindows()
     first.close()
@@ -306,8 +322,7 @@ describe('a closed page’s stuck save lands after its words were settled as the
   it('its words are kept', async () => {
     expect((await lands()).kept).toEqual([FIRST])
   })
-  // Not so yet: the save that lands cannot tell this from words settled as a kept moment, which were said (0020).
-  it.fails('and said', async () => {
+  it('and said', async () => {
     expect((await lands()).lines).toEqual([other('chapter')])
   })
 })

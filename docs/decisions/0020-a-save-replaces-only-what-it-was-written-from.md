@@ -64,9 +64,10 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 ### The calm line waits to be said
 *Added 2026-12-27, as built.* `savePage` answers what was kept or came back, and whoever asked it to save leaves a note of that in `localStorage`, with no words in it, until a page has said it. DESIGN.md says when that is. A save can land with no page open, or in another window, so the page that says it is not always the one that saved.
 - **One note** for each section whose other words were kept, and one for each chapter that came back: several at once are one line.
+- **Once for the same words.** `savePage` also answers when the kept moment was there already. A save whose own words were kept already leaves a note only if they were still put aside, for then whoever kept them had not come to say so. A page that wrote over stored words always leaves one.
 - **Only for words to read.** A kept title alone, or a text with no words, leaves no note.
 - **A chapter is said to be back only while the book lists it.** One that left again first is not said.
-- **It can go unsaid** when a window closes or crashes in the instant after the save is stored and before the note is written, or after a tab closes while its last save is landing. So it does when a closed page's stuck save lands after its words were settled as the text and written on since: they become a kept moment then, and that save cannot tell it from one already said. The words are kept all the same.
+- **It can go unsaid** when a window closes or crashes in the instant after the save is stored and before the note is written, or after a tab closes while its last save is landing. The words are kept all the same.
 
 ### A stuck save is said
 After 5 seconds a save not finished counts as refused: the page says so, and tries again.

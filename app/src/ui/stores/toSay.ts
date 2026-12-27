@@ -48,9 +48,14 @@ function changed(): void {
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key?.startsWith(PREFIX) && changed())
 
 export const toSay = {
-  /** What a save kept, or brought back, is to be said: a chapter back instead of its words kept, never both for one save. */
-  add(pieceId: string, sectionId: string, { kept, back }: Pick<PageSaved, 'kept' | 'back'>): void {
-    const what = back ?? (kept === 'words' ? 'kept' : undefined)
+  /**
+   * What a save kept, or brought back, is to be said: a chapter back instead of its words kept, never both for one save.
+   * - The save that wrote the kept moment says it, and so does a page that wrote over stored words, whenever they were kept.
+   * - A save whose own words were kept already says it only if they were still waiting (`waited`: it ended their entry),
+   *   for whoever kept them had then not come to say so.
+   */
+  add(pieceId: string, sectionId: string, { stored, kept, back, already }: Omit<PageSaved, 'piece'>, waited: boolean): void {
+    const what = back ?? (kept === 'words' && (!already || stored || waited) ? 'kept' : undefined)
     if (!what) return
     const key = `${PREFIX}${back ? 'back' : 'kept'}.${sectionId}`
     const raw = JSON.stringify({ pieceId, sectionId, what })

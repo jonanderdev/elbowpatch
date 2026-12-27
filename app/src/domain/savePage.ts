@@ -80,6 +80,8 @@ export interface PageSaved {
    * `titles`: only its titles differ, or it has no words.
    */
   kept?: 'words' | 'titles'
+  /** The kept moment was there before this save, which wrote none: another save, or the writer, had kept the same words under the same titles. */
+  already?: true
   /** The chapter had left the book, and this save brought it back: it had been removed, with no words and no title, or rejoined to the one before. */
   back?: 'removed' | 'rejoined'
 }
@@ -105,10 +107,10 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
   return deps.store.transaction(async (tx) => {
     const { draft, sectionId, holds } = save
     const pieceId = draft.id
-    const now = async (stored: boolean, kept?: 'words' | 'titles'): Promise<PageSaved> => ({
+    const now = async (stored: boolean, both: Pick<PageSaved, 'kept' | 'already'> = {}): Promise<PageSaved> => ({
       piece: await tx.piece(pieceId),
       stored,
-      ...(kept ? { kept } : {}),
+      ...both,
     })
     const found = await tx.piece(pieceId)
     if (save.replaced?.()) return now(false)
@@ -168,14 +170,16 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
       return now(true)
     }
 
-    const kept = (other: string): 'words' | 'titles' => (there.words === holds.words || blank(other) ? 'titles' : 'words')
+    const both = (other: string, written: boolean): Pick<PageSaved, 'kept' | 'already'> => ({
+      kept: there.words === holds.words || blank(other) ? 'titles' : 'words',
+      ...(written ? {} : { already: true }),
+    })
     if (save.open()) {
-      await keepStored(tx, deps, pieceId, sectionId, { ...there, name: found.title })
+      const written = await keepStored(tx, deps, pieceId, sectionId, { ...there, name: found.title })
       await store(tx, deps, save)
-      return now(true, kept(there.words))
+      return now(true, both(there.words, written))
     }
-    await keepBeside(tx, deps, pieceId, sectionId, late)
-    return now(false, kept(holds.words))
+    return now(false, both(holds.words, await keepBeside(tx, deps, pieceId, sectionId, late)))
   })
 }
 
@@ -292,12 +296,13 @@ async function alreadyKept(tx: Tx, pieceId: string, sectionId: string, kept: Kep
 
 /**
  * What is stored becomes a kept moment, before the open page's words go over it: a moment like any other (0005),
- * with the section's version written whatever it holds, and marked `kept` for it alone.
+ * with the section's version written whatever it holds, and marked `kept` for it alone. False if it was there already.
  */
-async function keepStored(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: string, sectionId: string, stored: Kept): Promise<void> {
-  if (await alreadyKept(tx, pieceId, sectionId, stored)) return
+async function keepStored(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: string, sectionId: string, stored: Kept): Promise<boolean> {
+  if (await alreadyKept(tx, pieceId, sectionId, stored)) return false
   await tx.putWorking(await workingOf(tx, pieceId, sectionId))
   await momentIn(tx, deps, pieceId, { keepSection: sectionId })
+  return true
 }
 
 /**
@@ -310,10 +315,10 @@ async function keepStored(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: st
  * - last, the text and the titles as stored stand again: so they are still the newest, and the outline in force at
  *   the kept moment is the other page's.
  * The working copy and the piece end as they were, but for the versions they rest on. Everything is read here, after
- * the first moment, never taken from before it.
+ * the first moment, never taken from before it. False if the kept one was there already: then nothing is written.
  */
-async function keepBeside(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: string, sectionId: string, other: Kept): Promise<void> {
-  if (await alreadyKept(tx, pieceId, sectionId, other)) return
+async function keepBeside(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: string, sectionId: string, other: Kept): Promise<boolean> {
+  if (await alreadyKept(tx, pieceId, sectionId, other)) return false
   await tx.putWorking(await workingOf(tx, pieceId, sectionId))
   await momentIn(tx, deps, pieceId)
 
@@ -331,4 +336,5 @@ async function keepBeside(tx: Tx, deps: Pick<Deps, 'clock' | 'ids'>, pieceId: st
   await tx.putWorking({ ...working, baseVersionId: (await tx.working(sectionId))!.baseVersionId })
   await tx.putPiece({ ...piece, outlineId: (await tx.piece(pieceId))!.outlineId })
   await momentIn(tx, deps, pieceId)
+  return true
 }
