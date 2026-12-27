@@ -303,9 +303,12 @@ export function createSaving(o: SavingOptions): Saving {
         let went = false
         const writes = !closed && !sealed && !o.readOnly()
         if (saved.piece && took.name?.found(saved.piece.title, writes)) askedAsFound = asked
-        if (writes && nameChanged(reads()) && mine.asked <= askedAsFound) {
-          journal()
-          save.touch()
+        // A save that left the name alone answers for the words only, closed or not: the name still waits, put aside.
+        if ((writes || !took.name) && nameChanged(reads()) && mine.asked <= askedAsFound) {
+          if (writes) {
+            journal()
+            save.touch()
+          }
         } else {
           // As it is by now, if a name was given meanwhile.
           const now = took.name?.overtaken() ? named(held, name.from()[0]!) : held

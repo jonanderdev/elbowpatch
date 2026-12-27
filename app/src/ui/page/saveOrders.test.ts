@@ -110,6 +110,10 @@ interface Landed {
   answer: { stored: boolean; kept?: string; back?: string }
   /** Its page never heard this answer: it was run again after, as when the connection drops, was reported refused, or its window went first. */
   unheard: boolean
+  /** The name it found, or left, stored. */
+  named: string
+  /** Its page heard, still writing, that another name than the one typed on it is stored: that one is owed. */
+  owes?: boolean
 }
 
 interface DeskPage {
@@ -405,7 +409,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
           const runs = again ? 2 : 1
           again = false
           let result!: Awaited<ReturnType<typeof fn>>
-          let seen: (Omit<Landed, 'page' | 'held' | 'unheard'> & { named: string }) | undefined
+          let seen: Omit<Landed, 'page' | 'held' | 'unheard'> | undefined
           /** What the page held as the store got to it, as it compares. */
           interface Took {
             raw: Held
@@ -508,6 +512,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
           if (seen.answer.stored || seen.answer.kept) {
             // Another name was there, which the page had not heard of: the one typed on it waits, for a next save.
             const nameWaits = isOpen() && !me.closed && me.itsName && took.given === me.given && took.raw.bookTitle !== seen.named
+            if (last && nameWaits) last.owes = true
             me.kept = seen.answer.stored || nameWaits ? null : took.raw
             // Told that its name is stored, it has none that waits.
             if (me.held.bookTitle === seen.named) me.itsName = false
@@ -1618,15 +1623,17 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       return notReplaced.some((n) => n.givenBy > older + 1 && had.has(n.page) && d.diedAt.some((then) => then.given >= n.givenBy && then.named <= stored))
     }
     /**
-     * Or put aside by a page that had closed before it could hear of the newer, or of any other given between, and
-     * written from exactly the newer name, which was typed back on another page since (0020, Consequences).
+     * Or left aside by a page that had closed before it could hear of the newer, or of any other given between: the last
+     * it put there, written from exactly the newer name, which was typed back on another page since (0020, Consequences).
      */
     const closedBefore = (older: number, newer: number): boolean => {
       const [its, page] = [given[older]!.page, given[newer]!.page]
       if (!its || !page || its === page) return false
+      const left = puts.mock.calls.findLast(([by]) => by === asideOf(its))?.[1]
       return (
         given.slice(older + 1, newer + 1).every((g) => !g.announced || g.heard.gone.includes(its)) &&
-        puts.mock.calls.some(([by, u]) => by === asideOf(its) && u.bookTitle === given[older]!.name && u.nameFrom?.includes(given[newer]!.name))
+        !!left?.nameFrom?.includes(given[newer]!.name) &&
+        left.bookTitle === given[older]!.name
       )
     }
     /**
@@ -1667,11 +1674,13 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         (!died.has(g.page) && !putAside(g).includes(false) && given.findLast((o) => o.page === g.page) === g),
     )
     // One case can end on an older name (0020, Consequences): both typed on pages, the older stored once the newer's page
-    // had read the piece, and that page closed or without the piece before a save of its own found it.
+    // had read the piece, and that page closed or without the piece before a save of its own found it. Once one did,
+    // while it still wrote, the newer goes over it, whatever becomes of the page.
     const ended = d.everNamed.at(-1)!
     const last = age(ended.name)
     const its = given[newest]?.page
-    const unheard = !!given[last]?.page && !!its && !wrote.has(its) && ended.at >= its.openedAt
+    const found = d.landed.some((l) => l.owes && l.page === its && l.named === ended.name && l.held.bookTitle === given[newest]?.name)
+    const unheard = !!given[last]?.page && !!its && !wrote.has(its) && !found && ended.at >= its.openedAt
     if (locks && !unheard && last < newest && !mayReturn(ended.name, newest, d.everNamed.length - 1))
       wrong.push(`the name is "${ended.name}", not "${given[newest]!.name}"`)
     // Settling replaces only the words an entry was written from, as a page's save does: anything else is kept beside.

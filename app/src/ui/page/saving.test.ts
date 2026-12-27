@@ -2041,6 +2041,42 @@ describe('a save that is stuck', () => {
     }
   })
 
+  it.each(['closes', 'loses the piece'] as const)(
+    'landing late, leaves a name waiting that it was asked too early to store, though the page %s first',
+    async (how) => {
+      const b = await openStuck()
+      b.saving.nameTyped('Typed here')
+      b.type({ bookTitle: 'Typed here', markdown: FIRST })
+      await b.later(12_000)
+      expect(b.waiting).toHaveLength(2)
+      // From another page, and not heard of here: the second save finds it.
+      await rename(b.through, b.piece, 'From another page')
+      await b.let(1)
+      expect(unsaved.of(b.sectionId)).toMatchObject([{ bookTitle: 'Typed here', nameFrom: ['From another page'] }])
+      let closed: Promise<void> | undefined
+      if (how === 'closes') closed = b.saving.close()
+      else b.page.readOnly = true
+      await b.let(0)
+      expect(unsaved.of(b.sectionId)).toMatchObject([{ bookTitle: 'Typed here' }])
+      // Its last save, or whoever holds the piece now, stores it.
+      b.gate.hanging = false
+      for (const w of b.waiting.slice(2)) w.go()
+      await b.later(20_000)
+      await closed
+      if (how === 'loses the piece') {
+        unsaved.closed(unsaved.of(b.sectionId)[0]!.page!)
+        await settleAside({
+          deps: b.through,
+          lock: { hold: async () => ({ release() {}, lost: new Promise(() => {}) }), take: async () => ({ release() {}, lost: new Promise(() => {}) }) },
+          holds: () => true,
+        })
+      }
+      expect((await storedPiece(b.through, b.piece.id))?.title).toBe('Typed here')
+      expect(unsaved.all()).toEqual([])
+      expect(await b.kept()).toEqual([])
+    },
+  )
+
   it('that kept other words says so though its answer comes last, after the same words were stored again', async () => {
     const b = await openStuck()
     b.gate.hanging = false
