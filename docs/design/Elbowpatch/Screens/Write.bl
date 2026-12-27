@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798290144040
+  gen: 1798376690647
 ---
 0e19672a269937d5 al(v) p(0,0) s(390,844) f[(e365f79bd638c848,tok(color.page,#F3F3F0))] clip "Page · 390"
   a505896f5188ccb4 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -394,10 +394,9 @@ d5815b0be03a1b95 al(v) p(4060,0) s(390,844) f[(962b5d7349e187cb,tok(color.page,#
     3245a1688d381ba9 t("Nobody remembers the first draft. It is written fast, on the train or at the kitchen table, and it is mostly a list of what the writer hopes to say. It has the right shape the way a coat over a chair has the right shape.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,74.53) s(fill,hug:167.4) ext(342,) f[(a82de7d566cf10c2,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
     77abb043a8aa180f t("The second draft is where the piece starts to listen to itself. A sentence that seemed clever on Tuesday is standing in front of a better one. Most of the work is not adding. It is noticing what was already there.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,259.93) s(fill,hug:167.4) ext(342,) f[(08b3a200a584c5ab,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
     5a292ef67b1b8e29 t("This is why writers keep their old pages. Not out of sentiment, but because the thing you cut on Tuesday is sometimes the thing the piece was about.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,445.33) s(fill,hug:111.6) ext(342,) f[(8ad90c2f7493691f,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
-  d2ce4478982daf57 al(h,y(c),g(16:$spacing.edge.phone),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,24:$spacing.page.side.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
-    7669d5c9c985e097 t("Can’t save right now. Your words are still here.  Save a copy",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) p(24,27) s(fill,hug:38) ext(290,) f[(1e4ef850cd6298fa,tok(color.secondary,#676767))] "Save failed"
-      spans[(50,61,$color.title)]
+  d2ce4478982daf57 al(h,x(e),y(c),g(0:$spacing.none),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     03192a96a243ad48 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
+    963862a4b7d3097d inst("Page line",canvas(Components)) at(state(failed)) mid(f8b51898b000f9ec) p(16,9.6) ext(302,58.4) ov[layoutBehavior] s(302,hug:58.4) abs "Page line"
 ec0e22ad54234b6d al(v,x(c),y(c)) ds(, theme(night)) p(7070,0) s(1440,900) f[(1cab5719c50546cc,tok(color.page,#0E0E0E))] clip "Page · Night · Justified, drop cap, writing · 1440"
   8fdf05bb9aa572c9 al(v,g(16:$spacing.paragraph.desktop),pad(64:$spacing.page.top,36:$spacing.page.side.desktop,84:$spacing.page.bottom.desktop,36:$spacing.page.side.desktop)) p(450,33) s(540,834) f[] "Page"
     b8462a1e99f43f3f al(v,pad(4.9:$spacing.title.top.desktop,0:$spacing.none,8.6:$spacing.title.bottom.desktop,0:$spacing.none)) p(36,64) s(fill,hug:50.24) ext(468,) f[] "Title"
