@@ -75,7 +75,10 @@ export interface PageSaved {
    * Either both are kept, or the page has replaced this try since and it wrote nothing.
    */
   stored: boolean
-  /** Other words were stored, or the same under other titles: both are kept, one as a kept moment of the section. */
+  /**
+   * Both were kept, one as a kept moment of the section. `words`: it holds other words, for the writer to read there.
+   * `titles`: only its titles differ, or it has no words.
+   */
   kept?: 'words' | 'titles'
   /** The chapter had left the book, and this save brought it back: it had been removed, with no words and no title, or rejoined to the one before. */
   back?: 'removed' | 'rejoined'
@@ -165,14 +168,14 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
       return now(true)
     }
 
-    const kept = there.words === holds.words ? 'titles' : 'words'
+    const kept = (other: string): 'words' | 'titles' => (there.words === holds.words || blank(other) ? 'titles' : 'words')
     if (save.open()) {
       await keepStored(tx, deps, pieceId, sectionId, { ...there, name: found.title })
       await store(tx, deps, save)
-      return now(true, kept)
+      return now(true, kept(there.words))
     }
     await keepBeside(tx, deps, pieceId, sectionId, late)
-    return now(false, kept)
+    return now(false, kept(holds.words))
   })
 }
 

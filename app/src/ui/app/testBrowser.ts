@@ -21,6 +21,8 @@ export interface Tab {
   run<T>(fn: () => T): T
   /** The tab goes to the background. */
   hide(): void
+  /** The writer comes back to it. */
+  show(): void
   /** The tab is closed: the page hears it, and has no time for more than that. */
   close(): void
   /** The window is gone, unheard. */
@@ -121,6 +123,10 @@ export function openBrowser(): Browser {
         run: (fn) => running.run(tab, fn),
         hide() {
           tab.visibility = 'hidden'
+          fire(tab, 'visibilitychange')
+        },
+        show() {
+          tab.visibility = 'visible'
           fire(tab, 'visibilitychange')
         },
         close() {

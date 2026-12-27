@@ -10,6 +10,7 @@ import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSect
 import { type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
 import { settledWithin } from '../app/settled'
 import { names } from '../stores/names'
+import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
 
 /** What the page holds now. A title is null when the page has no such field. */
@@ -226,6 +227,10 @@ export function createSaving(o: SavingOptions): Saving {
         settledDoubts = doubtsThen
         tried = []
       }
+      // Said by whichever page shows the section, or the book, next. Not for words of this page that someone settled
+      // before this save came to them: then that was said.
+      const settledSince = !saved.stored && aside && !unsaved.of(sectionId).some((u) => u.page === page)
+      if (saved.back || !settledSince) toSay.add(piece.id, sectionId, saved)
       // Stored, or kept as a moment: either way these words wait for nothing more. Not a try replaced since, which wrote nothing.
       if (saved.stored || saved.kept) {
         if (typed === typedThen) typed = null

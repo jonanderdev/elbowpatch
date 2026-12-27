@@ -8,8 +8,22 @@ import { vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
 import type { Kind, Piece } from '../../domain/model'
-import { type Deps, newPiece, openPiece, rename, renameSection, storedPiece, takeMoment, withChapter, withDay, write } from '../../domain/pieces'
+import {
+  type Deps,
+  newPiece,
+  openPiece,
+  rejoinChapter,
+  removeChapter,
+  rename,
+  renameSection,
+  storedPiece,
+  takeMoment,
+  withChapter,
+  withDay,
+  write,
+} from '../../domain/pieces'
 import type { Store } from '../../domain/ports'
+import { printOf } from '../../domain/savePage'
 import type { Held } from '../page/saving'
 import { closeBrowser, openBrowser } from './testBrowser'
 import type { Desk, OnPage, OpenPage } from './testDesk'
@@ -34,13 +48,17 @@ export interface TestPage {
   hold(step?: number): HeldSaves
   /** "Can't save right now" shows on this page. */
   saysCannotSave(): boolean
+  /** The calm line at this page's foot: that other words were kept, or that a chapter is back. */
+  says(): string | null
+  /** The chapters its Contents lists, by their place in `sectionIds`. */
+  contents(): number[]
 }
 
 export interface TestWindow {
   /** Opens a section of the piece, the first unless one is named; read-only if another window has it. A page open before it is left as the app leaves one. */
   open(sectionId?: string): Promise<TestPage>
-  /** Opens the piece, and "Write here" if another window has it. */
-  take(): Promise<TestPage>
+  /** Opens the piece, on the section named if one is, and "Write here" if another window has it. */
+  take(sectionId?: string): Promise<TestPage>
   /** Back to the library, then another piece. */
   leave(): Promise<void>
   /** A new name given to the piece in the library. */
@@ -53,6 +71,8 @@ export interface TestWindow {
   saveCopy(): Promise<{ name: string; text: string }[]>
   /** The tab goes to the background. */
   hide(): void
+  /** The writer comes back to it. */
+  show(): void
   /** The tab is closed. */
   close(): void
 }
@@ -62,6 +82,14 @@ export interface TestApp {
   sectionIds: string[]
   window(): Promise<TestWindow>
   later(ms: number): Promise<void>
+  /** The first section's text, stored by something no window hears of. */
+  store(words: string): Promise<void>
+  /** Its title, likewise. */
+  retitle(title: string): Promise<void>
+  /** Words of the first section that a window long gone put aside, written from `from`. */
+  leftAside(words: string, from: string): Promise<void>
+  /** The second chapter leaves the book: emptied and removed, or its words put back onto the first. No window is told. */
+  chapterLeaves(how: 'removed' | 'rejoined'): Promise<void>
   /** Every window is gone, whatever it was doing, and the app is started again in a new one. */
   launch(): Promise<TestWindow>
   /** The piece as stored, and its first section's text. */
@@ -140,6 +168,11 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
           return { waits: held.waits, land: () => letGo(held.go), refuse: (how) => letGo(() => held.fail(how === 'for good')) }
         },
         saysCannotSave: () => page().saysCannotSave(),
+        says: () => page().says(),
+        contents: () =>
+          page()
+            .contents()
+            .map((c) => sectionIds.indexOf(c)),
       }
     }
 
@@ -149,9 +182,9 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
         await during(tab.run(() => desk.open(sectionId)))
         return shown('known', before)
       },
-      async take() {
+      async take(sectionId) {
         const before = desk.page()
-        await during(tab.run(() => desk.open()))
+        await during(tab.run(() => desk.open(sectionId)))
         const page = await shown('known', before)
         if (desk.writer() === 'here') return page
         const readOnly = desk.page()
@@ -174,6 +207,7 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
         return files
       },
       hide: tab.hide,
+      show: tab.show,
       close() {
         tab.close()
         gone()
@@ -200,6 +234,24 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
     piece: async () => (await storedPiece(deps, id))!,
     text,
     keptMoments: async () => (await moments()).filter((m) => m.kept).map((m) => m.content),
+    store: async (words) => write(deps, (await storedPiece(deps, id))!, first, words),
+    retitle: async (title) => renameSection(deps, (await storedPiece(deps, id))!, first, title),
+    async leftAside(words, from) {
+      const piece = (await storedPiece(deps, id))!
+      const page = crypto.randomUUID()
+      const entry = { piece, pieceId: id, sectionId: first, name: 'x.md', markdown: words, title: null, titles: {}, from: [{ print: printOf(from) }] }
+      localStorage.setItem(`elbowpatch.unsaved.${first}.${page}`, JSON.stringify({ ...entry, at: Date.now(), page }))
+    },
+    async chapterLeaves(how) {
+      const [into, sectionId] = sectionIds as [string, string]
+      if (how === 'removed') {
+        await write(deps, (await storedPiece(deps, id))!, sectionId, '')
+        if (!(await removeChapter(deps, id, { sectionId, held: [] }))) throw new Error('The chapter was not removed.')
+      } else {
+        const whole = (await openPiece(deps, id))!.sections[1]!.content
+        await rejoinChapter(deps, id, { sectionId, into, whole, seam: { front: 'apart', ending: '', raw: false, escaped: false } })
+      }
+    },
     everywhere: async () => [await text(), ...(await moments()).map((m) => m.content), ...[...windows].flatMap((w) => w.run(() => w.desk.putAside(first)))],
   }
 }

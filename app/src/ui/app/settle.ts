@@ -1,6 +1,7 @@
 import { type Deps, storedSection } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { type PageSaved, savePage } from '../../domain/savePage'
+import { toSay } from '../stores/toSay'
 import { type Unsaved, unsaved } from '../stores/unsaved'
 import { settledWithin } from './settled'
 
@@ -51,7 +52,10 @@ async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): 
   if (held === null) return
   try {
     const saved = await store(deps, u)
-    if ((saved.stored || saved.kept) && unsaved.settled(u)) settled?.(u)
+    const went = (saved.stored || saved.kept) && unsaved.settled(u)
+    // An entry its page's last save settled first is said by that save.
+    if (saved.back || went) toSay.add(u.pieceId, u.sectionId, saved)
+    if (went) settled?.(u)
   } catch {
     unsaved.failed(u)
   } finally {
