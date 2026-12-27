@@ -11,7 +11,7 @@ import { render } from 'react-dom'
 import { writerLock } from '../../adapters/writer-lock'
 import { parse, serialize } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
-import { type Deps, sectionIn, storedPiece } from '../../domain/pieces'
+import { type Deps, storedPiece } from '../../domain/pieces'
 import type { Store } from '../../domain/ports'
 import type { Editor } from '../../page/editor'
 import { useCannotSave } from '../library/useCannotSave'
@@ -156,10 +156,9 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       readOnly,
       place: () => undefined,
       pages: () => ({ screen: 'phone', count: 1 }),
-      onStored(stored) {
+      onStored(stored, day) {
         live.stored(stored)
-        const listed = sectionIn(stored, piece, sectionId)
-        if (listed !== sectionId && words.current) onDayListed(listed)
+        if (day !== undefined && day !== sectionId) onDayListed(day)
       },
       ...refs,
     })

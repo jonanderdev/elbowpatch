@@ -43,6 +43,32 @@ describe('a page open on a day the journal got under another id', () => {
     expect(page.contents()).toHaveLength(3)
   })
 
+  it('is that day as soon as its words are saved there, though they were deleted meanwhile', async () => {
+    const { app, page } = await todayTwice()
+    const save = page.hold()
+    page.type({ markdown: MINE })
+    await app.later(1000)
+    page.type({ markdown: '' })
+    await save.land()
+    await app.later(100)
+    expect(page.section()).toBe((await app.piece()).sections.at(-1)!.sectionId)
+    expect(page.says()).toBe(LINE)
+  })
+
+  it('is not that day yet when an empty save lands, though something was typed meanwhile', async () => {
+    const { app, page } = await todayTwice()
+    const own = page.section()
+    const save = page.hold()
+    page.type({ markdown: '' })
+    await app.later(1000)
+    page.type({ markdown: 'F' })
+    await save.land()
+    await app.later(100)
+    expect(page.section()).toBe(own)
+    await app.later(1000)
+    expect(page.section()).toBe((await app.piece()).sections.at(-1)!.sectionId)
+  })
+
   it('left empty, changes nothing of that day', async () => {
     const { app, window } = await todayTwice()
     await window.leave()

@@ -3,18 +3,7 @@ import { type CSSProperties, type ReactElement, useCallback, useEffect, useLayou
 import { type Day, dayBeyond, journalDays } from '../../domain/days'
 import { countWords } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
-import {
-  type BookCount,
-  bookCount,
-  contents,
-  type Deps,
-  type Removed,
-  removableChapters,
-  savePages,
-  sectionIn,
-  storedPiece,
-  withOpenSection,
-} from '../../domain/pieces'
+import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, storedPiece, withOpenSection } from '../../domain/pieces'
 import { dayShort, isoDay, pageLine } from '../../domain/words'
 import { scrollToCaret, showCaret, toOpeningPage } from '../../page/caret'
 import { type Editor, selectionBox } from '../../page/editor'
@@ -221,12 +210,11 @@ export function Page({
     if (titles.bookTitle.current) setName(titles.bookTitle.current.textContent ?? '')
   }, [openedFirst, titles.title, titles.bookTitle, titles.subtitle])
 
-  function reported(stored: Piece): void {
+  function reported(stored: Piece, day?: string): void {
     live.stored(stored)
-    // This page's words went to the day listed under another id: it is that day's from now on (0020). An empty page is
-    // not, for its words are not that day's: Days opens that one.
-    const listed = sectionIn(stored, piece, sectionId)
-    if (listed !== sectionId && editorNow.current?.markdown()) onDayListed(listed)
+    // This page's words are stored as a day listed under another id: it is that day's from now on (0020). Until then it
+    // is not, for that day's words are not here: Days opens that one.
+    if (day !== undefined && day !== sectionId) onDayListed(day)
     onChange(stored)
   }
 

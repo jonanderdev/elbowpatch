@@ -331,6 +331,32 @@ test('today written in another window opens from Days in one that only reads, fr
   await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'false')
 })
 
+for (const [which, days] of [
+  ['one of its days', DAYS],
+  ['its only day', {}],
+] as const)
+  test(`with nothing earlier, the Time Machine still knows today, written in another window, is ${which}`, async ({ page, context }) => {
+    await openJournal(page, days)
+    const second = await context.newPage()
+    await second.clock.setFixedTime(NOW)
+    await second.goto(page.url())
+    await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+    await page.locator('.body').click()
+    await page.keyboard.type('Rain on the quay.')
+    await saved(page, 'Rain on the quay.')
+
+    await second.keyboard.press('ControlOrMeta+Alt+z')
+    const machine = second.locator('.time-machine')
+    await expect(machine).toHaveAttribute('data-nothing', 'true')
+    await expect(machine.locator('.title')).toHaveText('Friday 30 October')
+    await expect(machine.locator('.flow[data-title-page]')).toHaveCount(which === 'its only day' ? 1 : 0)
+    if (phone(second)) {
+      await machine.locator('.running-control').click()
+      await expect(day(second, '30 October, written')).toHaveAttribute('aria-current', 'true')
+    } else await expect(machine.getByRole('navigation', { name: 'Days' }).locator('[aria-current="true"]')).toContainText('Friday 30')
+    await expect(second.getByText('undefined')).toHaveCount(0)
+  })
+
 test('days still to come cannot be opened; today can', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)
