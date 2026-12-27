@@ -6,7 +6,7 @@
 // those that wait hold no text, whichever is first stores the newest words, and the others then find none. Plain TypeScript: useSaving makes one per section.
 
 import { debounced, moments, type Scheduled } from '../../adapters/schedule'
-import { pieceAsMarkdown } from '../../domain/export'
+import { fileName } from '../../domain/export'
 import type { Piece, Place, Screen } from '../../domain/model'
 import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSection } from '../../domain/pieces'
 import { type PageSave, type PageSaved, type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
@@ -180,13 +180,16 @@ export function createSaving(o: SavingOptions): Saving {
    */
   function putAside(h: Held, at: number, refused = failed): void {
     const { words: _, ...titles } = wordsOf(h)
+    // What its file is called if the entry is damaged: it holds this section alone, under the names typed here.
+    const title = titles.title ?? piece.sections.find((s) => s.sectionId === o.sectionId)?.title ?? ''
+    const called = { ...piece, title: (essay ? h.title : h.bookTitle) ?? piece.title }
     unsaved.put(
       page,
       {
         piece,
         pieceId: o.piece.id,
         sectionId: o.sectionId,
-        name: pieceAsMarkdown(piece, []).name,
+        name: fileName(called, [{ sectionId: o.sectionId, title, content: '' }], 'md', false),
         markdown: h.markdown,
         title: titleChanged(h) ? h.title : null,
         bookTitle: bookTitleChanged(h) ? h.bookTitle : null,

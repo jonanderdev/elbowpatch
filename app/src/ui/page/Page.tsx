@@ -729,6 +729,7 @@ export function Page({
     title: titles.title.current?.textContent ?? undefined,
     name: titles.bookTitle.current?.textContent ?? undefined,
     subtitle: titles.subtitle.current?.textContent ?? undefined,
+    reads: readOnly,
   })
 
   async function saveMarkdown(made: typeof markdownFile): Promise<string | undefined> {
@@ -742,7 +743,7 @@ export function Page({
   async function exportPdf(): Promise<string | undefined> {
     if (!editor) return undefined
     const held = await pieceAsPageHolds(deps, piece, sectionId, editor.markdown(), titlesHeld())
-    return savePdf(held.piece, held.sections)
+    return savePdf(held.piece, held.sections, held.whole)
   }
 
   async function keepMoment(): Promise<void> {

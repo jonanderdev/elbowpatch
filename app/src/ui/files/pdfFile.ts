@@ -43,17 +43,17 @@ async function pdfCode(): Promise<PdfCode> {
  * The piece as a PDF, made here on the device: no writing leaves it. The PDF code and its fonts are
  * fetched when the first one is made, not before (docs/decisions/0019). Writes nothing to the piece.
  */
-async function pdfFile(piece: Piece, sections: OpenSection[]): Promise<{ name: string; bytes: Uint8Array<ArrayBuffer> }> {
+async function pdfFile(piece: Piece, sections: OpenSection[], whole: boolean): Promise<{ name: string; bytes: Uint8Array<ArrayBuffer> }> {
   const { makePdf } = await pdfCode()
   const paper = paperFor(navigator.languages?.length ? navigator.languages : [navigator.language])
   const { indent, dropcap } = settingsNow()
   const made = await makePdf(piece, sections, paper, { indent, dropcap })
-  return { name: fileName(piece, sections, 'pdf'), bytes: new Uint8Array(made) }
+  return { name: fileName(piece, sections, 'pdf', whole), bytes: new Uint8Array(made) }
 }
 
-/** Makes the piece's PDF and hands it to the writer. Gives the file's name. */
-export async function savePdf(piece: Piece, sections: OpenSection[]): Promise<string> {
-  const file = await pdfFile(piece, sections)
+/** Makes the piece's PDF and hands it to the writer. `whole`: these sections are all it has. Gives the file's name. */
+export async function savePdf(piece: Piece, sections: OpenSection[], whole: boolean): Promise<string> {
+  const file = await pdfFile(piece, sections, whole)
   downloadBytes(file.name, file.bytes, 'application/pdf')
   return file.name
 }

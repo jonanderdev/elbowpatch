@@ -7,8 +7,9 @@ import { dayTitle, oneLine } from './words'
  * essay under its title; a book or journal opens with its title as the `# `
  * heading and its subtitle as an italic line, then a `## ` heading per chapter
  * or day, a day's heading carrying the year. Import reads this back (archive).
+ * `whole`: these sections are all it has, or the file's name says otherwise.
  */
-export function pieceAsMarkdown(piece: Piece, sections: OpenSection[]): { name: string; text: string } {
+export function pieceAsMarkdown(piece: Piece, sections: OpenSection[], whole: boolean): { name: string; text: string } {
   const title = piece.title.trim() || 'Untitled'
   const parts =
     piece.kind === 'essay'
@@ -19,7 +20,7 @@ export function pieceAsMarkdown(piece: Piece, sections: OpenSection[]): { name: 
           ...sections.flatMap((s) => [`## ${piece.kind === 'journal' ? dayTitle(s.title, true) : s.title.trim() || 'Untitled'}`, s.content]),
         ]
   return {
-    name: fileName(piece, sections, 'md'),
+    name: fileName(piece, sections, 'md', whole),
     text: `${parts.filter((p) => p !== '').join('\n\n')}\n`,
   }
 }
@@ -28,14 +29,17 @@ export function pieceAsMarkdown(piece: Piece, sections: OpenSection[]): { name: 
 export class PdfLoadError extends Error {}
 
 /**
- * The name of a file made from a piece: its title, and which chapter or day it holds when it holds that one alone and
- * the piece has others ("The harbour in winter, The ferry.md"; DESIGN.md, When a save fails).
+ * The name of a file made from a piece: its title. When a book's or a journal's file may not hold all of it (`whole`
+ * is false), also what it holds: its one chapter or day ("The harbour in winter, The ferry.md"), or "some chapters"
+ * (DESIGN.md, When a save fails).
  */
-export function fileName(piece: Piece, sections: OpenSection[], extension: 'md' | 'pdf'): string {
+export function fileName(piece: Piece, sections: OpenSection[], extension: 'md' | 'pdf', whole: boolean): string {
   const name = inFileName(piece.title) || 'Untitled'
   const [only, ...more] = sections
-  if (!only || more.length > 0 || piece.kind === 'essay' || piece.sections.every((s) => s.sectionId === only.sectionId)) return `${name}.${extension}`
-  return `${name}, ${inFileName(piece.kind === 'journal' ? dayTitle(only.title, true) : only.title) || 'one chapter'}.${extension}`
+  if (whole || !only || piece.kind === 'essay') return `${name}.${extension}`
+  const journal = piece.kind === 'journal'
+  if (more.length > 0) return `${name}, ${journal ? 'some days' : 'some chapters'}.${extension}`
+  return `${name}, ${inFileName(journal ? dayTitle(only.title, true) : only.title) || 'one chapter'}.${extension}`
 }
 
 /** A title without what a file name cannot hold. */

@@ -66,7 +66,7 @@ export async function exportAll(deps: Pick<Deps, 'store' | 'clock'>): Promise<Ar
         }
       }
       // The whole piece as one file, the same as exporting it alone.
-      const whole = pieceAsMarkdown(piece, current)
+      const whole = pieceAsMarkdown(piece, current, true)
       files.push({ path: `${folder}/${whole.name}`, text: whole.text })
     }
   })

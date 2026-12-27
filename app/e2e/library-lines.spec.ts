@@ -1,6 +1,6 @@
 import { type Download, expect, type Locator, type Page, test } from '@playwright/test'
-import { library, pieceNamed, savedName } from './helpers'
-import { seedEssay } from './seeded'
+import { caretToEnd, library, pieceNamed, savedName } from './helpers'
+import { seedBook, seedEssay } from './seeded'
 
 // Write, and what the library says beside it (DESIGN.md, The library).
 
@@ -442,4 +442,37 @@ test('Save a copy gives a file for each chapter that waits, named after it, and 
     'The harbour in winter, one chapter (2).md': 'Words 2',
   })
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('with the disk full, a chapter written before the next one was started is not called the whole book', async ({ page }) => {
+  await seedBook(page, { chapters: [{ title: 'Salt', text: 'Salt on the windows.' }], place: { chapter: 0, paragraph: 0 } })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toContainText('Salt on the windows.')
+  // Reads work, and writes are refused.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('The disk is full.', 'QuotaExceededError')
+    }
+  })
+  await caretToEnd(page)
+  await page.keyboard.type(' And on.')
+  await expect(page.getByRole('alert')).toContainText("Can't save right now")
+  if (onPhone(page)) {
+    await page.locator('.page-button').click()
+    await page.locator('.tools .count').click()
+  }
+  await page.getByRole('button', { name: '+ New chapter' }).click()
+  await expect(page.locator('.title')).toBeFocused()
+  await page.keyboard.type('The ferry')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Eleven boats went out.')
+  await expect(page.getByRole('alert')).toContainText("Can't save right now")
+  await page.locator('.head .home').click()
+  await expect(library(page)).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText("Can't save right now")
+  const files: string[] = []
+  page.on('download', (d) => files.push(savedName(d)))
+  await page.getByRole('button', { name: 'Save a copy' }).click()
+  await expect.poll(() => files.length).toBe(2)
+  expect(files.sort()).toEqual(['The harbour in winter, Salt.md', 'The harbour in winter, The ferry.md'])
 })

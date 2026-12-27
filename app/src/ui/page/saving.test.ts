@@ -79,9 +79,12 @@ async function openBook() {
   return { deps, store, piece, sectionId, page, saving, split, texts }
 }
 
+// Time passes as it does, but on timers that end with the test: a page left open would else put its words aside, a
+// second or five later, in the middle of another test.
+beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }))
 afterEach(() => {
-  forgetAside()
   vi.useRealTimers()
+  forgetAside()
 })
 
 describe('a day of a journal, stored only by its first words', () => {
@@ -1642,6 +1645,14 @@ describe('a save that is stuck', () => {
       expect(said).toBe(1)
       expect(await b.kept()).toEqual([FIRST])
     })
+  })
+
+  it('puts its words aside under the name of the file they would make, for an entry damaged since (F14)', async () => {
+    const b = await openStuck()
+    b.type({ markdown: FIRST, title: 'The ferry', bookTitle: 'The harbour' })
+    await b.later(1000)
+    expect(unsaved.all()[0]!.name).toBe('The harbour, The ferry.md')
+    expect(copyOf({ ...unsaved.all()[0]!, odd: true }).name).toBe('The harbour, The ferry.md')
   })
 
   it('refused in the end, after a newer try landed, says nothing', async () => {

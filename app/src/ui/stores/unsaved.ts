@@ -261,6 +261,9 @@ export const unsaved = {
   /** Those that may still be written to the section: all but the odd ones, which nothing writes from. */
   toSettle: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId && !u.odd),
   all: (): Unsaved[] => read(),
+  /** Whether these sections are all the piece has: no words or title wait for another chapter or day, not stored yet. */
+  allIn: ({ piece, sections }: { piece: Pick<Piece, 'id'>; sections: { sectionId: string }[] }): boolean =>
+    !read().some((u) => u.pieceId === piece.id && !!(u.markdown.trim() || u.title?.trim()) && !sections.some((s) => s.sectionId === u.sectionId)),
 }
 
 /** For tests: what a window that dies takes with it, the words localStorage would not take. What it did take stays. */
@@ -269,16 +272,15 @@ export function memoryLost(): void {
   changed()
 }
 
-/** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. Its name says which, if the piece has others. */
+/** The file *Save a copy* gives for words put aside: that section alone, under the newest name and titles its page had. Its name says which. */
 export function copyOf(u: Unsaved): { name: string; text: string } {
   // An odd entry has no draft to go by: its words alone, under the file name it says, if it says one.
   if (u.odd) return { name: typeof u.name === 'string' && u.name.trim() ? u.name : 'Words.md', text: `${u.markdown.trimEnd()}\n` }
   const { piece } = u
   const title = (piece.kind === 'essay' ? u.title : u.bookTitle) ?? piece.title
   const chapter = u.titles?.title ?? (piece.kind === 'book' ? u.title : null) ?? piece.sections.find((s) => s.sectionId === u.sectionId)?.title ?? ''
-  return pieceAsMarkdown({ ...piece, title, ...(u.subtitle == null ? {} : { subtitle: u.subtitle }) }, [
-    { sectionId: u.sectionId, title: chapter, content: u.markdown },
-  ])
+  const sections = [{ sectionId: u.sectionId, title: chapter, content: u.markdown }]
+  return pieceAsMarkdown({ ...piece, title, ...(u.subtitle == null ? {} : { subtitle: u.subtitle }) }, sections, false)
 }
 
 export function useUnsaved(): Unsaved[] {

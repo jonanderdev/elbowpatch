@@ -18,6 +18,7 @@ import { raiseKeyboard } from '../page/useFocusOnOpen'
 import { type Area, Settings } from '../settings/Settings'
 import { readLast, writeLast } from '../stores/last'
 import { named } from '../stores/names'
+import { unsaved } from '../stores/unsaved'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
 import { nextReading, openUnstored } from './openAt'
@@ -432,7 +433,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
             if (opened?.piece.id === piece.id) await flushPage.current?.()
             const found = await openPiece(deps, piece.id)
             if (!found) return undefined
-            const file = pieceAsMarkdown(named(found.piece), found.sections)
+            const file = pieceAsMarkdown(named(found.piece), found.sections, unsaved.allIn(found))
             download(file.name, file.text)
             return file.name
           }}
@@ -440,7 +441,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
             if (opened?.piece.id === piece.id) await flushPage.current?.()
             const found = await openPiece(deps, piece.id)
             if (!found) return undefined
-            return savePdf(named(found.piece), found.sections)
+            return savePdf(named(found.piece), found.sections, unsaved.allIn(found))
           }}
           onOpen={(piece) => {
             // The piece behind the library is already laid out: opening it is instant. Not a journal left

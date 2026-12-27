@@ -23,10 +23,11 @@ function waiting(kind: Kind, sections: string[], more: Partial<PutAside> = {}) {
   return copyOf(unsaved.all()[0]!)
 }
 
-it('says which chapter or day it holds, when its piece has others', () => {
+it('says which chapter or day it holds, also when its draft knows of no other: one may have come since (F11)', () => {
   expect(waiting('book', ['Salt', 'Two']).name).toBe('The harbour in winter, Salt.md')
   expect(waiting('book', ['', 'Two']).name).toBe('The harbour in winter, one chapter.md')
-  expect(waiting('journal', ['2026-10-26', '2026-10-27']).name).toBe('The harbour in winter, Monday 26 October 2026.md')
+  expect(waiting('book', ['Salt']).name).toBe('The harbour in winter, Salt.md')
+  expect(waiting('journal', ['2026-10-26']).name).toBe('The harbour in winter, Monday 26 October 2026.md')
 })
 
 it('goes by the name and title typed on its page and not stored yet', () => {
@@ -36,8 +37,6 @@ it('goes by the name and title typed on its page and not stored yet', () => {
   })
 })
 
-it('has the piece’s name alone for an essay, and for a book or a journal that holds only that one section', () => {
+it('has the piece’s name alone for an essay', () => {
   expect(waiting('essay', ['']).name).toBe('The harbour in winter.md')
-  expect(waiting('book', ['Salt']).name).toBe('The harbour in winter.md')
-  expect(waiting('journal', ['2026-10-26']).name).toBe('The harbour in winter.md')
 })

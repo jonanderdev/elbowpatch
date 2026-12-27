@@ -3,6 +3,7 @@ import type { Piece } from '../../domain/model'
 import type { Deps, OpenSection } from '../../domain/pieces'
 import { openPiece, withOpenSection } from '../../domain/pieces'
 import { named } from '../stores/names'
+import { unsaved } from '../stores/unsaved'
 
 /** How long *Save a copy* waits for what is stored, in ms: beside a save that is stuck, reading may be too. */
 const COPY_WAIT = 1500
@@ -14,6 +15,8 @@ export interface PageTitles {
   /** The book's or the journal's. */
   name?: string | undefined
   subtitle?: string | undefined
+  /** The window only reads the piece: another writes it, and what is stored is newer than these. */
+  reads?: boolean
 }
 
 /**
@@ -22,7 +25,8 @@ export interface PageTitles {
  * from the page too. Markdown and PDF are both made from this (DESIGN.md, Export).
  *
  * What is stored cannot always be read: then it is what the page holds alone. `wait`: how long that is waited for.
- * The file's name says so when the piece has other sections (`fileName`).
+ * `whole`: it is made from what is stored, and no other chapter or day of it waits to be. Else the file's name says
+ * what it holds, a book of one chapter's too: whether it has others is not known (`fileName`).
  */
 export async function pieceAsPageHolds(
   deps: Deps,
@@ -31,26 +35,29 @@ export async function pieceAsPageHolds(
   content: string,
   page: PageTitles,
   wait?: number,
-): Promise<{ piece: Piece; sections: OpenSection[] }> {
+): Promise<{ piece: Piece; sections: OpenSection[]; whole: boolean }> {
   const reading = openPiece(deps, piece.id).catch(() => undefined)
   const stored = await (wait === undefined ? reading : Promise.race([reading, new Promise<undefined>((r) => setTimeout(() => r(undefined), wait))]))
   // A day's title is its date; an essay's is the piece's.
   const inDraft = piece.sections.find((s) => s.sectionId === sectionId)?.title ?? ''
   const title = piece.kind === 'book' ? (page.title ?? inDraft) : piece.kind === 'journal' ? inDraft : ''
   const here: OpenSection = { sectionId, title, content }
-  const sections = stored ? stored.sections.map((s) => (s.sectionId === sectionId ? { ...s, title, content } : s)) : [here]
+  const sections = stored
+    ? stored.sections.map((s) => (s.sectionId === sectionId ? { ...s, title: page.reads || page.title === undefined ? s.title : title, content } : s))
+    : [here]
   if (stored && !sections.some((s) => s.sectionId === sectionId)) {
     const at = withOpenSection(stored.piece, piece, sectionId).sections.findIndex((s) => s.sectionId === sectionId)
     if (content !== '' || title !== '') sections.splice(at, 0, here)
   }
   // Under a new name the database has not taken yet.
   const base = named(stored?.piece ?? piece)
+  const typed = stored && page.reads ? {} : page
   const held = {
     ...base,
-    title: (piece.kind === 'essay' ? page.title : page.name) ?? base.title,
-    ...(page.subtitle === undefined ? {} : { subtitle: page.subtitle }),
+    title: (piece.kind === 'essay' ? typed.title : typed.name) ?? base.title,
+    ...(typed.subtitle === undefined ? {} : { subtitle: typed.subtitle }),
   }
-  return { piece: held, sections }
+  return { piece: held, sections, whole: stored !== undefined && unsaved.allIn({ piece, sections: [...sections, here] }) }
 }
 
 /** The whole piece as one Markdown file, from the page as it holds it now. */
@@ -63,7 +70,7 @@ export async function markdownFile(
   wait?: number,
 ): Promise<{ name: string; text: string }> {
   const held = await pieceAsPageHolds(deps, piece, sectionId, content, page, wait)
-  return pieceAsMarkdown(held.piece, held.sections)
+  return pieceAsMarkdown(held.piece, held.sections, held.whole)
 }
 
 /** *Save a copy* beside "Can't save right now": the same file, never waiting long for storage, which may answer nothing. */

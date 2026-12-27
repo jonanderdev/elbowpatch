@@ -87,7 +87,7 @@ export function useNames(o: {
       for (const name of names.all().filter((k) => k.failed && !k.copied)) {
         const found = await openPiece(o.deps, name.piece.id).catch(() => undefined)
         if (!found) continue
-        const file = pieceAsMarkdown(named(found.piece), found.sections)
+        const file = pieceAsMarkdown(named(found.piece), found.sections, unsaved.allIn(found))
         hand(file.name, file.text)
         names.copied(name)
       }
