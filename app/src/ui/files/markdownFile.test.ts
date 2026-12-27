@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import type { Kind, Piece } from '../../domain/model'
-import { newPiece, openPiece, rename, renameSection, withChapter, write } from '../../domain/pieces'
+import { newPiece, openPiece, rename, renameSection, storedPiece, withChapter, withDay, write } from '../../domain/pieces'
 import { forgetAside, ownStorage } from '../stores/testAside'
 import { type PutAside, unsaved } from '../stores/unsaved'
-import { copyOfPage, markdownFile, type PageTitles } from './markdownFile'
+import { copyOfPage, markdownFile, type PageTitles, pieceAsPageHolds } from './markdownFile'
 
 ownStorage()
 
@@ -35,6 +35,67 @@ describe('the book as one Markdown file, from a chapter not stored yet', () => {
     const { piece, sectionId } = withChapter(deps, stored, first)
     const file = await markdownFile(deps, piece, sectionId, 'Between.', { title: 'Interlude' })
     expect(file.text).toBe('# Untitled\n\n## One\n\nFirst.\n\n## Interlude\n\nBetween.\n\n## Two\n\nSecond.\n')
+  })
+})
+
+describe('a journal from a window on a day another window has stored since, under another id (0020)', () => {
+  const TODAY = '## Monday 5 October 2026'
+  async function journal() {
+    let n = 0
+    const deps = { store: memoryStore(), clock: { now: () => 1000 }, ids: { next: () => `id${++n}` } }
+    const first = withDay(deps, newPiece(deps, 'journal', 'en'), '2026-10-04')
+    await write(deps, first.piece, first.sectionId, 'First.')
+    const stored = (await storedPiece(deps, first.piece.id))!
+    const mine = withDay(deps, stored, '2026-10-05')
+    const theirs = withDay(deps, stored, '2026-10-05')
+    await write(deps, theirs.piece, theirs.sectionId, 'Rain.')
+    return { deps, mine, theirs }
+  }
+  afterEach(forgetAside)
+
+  /** Each way out of the page, as the text of its days. */
+  const ways = {
+    Markdown: markdownFile,
+    'Save a copy': copyOfPage,
+    PDF: async (...page: Parameters<typeof pieceAsPageHolds>) => {
+      const { sections } = await pieceAsPageHolds(...page)
+      return { text: `# Journal\n\n${sections.map((s) => `${s.title === '2026-10-04' ? '## Sunday 4 October 2026' : TODAY}\n\n${s.content}\n`).join('\n')}` }
+    },
+  }
+  const holding = (today: string): string => `# Journal\n\n## Sunday 4 October 2026\n\nFirst.\n\n${TODAY}\n\n${today}\n`
+
+  it.each(Object.entries(ways))('%s has that day once, with its words, while this page is empty', async (_, way) => {
+    const { deps, mine } = await journal()
+    expect((await way(deps, mine.piece, mine.sectionId, '', { title: 'Monday 5 October' })).text).toBe(holding('Rain.'))
+  })
+
+  it.each(Object.entries(ways))('%s has it once, with the words on this page, as its save will leave it', async (_, way) => {
+    const { deps, mine } = await journal()
+    expect((await way(deps, mine.piece, mine.sectionId, 'Sun.', { title: 'Monday 5 October' })).text).toBe(holding('Sun.'))
+  })
+
+  it('has the stored words where the window only reads', async () => {
+    const { deps, mine } = await journal()
+    expect((await markdownFile(deps, mine.piece, mine.sectionId, 'Sun.', { reads: true })).text).toBe(holding('Rain.'))
+  })
+
+  it('goes by the bare name while this page’s own words wait under its id: that day is in the file', async () => {
+    const { deps, mine } = await journal()
+    const entry: PutAside = {
+      piece: mine.piece,
+      pieceId: mine.piece.id,
+      sectionId: mine.sectionId,
+      name: '',
+      markdown: 'Sun.',
+      title: null,
+      bookTitle: null,
+      subtitle: null,
+      titles: {},
+      from: [],
+    }
+    unsaved.put(unsaved.opened(), entry, 1)
+    expect((await markdownFile(deps, mine.piece, mine.sectionId, 'Sun.', { name: 'By the sea' })).name).toBe('By the sea.md')
+    expect(unsaved.allIn((await openPiece(deps, mine.piece.id))!)).toBe(true)
   })
 })
 

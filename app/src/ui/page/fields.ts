@@ -84,11 +84,11 @@ export const keptFor = (opened: Opened): Unsaved | undefined => opened.aside
  * newest first. One left by the version before does not say, and goes by its date, as it did then. Never one of a
  * page still open in another window, which is left to it.
  */
-export function startsFrom(read: Pick<Opened, 'sectionId' | 'content' | 'updatedAt'>, openElsewhere: ReadonlySet<string>): Unsaved | undefined {
+export function startsFrom(read: Pick<Opened, 'piece' | 'sectionId' | 'content' | 'updatedAt'>, openElsewhere: ReadonlySet<string>): Unsaved | undefined {
   const stored = printOf(read.content)
   return unsaved
-    .of(read.sectionId)
-    .filter((u) => !u.odd && (!u.page || !openElsewhere.has(u.page)))
+    .waitingIn(read.piece, read.sectionId)
+    .filter((u) => !u.page || !openElsewhere.has(u.page))
     .find((u) => (u.from ? u.from.some((from) => 'print' in from && from.print === stored) : u.at > (read.updatedAt ?? 0)))
 }
 

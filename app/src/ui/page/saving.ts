@@ -129,6 +129,8 @@ export function createSaving(o: SavingOptions): Saving {
   let gap = STUCK
   /** What was last stored, or kept as a moment beside the text: it waits for nothing more, though the piece may have another name, or the section other words. */
   let done: Held | null = null
+  /** Words of this page that were kept as a moment, and are said to be. */
+  let saidKept: Held | null = null
   /** How many saves were asked as the page last found a name it had not heard of: none of those goes over it (0020). */
   let askedAsFound = 0
   /** What another page put aside may have become the text under this one: what this page holds is stored once more, changed or not. */
@@ -266,9 +268,9 @@ export function createSaving(o: SavingOptions): Saving {
   function answered(mine: Try, saved: PageSaved, late: boolean): void {
     const { turn, took } = mine
     // A later one is known to have landed: this says what was stored before that, and only what it kept is still news,
-    // unless the later one found these same words kept, and said so.
+    // unless a later one found these same words of its own kept, and said so.
     if (turn < landed) {
-      if (took && !(done && sameHeld(done, took.held))) toSay.add(piece.id, o.sectionId, saved, false)
+      if (took && (saved.stored || !(saidKept && sameHeld(saidKept, took.held)))) toSay.add(piece.id, o.sectionId, saved, false)
       return
     }
     landed = turn
@@ -312,7 +314,7 @@ export function createSaving(o: SavingOptions): Saving {
           went = settled(now)
         }
         // Said by whichever page shows the section, or the book, next.
-        toSay.add(piece.id, o.sectionId, saved, went)
+        if (toSay.add(piece.id, o.sectionId, saved, went) && !saved.stored) saidKept = held
       }
       if (saved.piece) {
         // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.

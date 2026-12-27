@@ -24,6 +24,7 @@ import {
 } from '../../domain/pieces'
 import type { Store } from '../../domain/ports'
 import { printOf } from '../../domain/savePage'
+import { isoDay } from '../../domain/words'
 import type { Held } from '../page/saving'
 import { closeBrowser, openBrowser } from './testBrowser'
 import type { Desk, OnPage, OpenPage } from './testDesk'
@@ -86,6 +87,10 @@ export interface TestApp {
   store(words: string): Promise<void>
   /** Its title, likewise. */
   retitle(title: string): Promise<void>
+  /** Today's words in a journal, likewise: under the id it lists for today, or one no page has. */
+  storeToday(words: string): Promise<void>
+  /** Today, in a journal: each day it lists under that date, with its text and the moments kept for good. */
+  today(): Promise<{ text: string; kept: string[] }[]>
   /** Words of the first section that a window long gone put aside, written from `from`. */
   leftAside(words: string, from: string): Promise<void>
   /** The second chapter leaves the book: emptied and removed, or its words put back onto the first. No window is told. */
@@ -236,6 +241,17 @@ export async function startApp(kind: Kind = 'book', start: string = START): Prom
     keptMoments: async () => (await moments()).filter((m) => m.kept).map((m) => m.content),
     store: async (words) => write(deps, (await storedPiece(deps, id))!, first, words),
     retitle: async (title) => renameSection(deps, (await storedPiece(deps, id))!, first, title),
+    async storeToday(words) {
+      const today = withDay(deps, (await storedPiece(deps, id))!, isoDay(new Date()))
+      // A day is stored by its first words, which then go.
+      for (const text of words ? [words] : ['x', '']) await write(deps, today.piece, today.sectionId, text)
+    },
+    async today() {
+      const days = (await openPiece(deps, id))!.sections.filter((s) => s.title === isoDay(new Date()))
+      const out = []
+      for (const d of days) out.push({ text: d.content, kept: (await momentsOf(deps, id, d.sectionId)).filter((m) => m.kept).map((m) => m.content) })
+      return out
+    },
     async leftAside(words, from) {
       const piece = (await storedPiece(deps, id))!
       const page = crypto.randomUUID()

@@ -1,4 +1,4 @@
-import { type Deps, storedSection } from '../../domain/pieces'
+import { type Deps, sectionIn, storedPiece, storedSection } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { type PageSave, type PageSaved, savePage } from '../../domain/savePage'
 import { toSay } from '../stores/toSay'
@@ -76,7 +76,8 @@ function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
  * date, as that version had it, and now the other is kept as a moment.
  */
 async function storeFromBefore(deps: Deps, u: Unsaved, save: Pick<PageSave, 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>): Promise<PageSaved> {
-  const { working } = await storedSection(deps, u.pieceId, u.sectionId)
+  const piece = await storedPiece(deps, u.pieceId)
+  const { working } = await storedSection(deps, u.pieceId, piece ? sectionIn(piece, u.piece, u.sectionId) : u.sectionId)
   const newer = !working || working.updatedAt < u.at
   return savePage(deps, { ...save, from: [], open: () => newer })
 }

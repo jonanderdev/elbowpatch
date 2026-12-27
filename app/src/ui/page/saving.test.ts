@@ -672,8 +672,10 @@ describe('reshaping behind a page still closing', () => {
     expect(await here.saving.reshape(b.rejoin(AFTER))).toBe(false)
     expect(await b.texts()).toEqual([BEFORE, AFTER])
 
-    const { sections } = (await openPiece(b.deps, b.piece.id))!
-    expect(startsFrom({ sectionId: b.first, content: sections[0]!.content, updatedAt: sections[0]!.updatedAt }, new Set())?.markdown).toBe(`${BEFORE} Typed.`)
+    const { piece, sections } = (await openPiece(b.deps, b.piece.id))!
+    expect(startsFrom({ piece, sectionId: b.first, content: sections[0]!.content, updatedAt: sections[0]!.updatedAt }, new Set())?.markdown).toBe(
+      `${BEFORE} Typed.`,
+    )
   })
 
   it('every closing page counts, not only the last', async () => {
@@ -2037,6 +2039,34 @@ describe('a save that is stuck', () => {
       expect(await b.kept()).toEqual([])
       forgetAside()
     }
+  })
+
+  it('that kept other words says so though its answer comes last, after the same words were stored again', async () => {
+    const b = await openStuck()
+    b.gate.hanging = false
+    const { transaction } = b.store
+    let answer = (): void => {}
+    b.store.transaction = async (fn) => {
+      b.store.transaction = transaction
+      const answered = await transaction(fn)
+      await new Promise<void>((go) => {
+        answer = go
+      })
+      return answered
+    }
+    await write(b.through, b.piece, b.sectionId, 'From another window.')
+    b.type({ markdown: FIRST })
+    await b.later(1000)
+    expect(await b.kept()).toEqual(['From another window.'])
+    for (const markdown of [MORE, FIRST]) {
+      b.type({ markdown })
+      await b.later(12_000)
+      expect(await b.text()).toBe(markdown)
+    }
+    expect(toSay.all()).toEqual([])
+    answer()
+    await b.later(0)
+    expect(toSay.all()).toMatchObject([{ sectionId: b.sectionId, what: 'kept' }])
   })
 
   it('goes over no name it had not heard of, however many are under way', async () => {

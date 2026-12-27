@@ -42,6 +42,12 @@ export async function openAt(deps: Deps, pieceId: string, wanted?: string): Prom
 const dayWaiting = (pieceId: string, day: string): string | undefined =>
   unsaved.all().find((u) => !u.odd && u.pieceId === pieceId && u.piece.sections.some((s) => s.sectionId === u.sectionId && s.title === day))?.sectionId
 
+/** The same page, on a day the journal has got under another id since it opened (0020): that day, in its draft's place. */
+export function onDayListed(opened: Opened, day: string): Opened {
+  const { piece, sectionId } = opened
+  return { ...opened, sectionId: day, piece: { ...piece, sections: piece.sections.map((s) => (s.sectionId === sectionId ? { ...s, sectionId: day } : s)) } }
+}
+
 /**
  * A piece nothing stores yet, opened on a section: a journal's day joins an empty draft, by its date; a book keeps
  * its first chapter. A day words already wait for is that day again. Whatever the kind, the page starts from words
@@ -50,6 +56,6 @@ const dayWaiting = (pieceId: string, day: string): string | undefined =>
 export async function openUnstored(deps: Deps, draft: Piece, wanted: string): Promise<Opened> {
   const journal = draft.kind === 'journal'
   const unstored = journal ? withDay(deps, { ...draft, sections: [] }, wanted, dayWaiting(draft.id, wanted)) : { piece: neverStored(draft), sectionId: wanted }
-  const aside = startsFrom({ sectionId: unstored.sectionId, content: '' }, await unsaved.openElsewhere())
+  const aside = startsFrom({ ...unstored, content: '' }, await unsaved.openElsewhere())
   return { ...unstored, content: '', readAt: nextReading(), ...(aside ? { aside } : {}) }
 }

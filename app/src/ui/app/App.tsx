@@ -21,7 +21,7 @@ import { named } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 import { type BringBackLine, type BringBackRequest, type PartBack, TimeMachine } from '../timeMachine/TimeMachine'
 import { bringSectionBack } from './bringBack'
-import { nextReading, openUnstored } from './openAt'
+import { nextReading, onDayListed, openUnstored } from './openAt'
 import { askToPersist } from './persist'
 import { settled, settledWithin } from './settled'
 import { settleLastSession } from './settleLastSession'
@@ -333,7 +333,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
       {opened && (
         <Page
           // A new page for each section opened, and again when it is read anew (Write here).
-          key={`${opened.piece.id}:${opened.sectionId}:${opened.readAt}`}
+          key={`${opened.piece.id}:${opened.readAt}`}
           deps={deps}
           opened={opened}
           writer={writer}
@@ -351,6 +351,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           covered={inLibrary || inSettings || !!timeMachine.looking || bringing}
           counted={counted}
           onLibrary={() => void toLibrary()}
+          onDayListed={(day) => setOpened((now) => (now?.readAt === opened.readAt ? onDayListed(now, day) : now))}
           onOpenSection={(sectionId, writing, at) => void openSection(opened.piece, sectionId, writing, at)}
           onNewChapter={(after) => void newChapter(opened.piece, after)}
           onChapterStarted={chapterStarted}

@@ -3,7 +3,7 @@
 //
 // What is still copied, being woven into the screens: from App, saveFirst, how a section is opened, left and taken, and
 // which piece this window is taken to hold when words put aside are settled;
-// from Page, what its text and title fields hold, what stands before the calm line at its foot, putting words aside before another
+// from Page, what its text and title fields hold, going on as the day the journal lists (onDayListed), what stands before the calm line at its foot, putting words aside before another
 // section (leaveFor), telling the names store what is typed (nameTyped), and taking a name given elsewhere while it is open (takeName).
 
 import { createElement, Fragment, type ReactElement, useCallback, useLayoutEffect, useRef, useState } from 'react'
@@ -22,6 +22,7 @@ import { useSaving } from '../page/useSaving'
 import { useToSayLine } from '../page/useToSayLine'
 import { names } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
+import { onDayListed } from './openAt'
 import { settled } from './settled'
 import { settleLastSession } from './settleLastSession'
 import { useNames } from './useNames'
@@ -109,15 +110,26 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
         return files
       },
     }
-    const onScreen = opened && createElement(Page, { key: opened.readAt, opened, writer, flushRef: flushPage, reshapeRef: reshapePage, closingRef: closing })
+    const onScreen =
+      opened &&
+      createElement(Page, {
+        key: opened.readAt,
+        opened,
+        writer,
+        flushRef: flushPage,
+        reshapeRef: reshapePage,
+        closingRef: closing,
+        onDayListed: (day) => setOpened((now) => (now?.readAt === opened.readAt ? onDayListed(now, day) : now)),
+      })
     return createElement(Fragment, null, onScreen)
   }
 
   interface PageProps extends Pick<Parameters<typeof useSaving>[0], 'opened' | 'flushRef' | 'reshapeRef' | 'closingRef'> {
     writer: Writer
+    onDayListed(sectionId: string): void
   }
 
-  function Page({ opened, writer, ...refs }: PageProps): null {
+  function Page({ opened, writer, onDayListed, ...refs }: PageProps): null {
     const { piece, sectionId } = opened
     const [mine] = useState(gate)
     const titlePage = piece.kind !== 'essay' && piece.sections[0]?.sectionId === sectionId
@@ -148,6 +160,9 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       ...refs,
     })
     const live = useOutline(deps, piece, sectionId, 0)
+    useLayoutEffect(() => {
+      if (live.sectionId !== sectionId) onDayListed(live.sectionId)
+    })
     const line = useToSayLine({ deps, piece, sectionId, live, writes: !readOnly, free: !failed })
 
     const now: OpenPage<G> = {
@@ -194,7 +209,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
     )
     const latest = useRef(now)
     latest.current = now
-    if (page?.opened === opened) page = now
+    if (page?.opened.readAt === opened.readAt) page = now
     // Last, so it is closed after its saving: only then do the title fields go, as the page's elements do.
     useLayoutEffect(() => {
       page = latest.current

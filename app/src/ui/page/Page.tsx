@@ -68,6 +68,8 @@ interface Props {
   /** Changes when a chapter's page count was measured or forgotten, away from this page. */
   counted: number
   onLibrary(): void
+  /** The journal has got the day on the page under another id: this page is that day's from now on. */
+  onDayListed(sectionId: string): void
   /** Opens another section of this piece, once this one is saved. `writing`: the caret goes with the writer. */
   onOpenSection(sectionId: string, writing: boolean, at: OpenAt): void
   /** Opens a new chapter once this section is saved: at the end of the book, or right after the section given. */
@@ -110,6 +112,7 @@ export function Page({
   covered,
   counted,
   onLibrary,
+  onDayListed,
   onOpenSection,
   onNewChapter,
   onChapterStarted,
@@ -136,6 +139,12 @@ export function Page({
   const book = piece.kind === 'book'
   const journal = piece.kind === 'journal'
   const live = useOutline(deps, piece, sectionId, counted)
+  // Before it is painted, so no other day is shown as the open one.
+  const dayListed = useRef(onDayListed)
+  dayListed.current = onDayListed
+  useLayoutEffect(() => {
+    if (live.sectionId !== sectionId) dayListed.current(live.sectionId)
+  }, [live.sectionId, sectionId])
   const rail = useRail()
   const waiting = useUnsaved()
   /** On a book's or a journal's page, on desktop: Contents or Days is the rail. */

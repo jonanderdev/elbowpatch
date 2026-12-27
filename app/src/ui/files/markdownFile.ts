@@ -1,7 +1,7 @@
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import type { Deps, OpenSection } from '../../domain/pieces'
-import { openPiece, withOpenSection } from '../../domain/pieces'
+import { openPiece, sectionIn, withOpenSection } from '../../domain/pieces'
 import { named } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 
@@ -22,7 +22,8 @@ export interface PageTitles {
 /**
  * The piece and its sections as the page holds them now: one section as the page has it (it may not be
  * stored yet), where the draft has it. A chapter with nothing in it yet is left out. The titles come
- * from the page too. Markdown and PDF are both made from this (DESIGN.md, Export).
+ * from the page too. A journal's day another window has stored under another id is that day, once: with this page's
+ * words, as its save will leave it (0020), unless it has none or its window only reads. Markdown and PDF are both made from this (DESIGN.md, Export).
  *
  * What is stored cannot always be read: then it is what the page holds alone. `wait`: how long that is waited for.
  * `whole`: it is made from what is stored, and no other chapter or day of it waits to be. Else the file's name says
@@ -42,10 +43,15 @@ export async function pieceAsPageHolds(
   const inDraft = piece.sections.find((s) => s.sectionId === sectionId)?.title ?? ''
   const title = piece.kind === 'book' ? (page.title ?? inDraft) : piece.kind === 'journal' ? inDraft : ''
   const here: OpenSection = { sectionId, title, content }
-  const sections = stored
-    ? stored.sections.map((s) => (s.sectionId === sectionId ? { ...s, title: page.reads || page.title === undefined ? s.title : title, content } : s))
-    : [here]
-  if (stored && !sections.some((s) => s.sectionId === sectionId)) {
+  const listed = stored ? sectionIn(stored.piece, piece, sectionId) : sectionId
+  const onPage = (s: OpenSection): OpenSection =>
+    listed === sectionId
+      ? { ...s, title: page.reads || page.title === undefined ? s.title : title, content }
+      : content === '' || page.reads
+        ? s
+        : { ...s, content }
+  const sections = stored ? stored.sections.map((s) => (s.sectionId === listed ? onPage(s) : s)) : [here]
+  if (stored && !sections.some((s) => s.sectionId === listed)) {
     const at = withOpenSection(stored.piece, piece, sectionId).sections.findIndex((s) => s.sectionId === sectionId)
     if (content !== '' || title !== '') sections.splice(at, 0, here)
   }
@@ -57,7 +63,7 @@ export async function pieceAsPageHolds(
     title: (piece.kind === 'essay' ? typed.title : typed.name) ?? base.title,
     ...(typed.subtitle === undefined ? {} : { subtitle: typed.subtitle }),
   }
-  return { piece: held, sections, whole: stored !== undefined && unsaved.allIn({ piece, sections: [...sections, here] }) }
+  return { piece: held, sections, whole: stored !== undefined && unsaved.allIn({ piece: stored.piece, sections: [...sections, here] }) }
 }
 
 /** The whole piece as one Markdown file, from the page as it holds it now. */

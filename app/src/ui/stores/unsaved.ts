@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
+import { sectionIn } from '../../domain/pieces'
 import type { PageName, WrittenFrom } from '../../domain/savePage'
 
 // Words typed and not stored yet, put aside outside the page that holds them (0010, 0020): before each save, and
@@ -267,12 +268,19 @@ export const unsaved = {
   },
   /** What every page, in any window, has put aside for a section: the newest first. */
   of: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId),
+  /** Those that would be stored in this section of a piece just read: also a day's put aside under another id (0020). The odd ones are not. */
+  waitingIn: (piece: Piece, sectionId: string): Unsaved[] =>
+    read().filter((u) => !u.odd && u.pieceId === piece.id && sectionIn(piece, u.piece, u.sectionId) === sectionId),
   /** Those that may still be written to the section: all but the odd ones, which nothing writes from. */
   toSettle: (sectionId: string): Unsaved[] => read().filter((u) => u.sectionId === sectionId && !u.odd),
   all: (): Unsaved[] => read(),
-  /** Whether these sections are all the piece has: no words or title wait for another chapter or day, not stored yet. */
-  allIn: ({ piece, sections }: { piece: Pick<Piece, 'id'>; sections: { sectionId: string }[] }): boolean =>
-    !read().some((u) => u.pieceId === piece.id && !!(u.markdown.trim() || u.title?.trim()) && !sections.some((s) => s.sectionId === u.sectionId)),
+  /** Whether these sections are all the piece as stored has: no words or title wait for another chapter or day. A day is its date, under any id. */
+  allIn: ({ piece, sections }: { piece: Piece; sections: { sectionId: string }[] }): boolean =>
+    !read().some((u) => {
+      if (u.pieceId !== piece.id || !(u.markdown.trim() || u.title?.trim())) return false
+      const its = u.odd ? u.sectionId : sectionIn(piece, u.piece, u.sectionId)
+      return !sections.some((s) => s.sectionId === its)
+    }),
 }
 
 /** The piece's name typed on its page and not stored yet, if any. An earlier version does not say what it was written from. */
