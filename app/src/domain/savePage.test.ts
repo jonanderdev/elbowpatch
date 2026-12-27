@@ -776,6 +776,26 @@ describe('the open page of the window that holds the piece, finding other words 
     ])
   })
 
+  it('says when the kept moment was there already, whichever of the two it holds', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere(THEIRS)
+    expect((await b.late({ words: MINE })).already).toBeUndefined()
+    expect((await b.late({ words: MINE })).already).toBe(true)
+    expect((await b.save({ words: MINE })).already).toBeUndefined()
+    await b.elsewhere(THEIRS)
+    expect(await b.save({ words: MINE })).toMatchObject({ kept: 'words', already: true })
+  })
+
+  it('says that other words were kept only when there are words to read: not for an emptied text, stored or late', async () => {
+    const s = setup()
+    const b = await book(s)
+    await b.elsewhere('')
+    expect((await b.save({ words: MINE })).kept).toBe('titles')
+    expect((await b.late({ words: ' \n' })).kept).toBe('titles')
+    expect((await b.late({ words: THEIRS })).kept).toBe('words')
+  })
+
   it('whether the lock is its own is asked inside the transaction', async () => {
     const s = setup()
     const b = await book(s)

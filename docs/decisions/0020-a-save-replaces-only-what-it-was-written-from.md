@@ -1,6 +1,6 @@
 # 20. A save replaces only the words it was written from
 
-Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside. The stuck save and the calm line are not built yet: for those, 0010 says what the app does
+Date: 2026-12-27 · Status: accepted, built in part. A page's save goes by the rule, and so do words put aside, and the page says so with the calm line. The stuck save is not built yet: for that, 0010 says what the app does
 
 ## Context
 One window at a time writes a piece (0010), but the lock is asked before a save starts, not as it lands. A save that gets stuck can land after another window, or a later page of the same window, has stored newer words. Comparing dates did not settle it: a date says when something was typed or failed, never what it was typed over, and each fix by date opened another gap.
@@ -60,6 +60,14 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 - **A split** settles what other pages put aside for the chapter first, then stores what its own page holds once more, so the page's words are the text it splits and the others are kept.
 - **A journal's day not stored yet** opens again as the day its waiting words were put aside for, not as a second day of that date, in a journal never stored too.
 - **An entry of the version before** says no more than a date. The newer of it and the stored text stays the text, as that version had it, and the other is now kept as a moment.
+
+### The calm line waits to be said
+*Added 2026-12-27, as built.* `savePage` answers what was kept or came back, and whoever asked it to save leaves a note of that in `localStorage`, with no words in it, until a page has said it. DESIGN.md says when that is. A save can land with no page open, or in another window, so the page that says it is not always the one that saved.
+- **One note** for each section whose other words were kept, and one for each chapter that came back: several at once are one line.
+- **Once for the same words.** `savePage` also answers when the kept moment was there already. A save whose own words were kept already leaves a note only if they were still put aside, for then whoever kept them had not come to say so. A page that wrote over stored words always leaves one.
+- **Only for words to read.** A kept title alone, or a text with no words, leaves no note.
+- **A chapter is said to be back only while the book lists it.** One that left again first is not said.
+- **It can go unsaid** when a window closes or crashes in the instant after the save is stored and before the note is written, or after a tab closes while its last save is landing. The words are kept all the same.
 
 ### A stuck save is said
 After 5 seconds a save not finished counts as refused: the page says so, and tries again.

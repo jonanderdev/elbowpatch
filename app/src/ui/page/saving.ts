@@ -10,6 +10,7 @@ import { type Deps, openPiece, renameStored, savePlace, takeMoment, withOpenSect
 import { type PageWords, printOf, savePage, type WrittenFrom } from '../../domain/savePage'
 import { settledWithin } from '../app/settled'
 import { names } from '../stores/names'
+import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
 
 /** What the page holds now. A title is null when the page has no such field. */
@@ -170,11 +171,13 @@ export function createSaving(o: SavingOptions): Saving {
     aside = { held: h, at }
   }
 
-  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. */
-  function settled(h: Held): void {
-    if (!aside || !sameHeld(aside.held, h)) return
-    for (const u of unsaved.of(o.sectionId)) if (u.page === page) unsaved.settled(u)
+  /** These words are stored, or kept as a moment: this page's entry goes, unless it holds others since. True if it went by this. */
+  function settled(h: Held): boolean {
+    if (!aside || !sameHeld(aside.held, h)) return false
+    let went = false
+    for (const u of unsaved.of(o.sectionId)) if (u.page === page && unsaved.settled(u)) went = true
     aside = null
+    return went
   }
 
   async function saveWords(): Promise<void> {
@@ -230,7 +233,9 @@ export function createSaving(o: SavingOptions): Saving {
       if (saved.stored || saved.kept) {
         if (typed === typedThen) typed = null
         // Only these words: newer ones put aside meanwhile stay.
-        settled(held)
+        const went = settled(held)
+        // Said by whichever page shows the section, or the book, next.
+        toSay.add(piece.id, sectionId, saved, went)
       }
       if (saved.piece) {
         // A chapter or a day saved while still empty is not stored: it stays in the draft, or its first words would not join.
