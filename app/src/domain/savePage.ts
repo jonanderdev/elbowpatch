@@ -45,9 +45,15 @@ const wordsAre = (from: WrittenFrom, words: string): boolean => ('print' in from
 /** The piece's name as a page holds it, and every name that was written from. */
 export interface PageName {
   holds: string
-  /** First what the page read or last took to be stored; then each name of its own that may have been stored since. */
-  from: string[]
+  /**
+   * First what the page read or last took to be stored; then each name of its own that may have been stored since.
+   * Left out by words an earlier version put aside, whose name was always stored: it still is, over any.
+   */
+  from?: string[]
 }
+
+/** The name a piece goes by once this one is saved over it: this one, if it was written from the one stored. */
+export const nameOver = (stored: string, name: PageName | undefined): string => (name && (!name.from || name.from.includes(stored)) ? name.holds : stored)
 
 export interface PageSave {
   /** The piece as the page knows it: a piece or a section never stored is written from this. */
@@ -181,9 +187,9 @@ export function savePage(deps: Deps, save: PageSave): Promise<PageSaved> {
     }
     // The kept moment stands under its page's name, if that was typed there. The piece takes the name by itself.
     const name = save.name?.()
-    await keepBeside(tx, deps, pieceId, sectionId, { ...holds, ...(name && name.holds !== name.from[0] ? { name: name.holds } : {}) })
+    await keepBeside(tx, deps, pieceId, sectionId, { ...holds, ...(name && name.holds !== name.from?.[0] ? { name: name.holds } : {}) })
     const piece = (await tx.piece(pieceId))!
-    const title = nameOver(piece, save)
+    const title = nameOver(piece.title, save.name?.())
     if (title !== piece.title) await tx.putPiece({ ...piece, title, updatedAt: deps.clock.now() })
     return now(false, kept)
   })
@@ -227,12 +233,6 @@ function same(there: PageWords, page: WrittenFrom, has: PageWords): boolean {
   return has.subtitle === undefined || page.subtitle === undefined || page.subtitle === there.subtitle
 }
 
-/** The name a piece goes by after a save: the page's, if it was written from the one stored, or none is. */
-function nameOver(stored: Piece, save: PageSave): string {
-  const name = save.name?.()
-  return name?.from.includes(stored.title) ? name.holds : stored.title
-}
-
 /**
  * The page's words, titles, name and page count become the section's, with one write of the piece. A section new in
  * the draft joins the piece with its first words or its first title, so one left empty was never here; a journal
@@ -263,7 +263,7 @@ async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise
       changed = true
     }
   }
-  const name = stored ? nameOver(stored, save) : (save.name?.()?.holds ?? draft.title)
+  const name = stored ? nameOver(stored.title, save.name?.()) : (save.name?.()?.holds ?? draft.title)
   if ((piece ?? draft).title !== name) {
     piece = { ...(piece ?? firstStored(draft)), title: name }
     changed = true

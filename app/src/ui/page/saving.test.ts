@@ -949,6 +949,53 @@ describe('a name given elsewhere while the page is open', () => {
     expect(unsaved.of(sectionId)).toMatchObject([{ markdown: `${WHOLE} Typed.`, bookTitle: 'Given' }])
   })
 
+  it('given while a save here is under way, which is then refused: the older one is not put aside again', async () => {
+    const { deps, store, piece, page, saving } = await openBook()
+    const { transaction } = store
+    let refuse = (): void => {}
+    store.transaction = () => new Promise((_, reject) => (refuse = () => reject(new Error('full'))))
+    page.held = { ...page.held, markdown: `${WHOLE} Typed.`, bookTitle: 'Older' }
+    saving.touch()
+    const under = saving.flush().catch(() => {})
+    await new Promise((r) => setTimeout(r))
+    store.transaction = transaction
+    page.held = { ...page.held, bookTitle: 'Given' }
+    saving.named('Given')
+    await rename(deps, piece, 'Given')
+    store.transaction = () => new Promise(() => {})
+    refuse()
+    await Promise.race([under, new Promise((r) => setTimeout(r, 20))])
+    // The window dies there, and the next launch settles what it left.
+    store.transaction = transaction
+    for (const u of unsaved.all()) unsaved.closed(u.page!)
+    await settleAside({ deps, lock })
+    expect((await openPiece(deps, piece.id))?.sections[0]?.content).toBe(`${WHOLE} Typed.`)
+    expect((await storedPiece(deps, piece.id))?.title).toBe('Given')
+  })
+
+  it('and then the one before it given back, on a page that lost the piece with a refused name: that one never returns', async () => {
+    const { deps, store, piece, page, saving } = await openBook()
+    const { transaction } = store
+    store.transaction = () => Promise.reject(new Error('full'))
+    page.held = { ...page.held, bookTitle: 'Refused' }
+    saving.touch()
+    await saving.flush().catch(() => {})
+    store.transaction = transaction
+    page.readOnly = true
+    // It finds that it lost the piece, and leaves its entry to wait.
+    await saving.flush()
+    expect(unsaved.all()).toMatchObject([{ bookTitle: 'Refused' }])
+    for (const title of ['Given', '']) {
+      page.held = { ...page.held, bookTitle: title }
+      saving.named(title)
+      await rename(deps, piece, title)
+    }
+    await saving.close()
+    await settleAside({ deps, lock })
+    expect((await storedPiece(deps, piece.id))?.title).toBe('')
+    expect(unsaved.all()).toEqual([])
+  })
+
   it('waiting still as the writer types here: what is stored of that typing is no other name to this page', async () => {
     const { deps, piece, page, saving } = await openBook()
     names.keep(piece, 'Given')
@@ -1014,6 +1061,10 @@ describe('a name given elsewhere while the page is open', () => {
     expect(await shows()).toBe('Older')
     await rename(deps, piece, 'Newer')
     expect(await shows()).toBe('Newer')
+    // One that does not say what it was written from is shown as it would be stored: over any.
+    const { key: _, raw: __, page: ___, nameFrom: ____, ...before } = unsaved.of(sectionId)[0]!
+    unsaved.put('gone', before)
+    expect(await shows()).toBe('Older')
   })
 
   // From #150: the hang, and another window that takes the piece meanwhile.

@@ -4,7 +4,7 @@
 
 import type { RefObject } from 'react'
 import type { Piece, TitleField } from '../../domain/model'
-import { printOf } from '../../domain/savePage'
+import { nameOver, printOf } from '../../domain/savePage'
 import { dayTitle } from '../../domain/words'
 import type { Passage } from '../../page/passage'
 import { nameIn, type Unsaved, unsaved } from '../stores/unsaved'
@@ -99,8 +99,7 @@ const histories = new WeakMap<HTMLElement, FieldHistory>()
 export function fillTitleFields(opened: Opened, fields: TitleFields): string {
   const kept = keptFor(opened)
   // A name that waits with the words is shown only over one it was written from, as it would be stored (0020).
-  const waiting = kept && nameIn(kept)
-  const name = waiting?.from.includes(opened.piece.title) ? waiting.holds : opened.piece.title
+  const name = nameOver(opened.piece.title, kept && nameIn(kept))
   const title = opened.piece.kind === 'essay' ? name : (kept?.title ?? titleOf(opened))
   if (fields.title) fields.title.textContent = title
   if (fields.bookTitle) fields.bookTitle.textContent = name

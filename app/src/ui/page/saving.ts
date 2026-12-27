@@ -352,11 +352,12 @@ export function createSaving(o: SavingOptions): Saving {
       piece = { ...piece, title }
       const given = name.given(title)
       if (given.over.length > 0) naming = giveAgain(title, given)
-      // What is put aside has the older one: it is put aside anew.
-      if (typed) {
-        soon.touch()
-        save.touch()
+      // What is put aside has the older one, and may be put aside again as it is once a save is refused: it takes this one now.
+      if (aside) {
+        const { held, at } = aside
+        putAside(nameIn(held) === null ? held : { ...held, ...(essay ? { title } : { bookTitle: title }) }, at)
       }
+      if (typed) save.touch()
     },
     nameWaits: name.waits,
     async reshape(change, settle): Promise<boolean> {

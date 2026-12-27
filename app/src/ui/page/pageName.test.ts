@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { PageName } from '../../domain/savePage'
+import { nameOver } from '../../domain/savePage'
 import { type NameTry, pageName } from './pageName'
 
 /** The piece's name as stored: a save lands on it as `savePage` has it, replacing only a name it was written from. */
 function piece(name: string) {
   const stored = { name }
   const land = (save: NameTry): void => {
-    const asked: PageName | undefined = save.asked()
-    if (asked?.from.includes(stored.name)) stored.name = asked.holds
+    stored.name = nameOver(stored.name, save.asked())
   }
   return { stored, land }
 }

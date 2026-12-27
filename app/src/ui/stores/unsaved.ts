@@ -272,10 +272,10 @@ export const unsaved = {
   all: (): Unsaved[] => read(),
 }
 
-/** The piece's name typed on its page and not stored yet, if any. The version before says only what its page took to be stored. */
+/** The piece's name typed on its page and not stored yet, if any. An earlier version does not say what it was written from. */
 export function nameIn(u: Unsaved): PageName | undefined {
   const holds = u.piece.kind === 'essay' ? u.title : u.bookTitle
-  return holds == null ? undefined : { holds, from: u.nameFrom ?? [u.piece.title] }
+  return holds == null ? undefined : { holds, ...(u.nameFrom ? { from: u.nameFrom } : {}) }
 }
 
 /** For tests: what a window that dies takes with it, the words localStorage would not take. What it did take stays. */
