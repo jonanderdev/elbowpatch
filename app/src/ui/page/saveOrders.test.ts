@@ -76,9 +76,10 @@ interface There {
   titles: string[]
 }
 
-/** When the pages heard of a name: how many names had been stored and given by then, and which pages had closed before they could. */
+/** When the pages heard of a name: how many names had been stored and given by then, which pages had closed before they could, and which of those had finished. */
 interface Heard {
   not: DeskPage[]
+  gone: DeskPage[]
   stored: number
   given: number
 }
@@ -122,6 +123,8 @@ interface DeskPage {
   held: Held
   readOnly: boolean
   closed: boolean
+  /** It has closed and finished, so it hears of no name given from then on. */
+  gone: boolean
   /** Its window is gone, unheard: it stores nothing more, and puts nothing more aside. */
   dead: boolean
   /** It was open when its window went: a save already on its way lands as an open page's. */
@@ -579,6 +582,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
       held: { markdown: starts ?? markdown, title: kind === 'journal' ? null : title, bookTitle, subtitle },
       readOnly: false,
       closed: false,
+      gone: false,
       dead: false,
       openToTheEnd: false,
       transactions: 0,
@@ -645,7 +649,12 @@ async function desk(kind: 'book' | 'journal' = 'book') {
   /** The page is closed, as when the writer leaves it: its last save is started, and not waited for. */
   const close = (page: DeskPage): Promise<void> => {
     page.hurried++
-    const last = page.saving.close().catch(() => {})
+    const last = page.saving
+      .close()
+      .catch(() => {})
+      .then(() => {
+        page.gone = true
+      })
     page.closed = true
     return last
   }
@@ -698,7 +707,9 @@ async function desk(kind: 'book' | 'journal' = 'book') {
    */
   const given: { name: string; page?: DeskPage; announced: boolean; stored: number; heard: Heard }[] = []
   const heard = (): Heard =>
-    deaf.on ? { stored: Number.POSITIVE_INFINITY, given: Number.POSITIVE_INFINITY, not: [] } : { stored: everNamed.length, given: given.length, not: [] }
+    deaf.on
+      ? { stored: Number.POSITIVE_INFINITY, given: Number.POSITIVE_INFINITY, not: [], gone: [] }
+      : { stored: everNamed.length, given: given.length, not: [], gone: pages.filter((p) => p.gone) }
   /** While on, no page hears of a name given in a library, as in another window: they hear of all of them as it goes off. */
   const deaf = { on: false, waiting: [] as KeptName[] }
   const listening = new Set<(kept: KeptName) => void>()
@@ -1581,6 +1592,8 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
     // A name never goes over a newer one. Without window locks, two pages can each be typed a name neither hears of, and
     // the one still open stays: there it is asked of the names given in the library alone, which every page hears.
+    /** The name a page puts words aside under. */
+    const asideOf = (page: DeskPage): string => asideNames.mock.results[d.pages.indexOf(page)]!.value as string
     /** The last time a name had been given, among so many. */
     const age = (name: string, among = given.length): number => given.slice(0, among).findLastIndex((g) => g.name === name)
     /**
@@ -1605,6 +1618,18 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       return notReplaced.some((n) => n.givenBy > older + 1 && had.has(n.page) && d.diedAt.some((then) => then.given >= n.givenBy && then.named <= stored))
     }
     /**
+     * Or put aside by a page that had closed before it could hear of the newer, or of any other given between, and
+     * written from exactly the newer name, which was typed back on another page since (0020, Consequences).
+     */
+    const closedBefore = (older: number, newer: number): boolean => {
+      const [its, page] = [given[older]!.page, given[newer]!.page]
+      if (!its || !page || its === page) return false
+      return (
+        given.slice(older + 1, newer + 1).every((g) => !g.announced || g.heard.gone.includes(its)) &&
+        puts.mock.calls.some(([by, u]) => by === asideOf(its) && u.bookTitle === given[older]!.name && u.nameFrom?.includes(given[newer]!.name))
+      )
+    }
+    /**
      * Or the two were given at the same instant, as far as their pages knew: the newer had not been heard of on the
      * older's page as that was stored over it, or one from the library before it on the newer's as that was typed, which
      * then took its place there.
@@ -1616,7 +1641,9 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     }
     /** Whichever time it was given before the newer. */
     const mayReturn = (name: string, newer: number, stored: number): boolean =>
-      given.some((g, i) => i < newer && g.name === name && (typedBack(i, newer) || stuckAside(i, newer, stored) || atOnce(i, newer, stored)))
+      given.some(
+        (g, i) => i < newer && g.name === name && (typedBack(i, newer) || closedBefore(i, newer) || stuckAside(i, newer, stored) || atOnce(i, newer, stored)),
+      )
     for (const [i, { name, givenBefore, givenBy }] of d.everNamed.entries()) {
       const over = d.everNamed[i - 1]?.name
       if (over === undefined) continue
@@ -1627,7 +1654,6 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     }
     // And the newest is the one stored, unless the window it was typed in died with it: before it was put aside, or
     // because the small storage did not take it. One the same page replaced before that waits nowhere either.
-    const asideOf = (page: DeskPage): string => asideNames.mock.results[d.pages.indexOf(page)]!.value as string
     /** What its page has put aside with this name since it was typed: whether the small storage took it. */
     const putAside = (g: (typeof given)[number]): boolean[] =>
       puts.mock.calls
