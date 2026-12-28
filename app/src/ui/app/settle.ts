@@ -2,7 +2,7 @@ import { type Deps, sectionIn, storedPiece, storedSection } from '../../domain/p
 import type { WriterLock } from '../../domain/ports'
 import { type PageSave, type PageSaved, savePage } from '../../domain/savePage'
 import { toSay } from '../stores/toSay'
-import { nameIn, type Unsaved, unsaved } from '../stores/unsaved'
+import { saveOf, type Unsaved, unsaved } from '../stores/unsaved'
 import { inTime } from './settled'
 
 /** Where the app stands to settle words put aside. */
@@ -23,7 +23,7 @@ const under = new Set<string>()
  * text if they were written from what is stored, and a kept moment otherwise. Then the entry goes. At launch, when a
  * section opens, and again while any wait, the newest first: dates decide that order and nothing else.
  *
- * Left alone: an entry of a page still open, in this window or another, which settles it by saving; one whose
+ * Left alone: an entry of a page still open, in this window or another, which settles it by saving unless it has let go; one whose
  * piece another window holds; one that went, or was written again, since it was read here; and an odd one, whose
  * draft could not be stored safely (unsaved.ts), which stays for *Save a copy*. A closed page's last save and this do the same by the rule, in either order, and
  * neither keeps the words twice.
@@ -61,12 +61,10 @@ async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): 
 }
 
 function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
+  if (u.from) return savePage(deps, saveOf(u))
   const book = u.piece.kind === 'book'
-  // Asked inside the transaction: an entry its page settled or wrote again while this waited writes nothing.
-  const save = { draft: u.piece, sectionId: u.sectionId, name: () => nameIn(u), replaced: () => !unsaved.still(u) }
-  if (u.from) return savePage(deps, { ...save, holds: { words: u.markdown, ...u.titles }, from: u.from, open: () => false })
   return storeFromBefore(deps, u, {
-    ...save,
+    ...saveOf(u),
     holds: { words: u.markdown, ...(book && u.title !== null ? { title: u.title } : {}), ...(u.subtitle == null ? {} : { subtitle: u.subtitle }) },
   })
 }

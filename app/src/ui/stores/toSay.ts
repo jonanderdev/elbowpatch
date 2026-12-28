@@ -80,6 +80,8 @@ export const toSay = {
     changed()
   },
   all: (): ToSay[] => read(),
+  /** Whether other words of the section were kept, and no page has said so yet: until then it stays in its book (0020). */
+  keptUnsaid: (sectionId: string): boolean => read().some((t) => t.what === 'kept' && t.sectionId === sectionId),
 }
 
 export function useToSay(): ToSay[] {

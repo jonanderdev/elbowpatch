@@ -43,7 +43,10 @@ async function andLater(): Promise<void> {
   await app.launch()
 }
 
-/** The second window opens the piece on what it finds, takes it, and writes after that. Its words are stored. */
+/**
+ * The second window opens the piece on what it finds, takes it, and writes after that. Its words are stored. What it
+ * finds is the first one's last words, though not stored yet: that window lets go of them as it loses the piece.
+ */
 async function secondWrites(finds: string): Promise<{ window: TestWindow; page: TestPage }> {
   const window = await app.window()
   const page = await window.take()
@@ -222,13 +225,13 @@ describe('words', () => {
     '1. a save hangs, another window takes the piece and writes, the save lands',
     async () => {
       const { save } = await firstHangs()
-      await secondWrites(START)
+      await secondWrites(FIRST)
       await save.land()
       await andLater()
     },
     () => {
-      isNotLost(since(START))
-      theTextIs(since(START))
+      isNotLost(since(FIRST))
+      theTextIs(since(FIRST))
       isKept(FIRST)
       it('and nothing else is', async () => {
         expect(await app.keptMoments()).toEqual([FIRST])
@@ -261,7 +264,7 @@ describe('words', () => {
     async () => {
       const { page, save } = await firstHangs()
       page.type({ markdown: MORE })
-      await secondWrites(START)
+      await secondWrites(MORE)
       await save.refuse()
       await app.later(10_000)
       await app.launch()
@@ -269,7 +272,7 @@ describe('words', () => {
     () => {
       isNotLost(MORE)
       isKept(MORE)
-      theTextIs(since(START))
+      theTextIs(since(MORE))
     },
   )
 
@@ -278,12 +281,12 @@ describe('words', () => {
       'the app stops before the page tries again',
       async () => {
         const { save } = await firstHangs()
-        await secondWrites(START)
+        await secondWrites(FIRST)
         await save.refuse()
         await app.launch()
       },
       () => {
-        theTextIs(since(START))
+        theTextIs(since(FIRST))
         isKept(FIRST)
       },
     )
@@ -306,15 +309,13 @@ describe('words', () => {
   describe('5. words wait for Save a copy, and the writer types in that section', () => {
     const typed = `${since(START)} And more.`
 
-    /** FIRST waits, left by a window that lost the piece and could store nothing more. The second window has it. */
+    /** FIRST waits, left by a window long gone, over what is written in this one. */
     async function wordsWait() {
-      const { window: gone, save } = await firstHangs()
+      app = await startApp()
       const second = await secondWrites(START)
-      await save.refuse('for good')
-      await app.later(10_000)
-      gone.close()
-      await app.later(100)
+      await app.leftAside(FIRST, START)
       expect(await app.everywhere()).toContain(FIRST)
+      expect(await app.keptMoments()).toEqual([])
       return second
     }
     async function andThen(): Promise<void> {

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import { sectionIn } from '../../domain/pieces'
-import type { PageName, WrittenFrom } from '../../domain/savePage'
+import type { PageName, PageSave, WrittenFrom } from '../../domain/savePage'
 
 // Words typed and not stored yet, put aside outside the page that holds them (0010, 0020): before each save, and
 // synchronously when the page hides or closes, since the database may not finish then. Each page has an entry of its
@@ -11,7 +11,8 @@ import type { PageName, WrittenFrom } from '../../domain/savePage'
 // whoever settles it through the same rule (app/settle.ts). Until then a page opening the section can start from it.
 //
 // A page still open is told apart by a Web Lock it holds from opening to closing, which the browser lets go if its
-// window dies: its entry is left to it, in any window. Without Web Locks no page counts as open elsewhere, as no
+// window dies: its entry is left to it, in any window. A page that lost the piece lets go of it sooner, once its last
+// words are put aside. Without Web Locks no page counts as open elsewhere, as no
 // window counts as writing elsewhere (adapters/writer-lock.ts).
 
 /** What a page has put aside. */
@@ -167,6 +168,11 @@ function write(key: string, raw: string): void {
   }
 }
 
+/** An entry without the piece's name typed on its page: its words, and its chapter's title, still wait. */
+function nameless({ key, raw: _, ...entry }: Unsaved): void {
+  write(key, JSON.stringify(entry.piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
+}
+
 // Another window put words aside, or settled some.
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key?.startsWith(PREFIX) && changed())
 
@@ -181,6 +187,7 @@ export const unsaved = {
       .catch(() => {})
     return page
   },
+  /** The page closes, or has lost the piece and let go of what it put aside: that is anyone's to settle from here on. */
   closed(page: string): void {
     open.delete(page)
     letGo.get(page)?.()
@@ -252,9 +259,14 @@ export const unsaved = {
     const openElsewhere = await unsaved.openElsewhere()
     for (const u of read()) {
       if (!waits(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page))) continue
-      const { key, raw: _, ...entry } = u
-      write(key, JSON.stringify(piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
+      nameless(u)
     }
+    changed()
+  },
+  /** The same for one entry: that of a page that heard of the name only once it had let go of it, or closed. */
+  unnamed(u: Unsaved): void {
+    if (nameIn(u) === undefined) return
+    nameless(u)
     changed()
   },
   /** Whether an entry still reads as it did: its page has not put other words there, and nobody settled it. */
@@ -288,6 +300,21 @@ export function nameIn(u: Unsaved): PageName | undefined {
   const holds = u.piece.kind === 'essay' ? u.title : u.bookTitle
   return holds == null ? undefined : { holds, ...(u.nameFrom ? { from: u.nameFrom } : {}) }
 }
+
+/**
+ * An entry as a save of the rule (0020), whoever settles it: any window, or a save of its own page that lands once the
+ * page has let go of it. Never the open page's: other words that are stored stay. Whether it still waits is asked inside
+ * the transaction. For one that says what it was written from.
+ */
+export const saveOf = (u: Unsaved): PageSave => ({
+  draft: u.piece,
+  sectionId: u.sectionId,
+  holds: { words: u.markdown, ...u.titles },
+  from: u.from ?? [],
+  name: () => nameIn(u),
+  open: () => false,
+  replaced: () => !unsaved.still(u),
+})
 
 /** For tests: what a window that dies takes with it, the words localStorage would not take. What it did take stays. */
 export function memoryLost(): void {

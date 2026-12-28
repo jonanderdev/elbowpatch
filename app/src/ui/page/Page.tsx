@@ -21,6 +21,7 @@ import { copyOfPage, markdownFile, type PageTitles, pieceAsPageHolds } from '../
 import { savePdf } from '../files/pdfFile'
 import { names } from '../stores/names'
 import { useSettings } from '../stores/settings'
+import { useToSay } from '../stores/toSay'
 import { useUnsaved } from '../stores/unsaved'
 import type { Today } from '../timeMachine/TimeMachine'
 import { ContentsRail, ContentsSheet, NewChapter, RailToggle, RunningHeadControl } from './Contents'
@@ -141,6 +142,7 @@ export function Page({
   const live = useOutline(deps, piece, sectionId, counted)
   const rail = useRail()
   const waiting = useUnsaved()
+  const unsaid = useToSay()
   /** On a book's or a journal's page, on desktop: Contents or Days is the rail. */
   const railed = (book || journal) && !phone
   const [tools, setTools] = useState(false)
@@ -258,6 +260,7 @@ export function Page({
     titles,
     givenName: () => givenMeanwhile.current,
     readOnly,
+    elsewhere: writer === 'elsewhere',
     place: () => {
       const e = editorNow.current
       const place =
@@ -537,7 +540,7 @@ export function Page({
       content: editor.markdown(),
       title: titles.title.current?.textContent ?? '',
       name,
-      subtitle: titles.subtitle.current?.textContent ?? '',
+      ...(titles.subtitle.current && { subtitle: titles.subtitle.current.textContent ?? '' }),
       ...(book && { contents: { chapters, ...(pages !== undefined && { pages }) } }),
     })
   }
@@ -649,7 +652,7 @@ export function Page({
   // The chapters Contents offers to take out, and the rest of what it lists, on a screen's page.
   function listed(on: 'phone' | 'desktop'): ReturnType<typeof contents> & { removable: ReadonlySet<string> } {
     const list = contents(live.outline, on, laidOut ? { sectionId, title: heading, pages: count } : undefined)
-    return { ...list, removable: readOnly ? NOTHING : removableChapters(list.chapters, live.chapters, { sectionId, blank }, heldFor(waiting)) }
+    return { ...list, removable: readOnly ? NOTHING : removableChapters(list.chapters, live.chapters, { sectionId, blank }, heldFor(waiting, unsaid)) }
   }
   // A chapter gone from under a key press: the focus goes to the chapter on the page, not to nothing.
   function remove(chosen: string): void {

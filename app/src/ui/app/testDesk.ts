@@ -154,6 +154,7 @@ export function openDesk<G extends { store: Store }>(deps: Deps, pieceId: string
       titles,
       givenName: () => null,
       readOnly,
+      elsewhere: writer === 'elsewhere',
       place: () => undefined,
       pages: () => ({ screen: 'phone', count: 1 }),
       onStored(stored, day) {

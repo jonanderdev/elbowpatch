@@ -15,6 +15,8 @@ interface Options {
   /** A newer name than its field shows, held back by a composition there: it is the one to save. */
   givenName(): string | null
   readOnly: boolean
+  /** Another window writes the piece. Not so while this one waits to learn who does, though it reads only. */
+  elsewhere: boolean
   /** The writer's place, when they moved since the last moment. */
   place(): Place | undefined
   /** The section's page count as laid out now, and on which screen's page. */
@@ -33,7 +35,21 @@ interface Options {
  * hiding or closing the window, the words not stored yet are put aside first. Declare it
  * before useEditor: its last save, as the page closes, reads the editor's text.
  */
-export function useSaving({ deps, opened, editor, titles, givenName, readOnly, place, pages, onStored, flushRef, reshapeRef, closingRef }: Options): {
+export function useSaving({
+  deps,
+  opened,
+  editor,
+  titles,
+  givenName,
+  readOnly,
+  elsewhere,
+  place,
+  pages,
+  onStored,
+  flushRef,
+  reshapeRef,
+  closingRef,
+}: Options): {
   saving: Saving | null
   failed: boolean
 } {
@@ -83,6 +99,12 @@ export function useSaving({ deps, opened, editor, titles, givenName, readOnly, p
     }
     // One saving per page, made when it opens: the page is remounted for each section.
   }, [])
+
+  // The piece was lost to another window: this page's last words are that one's to settle (0020). Before anything else
+  // can be typed, for the editor is not editable from this render on.
+  useLayoutEffect(() => {
+    if (elsewhere) saving?.lost()
+  }, [saving, elsewhere])
 
   // Hiding or closing the window: the database may not finish, so they are put aside first (0020).
   useEffect(() => {

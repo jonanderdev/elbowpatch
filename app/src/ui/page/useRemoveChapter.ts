@@ -4,6 +4,7 @@ import { type Deps, type Removed, removeChapter } from '../../domain/pieces'
 import type { Editor } from '../../page/editor'
 import { forgetChapter, keepUndo } from '../../page/undoMemory'
 import { settledWithin } from '../app/settled'
+import { type ToSay, toSay } from '../stores/toSay'
 import { type Unsaved, unsaved } from '../stores/unsaved'
 import { reshapeHeld } from './reshapeHeld'
 import type { Saving } from './saving'
@@ -16,15 +17,19 @@ export function heldIn(kept: Unsaved): string[] {
   return [kept.markdown, kept.title ?? '', kept.bookTitle ?? '', kept.subtitle ?? '']
 }
 
-/** The chapters something not blank waits for: Contents offers none of them for removal. Never an odd entry, which stops nothing (0020). */
-export function heldFor(waiting: Unsaved[]): ReadonlySet<string> {
-  return new Set(waiting.filter((u) => !u.odd && heldIn(u).some((text) => text.trim())).map((u) => u.sectionId))
+/**
+ * The chapters something not blank waits for, or whose page has yet to say that other words were kept: Contents offers
+ * none of them for removal. Never an odd entry, which stops nothing (0020).
+ */
+export function heldFor(waiting: Unsaved[], unsaid: ToSay[] = []): ReadonlySet<string> {
+  const held = waiting.filter((u) => !u.odd && heldIn(u).some((text) => text.trim()))
+  return new Set([...held, ...unsaid.filter((t) => t.what === 'kept')].map((u) => u.sectionId))
 }
 
 /**
  * Takes an empty chapter out of the book, looking first at what every page, in any window, has put aside for it:
  * what can be settled is, so it is the chapter's text or a moment, and while any of the rest is not blank the chapter
- * stays. `held`: what its own page holds. Nothing put aside is dropped here: words that arrive for the chapter once
+ * stays. So it does while other words of it were kept and no page has said so. `held`: what its own page holds. Nothing put aside is dropped here: words that arrive for the chapter once
  * it has left still bring it back (0020). `all`: everything put aside is settled, for any chapter.
  */
 export async function removeSettled(
@@ -36,6 +41,7 @@ export async function removeSettled(
   all = false,
 ): Promise<Removed | undefined> {
   await settle(all ? undefined : [sectionId])
+  if (toSay.keptUnsaid(sectionId)) return undefined
   return removeChapter(deps, pieceId, { sectionId, held: [...held, ...unsaved.toSettle(sectionId).flatMap(heldIn)] })
 }
 

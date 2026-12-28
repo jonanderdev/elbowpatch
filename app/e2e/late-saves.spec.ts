@@ -131,13 +131,16 @@ async function firstWindow(page: Page, kind: 'essay' | 'book' = 'essay'): Promis
   await toWrite(page)
 }
 
-/** Another window takes the piece from one that does not answer, and writes in it. */
-async function secondWindow(context: BrowserContext, words: string): Promise<Page> {
+/**
+ * Another window takes the piece from one that does not answer, and writes in it. It opens on what it `finds`: the
+ * first one's last words, for that window lets go of them as it loses the piece (0020).
+ */
+async function secondWindow(context: BrowserContext, finds: string, words: string): Promise<Page> {
   const page = await context.newPage()
   await page.goto('./#/p/book')
   await page.getByRole('button', { name: 'Write here' }).click()
   await toWrite(page)
-  await expect(page.locator('.body')).toHaveText(START)
+  await expect(page.locator('.body')).toHaveText(finds)
   await page.keyboard.type(words)
   await saved(page, words)
   return page
@@ -146,14 +149,14 @@ async function secondWindow(context: BrowserContext, words: string): Promise<Pag
 test('1. a save that lands late does not go over what another window wrote', async ({ page, context }) => {
   await firstWindow(page)
   await typeAndHang(page, ' From the first.')
-  const second = await secondWindow(context, ' From the second.')
+  const second = await secondWindow(context, `${START} From the first.`, ' From the second.')
   await land(page)
   await page.waitForTimeout(1000)
   // Launched again, each window finds the second one's words, and the first one's are a moment kept for good.
   await second.reload()
-  await expect(second.locator('.body')).toHaveText(`${START} From the second.`)
+  await expect(second.locator('.body')).toHaveText(`${START} From the first. From the second.`)
   await page.reload()
-  await expect(page.locator('.body')).toHaveText(`${START} From the second.`)
+  await expect(page.locator('.body')).toHaveText(`${START} From the first. From the second.`)
   expect((await everywhere(second)).kept).toEqual([`${START} From the first.`])
 })
 
@@ -183,7 +186,7 @@ test('3. words typed while a save hangs are kept when another window takes the p
   await firstWindow(page)
   await typeAndHang(page, ' The first words.')
   await page.keyboard.type(' The words after.')
-  const second = await secondWindow(context, ' From the second.')
+  const second = await secondWindow(context, `${START} The first words. The words after.`, ' From the second.')
   await refuse(page)
   // It tries again after 5 seconds, and a second later that is done.
   await page.waitForTimeout(8000)
@@ -192,19 +195,18 @@ test('3. words typed while a save hangs are kept when another window takes the p
   expect(await has(second, 'The words after.')).toBe(true)
   // The window that holds the piece settles them: a moment kept for good, beside what it wrote.
   await expect.poll(async () => (await everywhere(second)).kept, { timeout: 20_000 }).toContain(`${START} The first words. The words after.`)
-  expect(await text(second)).toBe(`${START} From the second.`)
+  expect(await text(second)).toBe(`${START} The first words. The words after. From the second.`)
   expect((await everywhere(second)).aside).toEqual([])
 })
 
 test.describe('5. words waiting for Save a copy are kept when the writer types in that section', () => {
-  /** " Waiting." is put aside, older than what the second window wrote, by a window that could store nothing more. */
+  /** " Waiting." is put aside, older than what the second window wrote, by a window that could store nothing more. It waits for the next round of settling. */
   async function wordsWait(page: Page, context: BrowserContext, kind?: 'book'): Promise<Page> {
     test.slow()
     await firstWindow(page, kind)
     await typeAndHang(page, ' Waiting.')
-    const second = await secondWindow(context, ' From the second.')
+    const second = await secondWindow(context, `${START} Waiting.`, ' From the second.')
     await refuseForGood(page)
-    await page.waitForTimeout(8000)
     await page.close()
     expect(await has(second, 'Waiting.')).toBe(true)
     return second
