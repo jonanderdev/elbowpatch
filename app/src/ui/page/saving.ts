@@ -555,6 +555,8 @@ export function createSaving(o: SavingOptions): Saving {
       hears(title)
       // What is put aside has the older one.
       if (aside) putAside(aside.held, aside.at)
+      const gone = left && entryOf(left.page)
+      if (gone) unsaved.unnamed(gone)
     },
     nameTyped(title): void {
       writesAgain()

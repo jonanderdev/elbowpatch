@@ -168,6 +168,11 @@ function write(key: string, raw: string): void {
   }
 }
 
+/** An entry without the piece's name typed on its page: its words, and its chapter's title, still wait. */
+function nameless({ key, raw: _, ...entry }: Unsaved): void {
+  write(key, JSON.stringify(entry.piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
+}
+
 // Another window put words aside, or settled some.
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key?.startsWith(PREFIX) && changed())
 
@@ -254,9 +259,14 @@ export const unsaved = {
     const openElsewhere = await unsaved.openElsewhere()
     for (const u of read()) {
       if (!waits(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page))) continue
-      const { key, raw: _, ...entry } = u
-      write(key, JSON.stringify(piece.kind === 'essay' ? { ...entry, title: null } : { ...entry, bookTitle: null }))
+      nameless(u)
     }
+    changed()
+  },
+  /** The same for one entry: that of a page that heard of the name only once it had let go of it. */
+  unnamed(u: Unsaved): void {
+    if (nameIn(u) === undefined) return
+    nameless(u)
     changed()
   },
   /** Whether an entry still reads as it did: its page has not put other words there, and nobody settled it. */

@@ -1303,6 +1303,19 @@ describe('a page that lost the piece to another window, and stays open', () => {
     expect(b.page.failed).toBe(false)
   })
 
+  it('hears of a name given just before only once it has let go: the older one no longer waits, and its words still do', async () => {
+    const b = await open()
+    b.type({ markdown: FIRST, bookTitle: 'Typed name' })
+    await b.later(1500)
+    b.loses()
+    // Given in the other window's library: back to the very name the one typed here was written from.
+    b.saving.named('')
+    await b.settles()
+    expect(await b.text()).toBe(FIRST)
+    expect(await b.name()).toBe('')
+    expect(unsaved.all()).toEqual([])
+  })
+
   it('with localStorage full, has its last words where no other window sees them: its late save still keeps them', async () => {
     const b = await open()
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {

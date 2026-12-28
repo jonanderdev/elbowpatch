@@ -1795,7 +1795,10 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
       )
     const found =
       d.landed.some((l) => l.owes && l.page === its && l.named === ended.name && l.held.bookTitle === given[newest]?.name) && (!died.has(its!) || tookFound())
-    const unheard = !!given[last]?.page && !!its && !wrote.has(its) && !found && ended.at >= its.openedAt
+    /** Its page let go of that name with the piece, and has not put it aside again since: writing again, it is not its own. */
+    const itsPuts = puts.mock.calls.filter(([page, u]) => !!its?.asides.includes(page) && u.bookTitle === given[newest]?.name)
+    const letGoOf = itsPuts.length > 0 && !itsPuts.some(([page]) => page === its?.asides.at(-1))
+    const unheard = !!given[last]?.page && !!its && (!wrote.has(its) || letGoOf) && !found && ended.at >= its.openedAt
     if (locks && !unheard && last < newest && !mayReturn(ended.name, newest, d.everNamed.length - 1))
       wrong.push(`the name is "${ended.name}", not "${given[newest]!.name}"`)
     // Settling replaces only the words an entry was written from, as a page's save does: anything else is kept beside.
