@@ -27,6 +27,7 @@ import { toSay } from '../stores/toSay'
 import { copyOf, unsaved } from '../stores/unsaved'
 import { fillTitleFields, startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
+import { rejoinSettled } from './useRejoin'
 import { removeSettled } from './useRemoveChapter'
 
 ownStorage()
@@ -435,7 +436,7 @@ describe('a rejoin through the page of the chapter going back', () => {
   async function openSplit() {
     const b = await openBook()
     const piece = await b.split(WHOLE)
-    const page = { held: { markdown: AFTER, title: '', bookTitle: null, subtitle: null } as Held }
+    const page = { held: { markdown: AFTER, title: '', bookTitle: null, subtitle: null } as Held, failed: false }
     const saving = createSaving({
       deps: b.deps,
       piece,
@@ -446,7 +447,9 @@ describe('a rejoin through the page of the chapter going back', () => {
       place: () => undefined,
       pages: () => ({ screen: 'phone', count: 9 }),
       onStored: () => {},
-      onFailed: () => {},
+      onFailed: (failed) => {
+        page.failed = failed
+      },
       closing: () => Promise.resolve(),
     })
     const rejoin = async (whole: string): Promise<Piece> =>
@@ -516,24 +519,39 @@ describe('a rejoin through the page of the chapter going back', () => {
     expect(unsaved.all()).toEqual([])
   })
 
-  it('is refused over words settled under its page in a round before: they stay its text, in the book (F27, F30)', async () => {
-    const b = await openSplit()
-    await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', `${AFTER} Typed elsewhere.`)
-    expect(await b.saving.reshape(b.rejoin, undefined, true)).toBe(false)
-    expect(await b.texts()).toEqual([BEFORE, `${AFTER} Typed elsewhere.`])
-  })
+  describe('with another window’s words settled under it in a round before (F27)', () => {
+    const THEIRS = `${AFTER} Typed elsewhere.`
+    async function openOver() {
+      const b = await openSplit()
+      await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', THEIRS)
+      const rejoin = { sectionId: 'new', into: b.sectionId, seam: { front: 'inside', ending: BEFORE, raw: false, escaped: false } } as const
+      const goesBack = () =>
+        b.saving.reshape(
+          async (whole) => (await rejoinSettled(b.deps, b.piece.id, { ...rejoin, whole }, (only) => settleAside({ deps: b.deps, lock }, only)))?.piece,
+        )
+      const kept = async () => (await momentsOf(b.deps, b.piece.id, 'new')).filter((m) => m.kept).map((m) => m.content)
+      return { ...b, goesBack, kept }
+    }
 
-  it('and with something typed or undone just before, the words found there are kept, and the chapter stays (F27)', async () => {
-    const b = await openSplit()
-    await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', `${AFTER} Typed elsewhere.`)
-    b.saving.touch()
-    expect(await b.saving.reshape(b.rejoin, undefined, true)).toBe(false)
-    expect(await b.texts()).toEqual([BEFORE, AFTER])
-    expect((await momentsOf(b.deps, b.piece.id, 'new')).filter((m) => m.kept).map((m) => m.content)).toEqual([`${AFTER} Typed elsewhere.`])
-    expect(toSay.all().map((s) => s.sectionId)).toEqual(['new'])
-    toSay.done(toSay.all())
-    // Said, and asked for again, it goes back.
-    expect(await b.saving.reshape(b.rejoin, undefined, true)).toBe(true)
+    it('is refused, and they stay its text: no save failed, and none is said to have (F30, F31)', async () => {
+      const b = await openOver()
+      expect(await b.goesBack()).toBe(false)
+      expect(b.page.failed).toBe(false)
+      expect(await b.texts()).toEqual([BEFORE, THEIRS])
+    })
+
+    for (const pause of [0, 1500])
+      it(`and something typed or undone ${pause ? 'a while' : 'just'} before, they are kept, and it stays, asked twice, until a page has said so`, async () => {
+        vi.useFakeTimers()
+        const b = await openOver()
+        b.saving.touch()
+        await vi.advanceTimersByTimeAsync(pause)
+        expect(await b.goesBack()).toBe(false)
+        expect(await b.goesBack()).toBe(false)
+        expect(b.page.failed).toBe(false)
+        expect(await b.texts()).toEqual([BEFORE, AFTER])
+        expect(await b.kept()).toEqual([THEIRS])
+      })
   })
 
   it('if it fails, everything stays, and the chapter goes on saving', async () => {
@@ -795,24 +813,35 @@ describe('removing the chapter on the page', () => {
     expect((await openPiece(b.deps, b.draft.id))!.sections.at(-1)!.content).toBe('Just typed, and more.')
   })
 
-  it('that another window’s words were settled in, in a round before, is refused: they stay its text (F27)', async () => {
-    const b = await openOnEmptied()
-    await write(b.deps, b.draft, b.sectionId, 'Typed elsewhere.')
-    expect(await b.saving.reshape(b.remove(''), undefined, true)).toBe(false)
-    expect(b.page.failed).toBe(false)
-    expect(await b.chapters()).toContain(b.sectionId)
-    expect((await openPiece(b.deps, b.draft.id))!.sections.at(-1)!.content).toBe('Typed elsewhere.')
-  })
+  describe('with another window’s words settled in it in a round before (F27)', () => {
+    async function openOver() {
+      const b = await openOnEmptied()
+      await write(b.deps, b.draft, b.sectionId, 'Typed elsewhere.')
+      const settle = (only?: string[]) => settleAside({ deps: b.deps, lock }, only)
+      const goes = () => b.saving.reshape(async (whole) => (await removeSettled(b.deps, b.draft.id, b.sectionId, settle, [whole], true))?.piece)
+      return { ...b, goes }
+    }
 
-  it('and with something typed and deleted just before, those words are kept, and the chapter stays (F27)', async () => {
-    const b = await openOnEmptied()
-    await write(b.deps, b.draft, b.sectionId, 'Typed elsewhere.')
-    b.saving.touch()
-    expect(await b.saving.reshape(b.remove(''), undefined, true)).toBe(false)
-    expect(b.page.failed).toBe(false)
-    expect(await b.chapters()).toContain(b.sectionId)
-    expect(toSay.all().map((s) => s.sectionId)).toEqual([b.sectionId])
-    toSay.done(toSay.all())
+    it('is refused, and they stay its text', async () => {
+      const b = await openOver()
+      expect(await b.goes()).toBe(false)
+      expect(b.page.failed).toBe(false)
+      expect(await b.chapters()).toContain(b.sectionId)
+      expect((await openPiece(b.deps, b.draft.id))!.sections.at(-1)!.content).toBe('Typed elsewhere.')
+    })
+
+    for (const pause of [0, 1500])
+      it(`and something typed and deleted ${pause ? 'a while' : 'just'} before, they are kept, and it stays, asked twice, until a page has said so`, async () => {
+        vi.useFakeTimers()
+        const b = await openOver()
+        b.saving.touch()
+        await vi.advanceTimersByTimeAsync(pause)
+        expect(await b.goes()).toBe(false)
+        expect(await b.goes()).toBe(false)
+        expect(b.page.failed).toBe(false)
+        expect(await b.chapters()).toContain(b.sectionId)
+        expect((await momentsOf(b.deps, b.draft.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content)).toEqual(['Typed elsewhere.'])
+      })
   })
 
   it('a save that fails first leaves the chapter in the book and the words kept', async () => {

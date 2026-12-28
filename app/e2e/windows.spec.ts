@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { caretToEnd, openTools, saved, savedName } from './helpers'
 import { seedBook } from './seeded'
 
@@ -292,10 +292,22 @@ test.describe('the first window stays open, and lets go of words it could not st
     expect(await chapters(second)).toEqual(['Salt on ', 'the windows.'])
   })
 
-  test('asleep then, with words for a blank chapter: the second cannot remove it once they are stored, and finds them as it opens it again', async ({
-    page,
-    context,
-  }) => {
+  /** Contents, as it stands or opened. */
+  async function openContents(page: Page) {
+    const desktop = page.viewportSize()!.width >= 700
+    const contents = desktop ? page.getByRole('navigation', { name: 'Contents' }) : page.getByRole('dialog', { name: 'Contents' })
+    if (!desktop && !(await contents.isVisible())) {
+      if (await page.locator('.page-button').isVisible()) await page.locator('.page-button').click()
+      await page.locator('.tools .count').click()
+    }
+    await expect(contents).toBeVisible()
+    return { contents, remove: contents.getByRole('button', { name: 'Remove chapter' }) }
+  }
+  const line = (page: Page) => page.locator('.line.calm')
+  const KEPT = 'Other words from this chapter are kept in the Time Machine.'
+
+  /** A blank chapter open in the second window, which writes, over words the first one's waking had stored there. */
+  async function blankOverWords(page: Page, context: BrowserContext): Promise<Page> {
     await seedBook(page, {
       chapters: [
         { title: 'Salt', text: 'Salt on the windows.' },
@@ -312,7 +324,6 @@ test.describe('the first window stays open, and lets go of words it could not st
     await page.locator('.body').focus()
     await page.keyboard.type('From the first.')
     await expect(page.getByRole('alert')).toContainText("Can't save right now", { timeout: 10_000 })
-
     const wakes = page.evaluate(() => {
       for (const until = Date.now() + 7000; Date.now() < until; );
     })
@@ -321,29 +332,113 @@ test.describe('the first window stays open, and lets go of words it could not st
     await expect(second.locator('.body')).toHaveText('')
     await wakes
     await expect.poll(() => chapters(second), { timeout: 15_000 }).toEqual(['Salt on the windows.', 'From the first.'])
+    return second
+  }
 
-    const desktop = second.viewportSize()!.width >= 700
-    const contents = desktop ? second.getByRole('navigation', { name: 'Contents' }) : second.getByRole('dialog', { name: 'Contents' })
-    const openContents = async (): Promise<void> => {
-      if (!desktop) {
-        if (await second.locator('.page-button').isVisible()) await second.locator('.page-button').click()
-        await second.locator('.tools .count').click()
-      }
-      await expect(contents).toBeVisible()
-    }
-    await openContents()
-    await contents.getByRole('button', { name: 'Remove chapter' }).click()
+  test('asleep then, with words for a blank chapter: the second cannot remove it once they are stored, and finds them as it opens it again', async ({
+    page,
+    context,
+  }) => {
+    const second = await blankOverWords(page, context)
+    await (await openContents(second)).remove.click()
     await second.waitForTimeout(2500)
     expect(await chapters(second)).toEqual(['Salt on the windows.', 'From the first.'])
     await expect(second.getByRole('alert')).toHaveCount(0)
 
     // Another chapter, and back: they are there.
-    if (!(await contents.isVisible())) await openContents()
-    await contents.locator('.contents-row').filter({ hasText: 'Salt' }).click()
+    await (await openContents(second)).contents.locator('.contents-row').filter({ hasText: 'Salt' }).click()
     await expect(second.locator('.title')).toHaveText('Salt')
-    if (!(await contents.isVisible())) await openContents()
-    await contents.locator('.contents-row').nth(1).click()
+    await (await openContents(second)).contents.locator('.contents-row').nth(1).click()
     await expect(second.locator('.body')).toHaveText('From the first.')
+  })
+
+  for (const pause of [0, 1500])
+    test(`and with a letter typed and deleted there, ${pause ? 'a pause,' : 'at once'} and Contents opened: it stays until the page has said that other words are kept`, async ({
+      page,
+      context,
+    }) => {
+      test.slow()
+      const second = await blankOverWords(page, context)
+      await second.locator('.body').focus()
+      await second.keyboard.type('x')
+      await second.keyboard.press('Backspace')
+      await second.waitForTimeout(pause)
+      const { contents, remove } = await openContents(second)
+      // Pressed twice, wherever it is still offered.
+      for (let i = 0; i < 2; i++) {
+        await remove.click({ timeout: 500 }).catch(() => {})
+        await second.waitForTimeout(800)
+      }
+      expect(await chapters(second)).toEqual(['Salt on the windows.', ''])
+      await expect(remove).toHaveCount(0)
+
+      // On a phone the line waits behind Contents, and the chapter with it, however long that is.
+      if (second.viewportSize()!.width < 700) {
+        await second.waitForTimeout(5000)
+        await expect(remove).toHaveCount(0)
+        await contents.getByRole('button', { name: 'Done' }).click()
+        await expect(contents).toBeHidden()
+        if (await second.locator('.tools').isVisible()) await second.keyboard.press('Escape')
+      }
+      await expect(line(second)).toHaveText(KEPT)
+      await expect(line(second)).toHaveCount(0, { timeout: 8000 })
+      await (await openContents(second)).remove.click()
+      await expect.poll(() => chapters(second)).toEqual(['Salt on the windows.'])
+    })
+
+  test('a chapter just split, with other words stored under it, goes back only once the page has said that they are kept', async ({ page, isMobile }) => {
+    await seedBook(page, { chapters: [{ title: 'Salt', text: 'Salt on the windows.' }], place: { chapter: 0, paragraph: 0 } })
+    await page.goto('./#/p/book')
+    await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    await page.locator('.body').focus()
+    await caretBefore(page, 'the windows.')
+    if (!isMobile) await page.keyboard.press('Shift+ArrowRight')
+    await page
+      .getByRole('button', { name: isMobile ? 'New chapter' : 'Start chapter here', exact: true })
+      .last()
+      .click()
+    await expect(page.locator('.body')).toHaveText('the windows.')
+    // As a round of settling stores another window's words: the page is not told.
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const open = indexedDB.open('elbowpatch')
+          open.onsuccess = () => {
+            const tx = open.result.transaction('working', 'readwrite')
+            const all = tx.objectStore('working').getAll()
+            all.onsuccess = () => {
+              const its = all.result.find((w: { content: string }) => w.content === 'the windows.')
+              tx.objectStore('working').put({ ...its, content: 'From the first.' })
+            }
+            tx.oncomplete = () => {
+              open.result.close()
+              done()
+            }
+          }
+        }),
+    )
+    const undo = () => page.keyboard.press('ControlOrMeta+z')
+
+    // With nothing typed they stay its text, and nothing is said: no save failed.
+    await page.locator('.body').focus()
+    await undo()
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(await chapters(page)).toEqual(['Salt on ', 'From the first.'])
+
+    // With something typed and undone, they are kept, and the page has yet to say so.
+    await page.keyboard.type('x')
+    await expect.poll(() => chapters(page)).toEqual(['Salt on ', 'xthe windows.'])
+    for (let i = 0; i < 3; i++) {
+      await undo()
+      await page.waitForTimeout(400)
+    }
+    await expect(page.locator('.body')).toHaveText('the windows.')
+    expect(await chapters(page)).toHaveLength(2)
+    await expect(line(page)).toHaveText(KEPT)
+    await expect(line(page)).toHaveCount(0, { timeout: 8000 })
+    await undo()
+    await expect.poll(() => chapters(page)).toEqual(['Salt on the windows.'])
   })
 })
 

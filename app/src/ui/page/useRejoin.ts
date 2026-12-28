@@ -1,11 +1,31 @@
 import { useRef } from 'react'
 import type { Piece } from '../../domain/model'
-import { type Deps, type Rejoined, rejoinChapter } from '../../domain/pieces'
+import { type ChapterRejoin, type Deps, type Rejoined, rejoinChapter, storedSection } from '../../domain/pieces'
 import type { Editor } from '../../page/editor'
 import { forgetSplit, type Split, splitOf } from '../../page/undoMemory'
+import { toSay } from '../stores/toSay'
 import { unsaved } from '../stores/unsaved'
 import { reshapeHeld } from './reshapeHeld'
 import type { Saving } from './saving'
+
+/**
+ * Puts a chapter back onto the one before it, once the page that holds it has stored it. Words put aside for the chapter
+ * it joins reach that one first, as its text or a moment: while they cannot, the joined text would shut them out.
+ * Declined, with nothing changed, while other words of the chapter going back were kept and no page has said so, and
+ * when it holds other words than the page: gone from the book, they would be out of the writer's sight (0020).
+ */
+export async function rejoinSettled(
+  deps: Deps,
+  pieceId: string,
+  rejoin: ChapterRejoin,
+  settle: (sectionIds: string[]) => Promise<void>,
+): Promise<Rejoined | undefined> {
+  await settle([rejoin.into])
+  if (unsaved.toSettle(rejoin.into).length > 0) throw new Error('The chapter it joins has words not stored yet.')
+  const { working } = await storedSection(deps, pieceId, rejoin.sectionId)
+  if (toSay.keptUnsaid(rejoin.sectionId) || (working && working.content !== rejoin.whole)) return undefined
+  return rejoinChapter(deps, pieceId, rejoin)
+}
 
 interface Options {
   deps: Deps
@@ -36,15 +56,11 @@ export function useRejoin({ deps, pieceId, sectionId, writes, chapterBefore, edi
     running.current = true
     const inText = editor.view.hasFocus()
     let back: Rejoined | undefined
-    const change = async (whole: string): Promise<Piece> => {
-      // Here, past the wait: a closing save that failed leaves its words put aside as it ends. They reach the chapter
-      // it joins first, as its text or a moment; while they cannot, the joined text would shut them out.
-      await settle([split.into])
-      if (unsaved.toSettle(split.into).length > 0) throw new Error('The chapter it joins has words not stored yet.')
-      back = await rejoinChapter(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam })
-      return back.piece
-    }
-    const done = await reshapeHeld(editor, saving, keyboard, change, undefined, true)
+    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
+      // Here, past the wait: a closing save that failed leaves its words put aside as it ends.
+      back = await rejoinSettled(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam }, settle)
+      return back?.piece
+    })
     if (done && back) {
       forgetSplit(sectionId)
       onRejoined(back.piece, back.sectionId, back.content)

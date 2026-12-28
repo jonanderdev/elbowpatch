@@ -502,6 +502,16 @@ describe('removing a chapter, with words put aside for it (0020)', () => {
     expect(await b.text(b.third)).toBe('Words not stored yet.')
   })
 
+  it('or kept beside it, being written from something else: it stays then too, for no page has said so yet (F27)', async () => {
+    const b = await pages()
+    b.aside('another', 'Written from something else.', { from: [{ print: printOf('Something else.') }] })
+    expect(await b.remove()).toBeUndefined()
+    // Asked for again, it is no other: nobody has seen the line.
+    expect(await b.remove()).toBeUndefined()
+    expect(await b.chapters()).toEqual(b.ids)
+    expect([...heldFor(unsaved.all(), toSay.all())]).toEqual([b.third])
+  })
+
   it('while what is put aside cannot be settled and is not blank, it stays, and nothing put aside is dropped', async () => {
     const b = await pages()
     b.aside('one page', '')
