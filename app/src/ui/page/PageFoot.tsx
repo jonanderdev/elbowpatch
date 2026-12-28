@@ -120,8 +120,11 @@ export function StatusLine({ writer, failed, line, calm = false, note, onWriteHe
     )
   if (failed)
     return (
-      <div className="line surface" role="alert">
-        Can't save right now. Your words are still here.
+      <div className="line surface failed" role="alert">
+        {/* A line each with the phone's keyboard up, where the card fills the row. */}
+        <span className="line-words">
+          <span>Can't save right now.</span> <span>Your words are still here.</span>
+        </span>
         <button type="button" onClick={onSaveCopy}>
           Save a copy
         </button>

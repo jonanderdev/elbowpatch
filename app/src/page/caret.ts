@@ -19,22 +19,30 @@ export const PAGED = 'elbowpatch-paged'
  * own caret says which.
  */
 export function caretRect(view: EditorView): DOMRect | null {
-  if (view.hasFocus()) {
-    const selection = view.dom.ownerDocument.getSelection()
-    if (selection?.rangeCount) {
-      const range = selection.getRangeAt(0).cloneRange()
-      range.collapse(selection.focusNode !== range.endContainer || selection.focusOffset !== range.endOffset)
-      const rects = range.getClientRects()
-      const r = rects[rects.length - 1] ?? range.getBoundingClientRect()
-      if (r && (r.width || r.height)) return r
-    }
-  }
+  const drawn = view.hasFocus() ? selectionCaret(view.dom.ownerDocument) : null
+  if (drawn) return drawn
   try {
     const c = view.coordsAtPos(view.state.selection.head, 1)
     return new DOMRect(c.left, c.top, 0, c.bottom - c.top)
   } catch {
     return null // not laid out yet
   }
+}
+
+/** The same, in a title field with the focus. An empty one's own box stands in for its caret. */
+export function fieldCaretRect(field: HTMLElement): DOMRect {
+  return selectionCaret(field.ownerDocument) ?? field.getBoundingClientRect()
+}
+
+/** Where the browser draws the selection's moving end; null when it gives it no box, as in an empty paragraph. */
+function selectionCaret(doc: Document): DOMRect | null {
+  const selection = doc.getSelection()
+  if (!selection?.rangeCount) return null
+  const range = selection.getRangeAt(0).cloneRange()
+  range.collapse(selection.focusNode !== range.endContainer || selection.focusOffset !== range.endOffset)
+  const rects = range.getClientRects()
+  const r = rects[rects.length - 1] ?? range.getBoundingClientRect()
+  return r.width || r.height ? r : null
 }
 
 /**
@@ -63,13 +71,13 @@ export function toLastPage(view: EditorView, pager: Pager): void {
 
 /**
  * Scrolls the page in its scroller so the caret stands clear of the head above and, with the phone
- * keyboard up, the writing bar below it. Only the scroll moves, so the writer can scroll it back.
+ * keyboard up, what stands below it: the writing bar, or a card over the bar. Only the scroll moves,
+ * so the writer can scroll it back.
  */
-export function scrollToCaret(view: EditorView, scroller: HTMLElement | null, head: HTMLElement | null, bar: HTMLElement | null): void {
-  const caret = caretRect(view)
+export function scrollToCaret(caret: DOMRect | null, scroller: HTMLElement | null, head: HTMLElement | null, foot: HTMLElement | null): void {
   if (!caret || !scroller) return
   const top = (head?.getBoundingClientRect().bottom ?? 0) + 16
-  const bottom = (bar?.getBoundingClientRect().top ?? scroller.getBoundingClientRect().bottom) - 16
+  const bottom = (foot?.getBoundingClientRect().top ?? scroller.getBoundingClientRect().bottom) - 16
   if (caret.bottom > bottom) scroller.scrollBy(0, caret.bottom - bottom)
   else if (caret.top < top) scroller.scrollBy(0, caret.top - top)
 }

@@ -347,7 +347,8 @@ button {
 .page-scroll::after {
   content: '';
   display: block;
-  height: var(--page-height, 0px);
+  /* And as much further as a card over the writing bar takes, so the page's last line clears it (useClearOfCard). */
+  height: calc(var(--page-height, 0px) + var(--card-room, 0px));
 }
 /* With the phone keyboard up (DESIGN.md, Control), the screen is the part of the window above it
    (--visible-height, from useKeyboard), and holds what is fixed in it: the head stands at its top, the
@@ -929,6 +930,25 @@ button.count[aria-expanded='true'] {
 /* The tools bar stands where the line does: the line waits above it, so the bar can still be pressed. */
 .page-screen[data-tools] .line {
   bottom: calc(var(--rise) + (var(--foot) - 44px) / 2 + 44px + 12px);
+}
+/* With the phone's keyboard up a card stands 12px above the writing bar (12px up, 44px tall), or the tools bar in
+   its place. No button stands beside it, so it can take the row, and a failed save's fills it. */
+.page-screen[data-keyboard] .line.surface {
+  bottom: calc(12px + 44px + 12px);
+}
+.page-screen[data-keyboard] .line.failed .line-words {
+  flex: 1;
+}
+.page-screen[data-keyboard] .line-words > span {
+  display: block;
+}
+@media (max-width: 699px) {
+  .page-screen[data-keyboard] .line.surface {
+    max-width: calc(100% - 2 * var(--edge));
+  }
+  .page-screen[data-keyboard] .line.failed {
+    width: 100%;
+  }
 }
 .line button {
   color: var(--title);
