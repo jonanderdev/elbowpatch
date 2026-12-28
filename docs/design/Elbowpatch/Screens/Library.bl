@@ -2,7 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798376690643
+  gen: 1798396478577
 ---
 5e06b7e5837f6a8a fr p(0,0) s(390,844) f[(b93f9209a83ab2b9,tok(color.page,#F3F3F0))] clip "Library · 390"
   fb2dca6bdb29f879 inst("Home mark",canvas(Components)) mid(ffa1af70188e3cc2) p(24,10) ext(44,44) "Home mark"
@@ -874,7 +874,7 @@ f5dccd771149d0b5 fr p(4300,0) s(390,844) f[(d0a1e7395d791a67,tok(color.page,#F3F
     f1f92f32deea7f21 inst("Open journal",canvas(Components),emb) ov[size] mid(d8701b8879aca4ea) p(-277,0) s(634,344) f[] "Open journal"
       4d0c64856d5f3605 fr mref(997c97d006d73629) p(0,0) s(634,344) f[(451a72fa55326769,tok(color.cover.board,#2C2C2B))] rd(14:$radius.journal) shadow(o(0.1),y(1),blur(2),id(97340e07ad8d34ff)) shadow(o(0.1),y(9),blur(21),id(8580ae93c2d57b8d)) shadow(o(0.12),y(28),blur(55),id(14981c4d43421b57)) pin(lr,tb) $shadow.open "Board"
       7618712e59b574ee fr mref(1d2336cc99edd8dd) p(7.61,7) s(309.39,330) f[(cad577c3d5bfb3b1,tok(color.sheet,#FDFDFB))] rd(7:$radius.page.journal,0:$spacing.none,0:$spacing.none,7:$radius.page.journal) clip pin(scale,tb) "Left page"
-        fb682efe89210bbb fr mref(c8d666c6a887e5b1) p(30.43,0) s(0.85,330) f[(f3e91d4a258cc4b8,tok(color.hairline,#E2E2DE))] pin(scale,tb) "Margin rule"
+        fb682efe89210bbb fr mref(c8d666c6a887e5b1) p(30.43,0) s(0.85,330) f[(f3e91d4a258cc4b8,tok(color.sheet.edge,#E3E3DD))] pin(scale,tb) "Margin rule"
         0ea95cf1936f4af3 al(v,g(10:$spacing.open.paragraph),pad(0:$spacing.none)) slot mref(a3c8ab2752057736) ov[slotContent,vectorPath] p(41.76,58.8) s(225.87,228) f[] pin(scale,tb) "Left words"
           c72b1c9bbf9f6056 al(v,pad(0:$spacing.none,0:$spacing.none,6:$spacing.tools,0:$spacing.none)) p(0,0) s(fill,hug:32.82) ext(225.87,) f[] "Title block"
             761db7996f195f3a t("Monday 26 October",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) p(0,0) s(fill,hug:26.82) ext(225.87,) f[(99d5c39c9daeaaf8,tok(color.title,#1F1F1F))] "Title"
@@ -882,7 +882,7 @@ f5dccd771149d0b5 fr p(4300,0) s(390,844) f[(d0a1e7395d791a67,tok(color.page,#F3F
           e7cb6ae8e40b548a t("312 words",Elbowpatch Text:$font.family.text,11.3:$font.size.open.small,r:$font.weight.regular,align(l),lh(1.4:$font.lineHeight.note)) mref(69e34bff59d71aef) p(0,0) s(fill,hug:15.82) ext(225.87,) f[(8980fb088da06103,tok(color.secondary,#676767))] "Left foot words"
         8ec95373ce9722d9 fr mref(8a488fde4220f858) p(263.39,0) s(46,330) f[(57195f4f7e08dc6f,linear(0,0.5,1,0.5,stop(tok(color.shade.clear,#000000),0,o(0)),stop(tok(color.shade.mid,#000000),1,o(0.1))))] pin(r,tb) "Gutter"
       4eb3d7d69a8c6aad fr mref(451460e74956f60b) p(317,7) s(309.39,330) f[(8e64659225030df0,tok(color.sheet,#FDFDFB))] rd(0:$spacing.none,7:$radius.page.journal,7:$radius.page.journal,0:$spacing.none) clip pin(scale,tb) "Right page"
-        c970d3e2ac488e31 fr mref(78467f9a4fca2250) p(30.43,0) s(0.85,330) f[(c0753c26b2cf8298,tok(color.hairline,#E2E2DE))] pin(scale,tb) "Margin rule"
+        c970d3e2ac488e31 fr mref(78467f9a4fca2250) p(30.43,0) s(0.85,330) f[(c0753c26b2cf8298,tok(color.sheet.edge,#E3E3DD))] pin(scale,tb) "Margin rule"
         2dcb22f34775c124 al(v,g(10:$spacing.open.paragraph),pad(0:$spacing.none)) slot mref(1d6369e6867ddacf) ov[vectorPath,slotFollow_16bff3af] p(41.76,58.8) s(225.87,228) f[] pin(scale,tb) "Right words"
           79fcee808bbff8e2 al(v,pad(0:$spacing.none,0:$spacing.none,6:$spacing.tools,0:$spacing.none)) mref(9a7d12fcf0c9e6d9) p(0,0) s(fill,hug:32.82) ext(225.87,) f[] "Title block"
             fccf8ac5a4fc8d3c t("Tuesday 27 October",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) mref(2a62fa3442f2a61f) p(0,0) s(fill,hug:26.82) ext(225.87,) f[(b5db5af5ffdd0b4d,tok(color.title,#1F1F1F))] "Title"
@@ -4734,7 +4734,7 @@ bf6cb03211d69da9 fr ds(, theme(night)) p(3010,944) s(390,844) f[(4f8d789a46800ab
     67360ddab0b0704f inst("Open journal",canvas(Components),emb) ov[size] mid(d8701b8879aca4ea) p(-277,0) s(634,344) f[] "Open journal"
       04a382ace029c9bf fr mref(997c97d006d73629) p(0,0) s(634,344) f[(451a72fa55326769,tok(color.cover.board,#3A3A38))] rd(14:$radius.journal) shadow(o(0.1),y(1),blur(2),id(97340e07ad8d34ff)) shadow(o(0.1),y(9),blur(21),id(8580ae93c2d57b8d)) shadow(o(0.12),y(28),blur(55),id(14981c4d43421b57)) pin(lr,tb) $shadow.open "Board"
       eb49f8cfa65fc1e0 fr mref(1d2336cc99edd8dd) p(7.61,7) s(309.39,330) f[(cad577c3d5bfb3b1,tok(color.sheet,#252524))] rd(7:$radius.page.journal,0:$spacing.none,0:$spacing.none,7:$radius.page.journal) clip pin(scale,tb) "Left page"
-        6495077967c41e5d fr mref(c8d666c6a887e5b1) p(30.43,0) s(0.85,330) f[(f3e91d4a258cc4b8,tok(color.hairline,#2A2A2A))] pin(scale,tb) "Margin rule"
+        6495077967c41e5d fr mref(c8d666c6a887e5b1) p(30.43,0) s(0.85,330) f[(f3e91d4a258cc4b8,tok(color.sheet.edge,#3B3B39))] pin(scale,tb) "Margin rule"
         09adc5fec1cc46e1 al(v,g(10:$spacing.open.paragraph),pad(0:$spacing.none)) slot mref(a3c8ab2752057736) ov[slotContent,vectorPath] p(41.76,58.8) s(225.87,228) f[] pin(scale,tb) "Left words"
           c9837607bfe5b2d1 al(v,pad(0:$spacing.none,0:$spacing.none,6:$spacing.tools,0:$spacing.none)) p(0,0) s(fill,hug:32.82) ext(225.87,) f[] "Title block"
             eb6fa0e28b53dc92 t("Monday 26 October",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) p(0,0) s(fill,hug:26.82) ext(225.87,) f[(6d7fc9cada9d4996,tok(color.title,#E6E6E3))] "Title"
@@ -4742,7 +4742,7 @@ bf6cb03211d69da9 fr ds(, theme(night)) p(3010,944) s(390,844) f[(4f8d789a46800ab
           ce588963cdf983d9 t("312 words",Elbowpatch Text:$font.family.text,11.3:$font.size.open.small,r:$font.weight.regular,align(l),lh(1.4:$font.lineHeight.note)) mref(69e34bff59d71aef) p(0,0) s(fill,hug:15.82) ext(225.87,) f[(8980fb088da06103,tok(color.secondary,#8C8C8A))] "Left foot words"
         17ea925c615b8b67 fr mref(8a488fde4220f858) p(263.39,0) s(46,330) f[(57195f4f7e08dc6f,linear(0,0.5,1,0.5,stop(tok(color.shade.clear,#000000),0,o(0)),stop(tok(color.shade.mid,#000000),1,o(0.1))))] pin(r,tb) "Gutter"
       5b5b931ccce9d45d fr mref(451460e74956f60b) p(317,7) s(309.39,330) f[(8e64659225030df0,tok(color.sheet,#252524))] rd(0:$spacing.none,7:$radius.page.journal,7:$radius.page.journal,0:$spacing.none) clip pin(scale,tb) "Right page"
-        31bef1e522c28710 fr mref(78467f9a4fca2250) p(30.43,0) s(0.85,330) f[(c0753c26b2cf8298,tok(color.hairline,#2A2A2A))] pin(scale,tb) "Margin rule"
+        31bef1e522c28710 fr mref(78467f9a4fca2250) p(30.43,0) s(0.85,330) f[(c0753c26b2cf8298,tok(color.sheet.edge,#3B3B39))] pin(scale,tb) "Margin rule"
         fad8cd2df7fa0605 al(v,g(10:$spacing.open.paragraph),pad(0:$spacing.none)) slot mref(1d6369e6867ddacf) ov[vectorPath,slotFollow_16bff3af] p(41.76,58.8) s(225.87,228) f[] pin(scale,tb) "Right words"
           a2e4d69f539ef786 al(v,pad(0:$spacing.none,0:$spacing.none,6:$spacing.tools,0:$spacing.none)) mref(9a7d12fcf0c9e6d9) p(0,0) s(fill,hug:32.82) ext(225.87,) f[] "Title block"
             894ac5738f8c2bed t("Tuesday 27 October",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) mref(2a62fa3442f2a61f) p(0,0) s(fill,hug:26.82) ext(225.87,) f[(b5db5af5ffdd0b4d,tok(color.title,#E6E6E3))] "Title"
@@ -6847,7 +6847,7 @@ bded22d88a47f256 fr ds(, theme(night)) p(5920,2888) s(1440,900) f[(2268b0de369de
     1db798bae557e0c4 inst("Open journal",canvas(Components),emb) ov[size] mid(d8701b8879aca4ea) p(345,0) s(750,466) f[] "Open journal"
       7ebffd7466c45bf0 fr mref(997c97d006d73629) p(0,0) s(750,466) f[(451a72fa55326769,tok(color.cover.board,#3A3A38))] rd(14:$radius.journal) shadow(o(0.1),y(1),blur(2),id(97340e07ad8d34ff)) shadow(o(0.1),y(9),blur(21),id(8580ae93c2d57b8d)) shadow(o(0.12),y(28),blur(55),id(14981c4d43421b57)) pin(lr,tb) $shadow.open "Board"
       8b1e7f5e9ddb59fe fr mref(1d2336cc99edd8dd) p(9,7) s(366,452) f[(cad577c3d5bfb3b1,tok(color.sheet,#252524))] rd(7:$radius.page.journal,0:$spacing.none,0:$spacing.none,7:$radius.page.journal) clip pin(scale,tb) "Left page"
-        aa51a1ba1a385e01 fr mref(c8d666c6a887e5b1) p(36,0) s(1,452) f[(f3e91d4a258cc4b8,tok(color.hairline,#2A2A2A))] pin(scale,tb) "Margin rule"
+        aa51a1ba1a385e01 fr mref(c8d666c6a887e5b1) p(36,0) s(1,452) f[(f3e91d4a258cc4b8,tok(color.sheet.edge,#3B3B39))] pin(scale,tb) "Margin rule"
         19618718392b216e al(v,g(10:$spacing.open.paragraph),pad(0:$spacing.none)) slot mref(a3c8ab2752057736) ov[slotFollow_5cfe921e] p(49.4,58.8) s(267.2,350) f[] pin(scale,tb) "Left words"
           1aa0390fd857145a al(v,pad(0:$spacing.none,0:$spacing.none,6:$spacing.tools,0:$spacing.none)) mref(5a6b563f487e8d17) p(0,0) s(fill,hug:32.82) ext(267.2,) f[] "Title block"
             8f4b166325ced6ec t("Monday 26 October",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) mref(09e1c2802e679c13) p(0,0) s(fill,hug:26.82) ext(267.2,) f[(6c39276e5a0636a6,tok(color.title,#E6E6E3))] "Title"
@@ -6858,7 +6858,7 @@ bded22d88a47f256 fr ds(, theme(night)) p(5920,2888) s(1440,900) f[(2268b0de369de
           d31abe0cc8fef43d t("312 words",Elbowpatch Text:$font.family.text,11.3:$font.size.open.small,r:$font.weight.regular,align(l),lh(1.4:$font.lineHeight.note)) mref(69e34bff59d71aef) p(0,0) s(fill,hug:15.82) ext(267.2,) f[(8980fb088da06103,tok(color.secondary,#8C8C8A))] "Left foot words"
         eb1818df090b77b1 fr mref(8a488fde4220f858) p(320,0) s(46,452) f[(57195f4f7e08dc6f,linear(0,0.5,1,0.5,stop(tok(color.shade.clear,#000000),0,o(0)),stop(tok(color.shade.mid,#000000),1,o(0.1))))] pin(r,tb) "Gutter"
       50937fe2ef5604d3 fr mref(451460e74956f60b) p(375,7) s(366,452) f[(8e64659225030df0,tok(color.sheet,#252524))] rd(0:$spacing.none,7:$radius.page.journal,7:$radius.page.journal,0:$spacing.none) clip pin(scale,tb) "Right page"
-        d79d2806e2cc3d89 fr mref(78467f9a4fca2250) p(36,0) s(1,452) f[(c0753c26b2cf8298,tok(color.hairline,#2A2A2A))] pin(scale,tb) "Margin rule"
+        d79d2806e2cc3d89 fr mref(78467f9a4fca2250) p(36,0) s(1,452) f[(c0753c26b2cf8298,tok(color.sheet.edge,#3B3B39))] pin(scale,tb) "Margin rule"
         925102e62e45da11 al(v,g(10:$spacing.open.paragraph),pad(0:$spacing.none)) slot mref(1d6369e6867ddacf) ov[slotFollow_16bff3af] p(49.4,58.8) s(267.2,350) f[] pin(scale,tb) "Right words"
           0a5873717dbf539a al(v,pad(0:$spacing.none,0:$spacing.none,6:$spacing.tools,0:$spacing.none)) mref(9a7d12fcf0c9e6d9) p(0,0) s(fill,hug:32.82) ext(267.2,) f[] "Title block"
             cec96aabe2d67fd3 t("Tuesday 27 October",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) mref(2a62fa3442f2a61f) p(0,0) s(fill,hug:26.82) ext(267.2,) f[(b5db5af5ffdd0b4d,tok(color.title,#E6E6E3))] "Title"

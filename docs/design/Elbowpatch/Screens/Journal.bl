@@ -2,6 +2,7 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
+  gen: 1798396478577
 ---
 a03e0bdf2c53f920 al(v) p(0,0) s(390,844) f[(272b44b536d278ec,tok(color.page,#F3F3F0))] clip "Journal title page · Name selected · 390"
   d27203f0772e786d r p(24,64) s(1,780) f[(8bec7af309e68977,tok(color.hairline,#E2E2DE))] abs "Margin rule"
@@ -14,8 +15,7 @@ a03e0bdf2c53f920 al(v) p(0,0) s(390,844) f[(272b44b536d278ec,tok(color.page,#F3F
       5f4ee6e4799fcf18 t("Subtitle",Elbowpatch Text:$font.family.text,20.7:$font.size.subtitle.phone,r:$font.weight.regular,align(c),lh(auto,1.5),italic) p(0,150.48) s(fill,hug:31.01) ext(322,) f[(42ab0397307b9369,tok(color.secondary,#676767))] "Subtitle"
   9ee65926e45ae09c al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     dcb7f127756b4534 t("0 words",Elbowpatch Text:$font.family.text,12:$font.size.tiny,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) p(44,37) s(hug:44.74,hug:18) f[(c478cd6816bbb4c0,tok(color.secondary,#676767))] "The day's words"
-    7b31c9fffd9a4231 inst("Page button",canvas(Components),emb,al(h,x(c),y(c))) mid(d947084d82ce2e67) p(330,24) s(44,44) f[(983d54ca0d20e78e,tok(color.surface,#FAFAF8))] st[(cecd3606891cc53b,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(0a8be0b263ed9782)) shadow(o(0.08),y(8),blur(28),id(bdc9f7e1f25ffa84)) $shadow.lift "Page button"
-      977bff893965f363 inst(Icon/asterisk,canvas(Components)) p(12,12) ext(20,20) mref(a2f5090846d6d05c) "Asterisk"
+    7b31c9fffd9a4231 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
 e8bc0da545e6cbda al(v) p(860,0) s(390,844) f[(54b8a91a9f6941b7,tok(color.page,#F3F3F0))] clip "Journal · A day · 390"
   f6fdec5077a42f71 r p(24,64) s(1,780) f[(2900cba9cfc70864,tok(color.hairline,#E2E2DE))] abs "Margin rule"
   72b017c2daefbdaf al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -33,8 +33,7 @@ e8bc0da545e6cbda al(v) p(860,0) s(390,844) f[(54b8a91a9f6941b7,tok(color.page,#F
     004b8924fbf6c5a2 t("Tonight I want to be in bed before eleven. Saying it here so I have to.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,602.83) s(fill,hug:55.8) ext(322,) f[(cd2bd6e5cf087923,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
   4331148822683e5b al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     3620da2887e581ac t("312 words",Elbowpatch Text:$font.family.text,12:$font.size.tiny,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) p(44,37) s(hug:58.71,hug:18) f[(6fde1aed15af7853,tok(color.secondary,#676767))] "The day's words"
-    1c2d7f9c202998f1 inst("Page button",canvas(Components),emb,al(h,x(c),y(c))) mid(d947084d82ce2e67) p(330,24) s(44,44) f[(983d54ca0d20e78e,tok(color.surface,#FAFAF8))] st[(cecd3606891cc53b,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(0a8be0b263ed9782)) shadow(o(0.08),y(8),blur(28),id(bdc9f7e1f25ffa84)) $shadow.lift "Page button"
-      990b71ec0da58e4f inst(Icon/asterisk,canvas(Components)) p(12,12) ext(20,20) mref(a2f5090846d6d05c) "Asterisk"
+    1c2d7f9c202998f1 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
 67ce8d73dd07f06e al(v) p(430,0) s(390,844) f[(9108e5202a5c8802,tok(color.page,#F3F3F0))] clip "Journal title page · 390"
   0e7b148dd6a9cf28 r p(24,64) s(1,780) f[(f83c2d8596c14cdf,tok(color.hairline,#E2E2DE))] abs "Margin rule"
   45d111af2d4f3f88 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -45,8 +44,7 @@ e8bc0da545e6cbda al(v) p(860,0) s(390,844) f[(54b8a91a9f6941b7,tok(color.page,#F
       bed06e84b5c4a8ee t("nights since the move",Elbowpatch Text:$font.family.text,20.7:$font.size.subtitle.phone,r:$font.weight.regular,align(c),lh(auto,1.5),italic) p(0,210.96) s(fill,hug:31.01) ext(322,) f[(a636c6e056ddf73e,tok(color.text,#1F1F1F))] "Subtitle"
   d744e3ee977d1366 al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     7c049341a8b406b0 t("0 words",Elbowpatch Text:$font.family.text,12:$font.size.tiny,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) p(44,37) s(hug:44.74,hug:18) f[(b402e413ee775bb7,tok(color.secondary,#676767))] "The day's words"
-    39575fa34d8c0d97 inst("Page button",canvas(Components),emb,al(h,x(c),y(c))) mid(d947084d82ce2e67) p(330,24) s(44,44) f[(983d54ca0d20e78e,tok(color.surface,#FAFAF8))] st[(cecd3606891cc53b,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(0a8be0b263ed9782)) shadow(o(0.08),y(8),blur(28),id(bdc9f7e1f25ffa84)) $shadow.lift "Page button"
-      dc483a6e1be55b3c inst(Icon/asterisk,canvas(Components)) p(12,12) ext(20,20) mref(a2f5090846d6d05c) "Asterisk"
+    39575fa34d8c0d97 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
 91b813b74f2a1b02 al(v) p(1290,0) s(390,844) f[(3426a341f607ecf8,tok(color.page,#F3F3F0))] clip "Journal · Today, not begun · 390"
   845535df52c0e98c r p(24,64) s(1,780) f[(b1bc85b4112dda0c,tok(color.hairline,#E2E2DE))] abs "Margin rule"
   eb95a634b3639ad8 al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -62,8 +60,7 @@ e8bc0da545e6cbda al(v) p(860,0) s(390,844) f[(54b8a91a9f6941b7,tok(color.page,#F
       d7c28759d98999bd t("Begin anywhere.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(0,18) s(fill,hug:27.9) ext(322,) f[(04869cd5709197e9,tok(color.secondary,#676767))] $typography.body.phone "Paragraph"
   e772e39131eaf936 al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     d90c0d79d0d11cef fr p(44,45.5) s(1,1) f[] "Spacer"
-    3d161033a2db7388 inst("Page button",canvas(Components),emb,al(h,x(c),y(c))) mid(d947084d82ce2e67) p(330,24) s(44,44) f[(983d54ca0d20e78e,tok(color.surface,#FAFAF8))] st[(cecd3606891cc53b,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(0a8be0b263ed9782)) shadow(o(0.08),y(8),blur(28),id(bdc9f7e1f25ffa84)) $shadow.lift "Page button"
-      0211bef049f22766 inst(Icon/asterisk,canvas(Components)) p(12,12) ext(20,20) mref(a2f5090846d6d05c) "Asterisk"
+    3d161033a2db7388 inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
 6f3848b4c43d7c8f al(v) ds(, theme(night)) p(1720,0) s(390,844) f[(1acd5ab8e52a72ba,tok(color.page,#0E0E0E))] clip "Journal · Night · A day, writing · 390"
   61315fcb0a9f37ba r p(24,64) s(1,780) f[(363dc1ea2d14ba76,tok(color.hairline,#2A2A2A))] abs "Margin rule"
   fb862b3745c90bbb al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
@@ -102,8 +99,7 @@ e8bc0da545e6cbda al(v) p(860,0) s(390,844) f[(54b8a91a9f6941b7,tok(color.page,#F
     e99e7ea5b58fd665 t("Before bed I made a list of the things I want to keep from this week: the rye, the rain, the dog, the wall. It is not much of a list. It is enough.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(44,426.6) s(fill,hug:111.6) ext(322,) f[(4a7724ffb6792eaf,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
   9912444f382419ca al(h,x(sb),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,44:$spacing.journal.phone)) p(0,752) s(fill,92) ext(390,) f[] "Foot"
     d8752de9a962c30f t("518 words",Elbowpatch Text:$font.family.text,12:$font.size.tiny,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) p(44,37) s(hug:58.71,hug:18) f[(7c70b5ed73fc43a0,tok(color.secondary,#676767))] "The day's words"
-    fd135458f9ef38bb inst("Page button",canvas(Components),emb,al(h,x(c),y(c))) mid(d947084d82ce2e67) p(330,24) s(44,44) f[(983d54ca0d20e78e,tok(color.surface,#FAFAF8))] st[(cecd3606891cc53b,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(0a8be0b263ed9782)) shadow(o(0.08),y(8),blur(28),id(bdc9f7e1f25ffa84)) $shadow.lift "Page button"
-      c3fbd23fd513196f inst(Icon/asterisk,canvas(Components)) p(12,12) ext(20,20) mref(a2f5090846d6d05c) "Asterisk"
+    fd135458f9ef38bb inst("Page button",canvas(Components)) mid(d947084d82ce2e67) p(330,24) ext(44,44) "Page button"
 de5ebd2da7204c6e al(v) p(2580,0) s(390,844) f[(34e8f4547ac63980,tok(color.page,#F3F3F0))] clip "Journal · Days as a month · 390"
   9be4d2087c0d6466 r p(24,64) s(1,780) f[(4467a3349c790c42,tok(color.hairline,#E2E2DE))] abs "Margin rule"
   5f33efa444e25e2d al(h,y(c),pad(0:$spacing.none,0:$spacing.none,0:$spacing.none,24:$spacing.page.side.phone)) p(0,0) s(fill,64) ext(390,) f[] "Head"
