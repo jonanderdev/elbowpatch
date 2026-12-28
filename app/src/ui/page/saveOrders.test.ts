@@ -758,7 +758,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
     const announced = names.get(draft.id) !== undefined
     const before = page.given
     names.typed(draft.id, name)
-    given.push({ name, page, announced, stored: everNamed.length, heard: heard() })
+    given.push({ name, page, under: page.asides.at(-1)!, announced, stored: everNamed.length, heard: heard() })
     deaf.on = on
     page.heldAt = Date.now()
     page.typedNow = page.held
@@ -796,7 +796,7 @@ async function desk(kind: 'book' | 'journal' = 'book') {
    * the pages closed since hear of it, as they do of any from the library; and how many had been stored by then,
    * and when the pages heard of it.
    */
-  const given: { name: string; page?: DeskPage; announced: boolean; stored: number; heard: Heard }[] = []
+  const given: { name: string; page?: DeskPage; under?: string; announced: boolean; stored: number; heard: Heard }[] = []
   const heard = (): Heard =>
     deaf.on
       ? { stored: Number.POSITIVE_INFINITY, given: Number.POSITIVE_INFINITY, not: [], gone: [] }
@@ -1712,12 +1712,12 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     /**
      * The one name that may come back over a newer one (0020, Consequences): the newer is typed back to exactly what
      * the older was written from, on another page than the older's, which is late: its save waited or was refused, or
-     * its words were put aside as it lost the piece or its window. And nothing was given between that it could hear of.
+     * it let go of that very name as it lost the piece, or its window died. And nothing was given between that it could hear of.
      */
     const typedBack = (older: number, newer: number): boolean => {
       const { name, page } = given[newer]!
-      const its = given[older]!.page
-      const late = !!its && its !== page && (its.late || its.readOnly || its.letGo !== null || died.has(its))
+      const { page: its, under } = given[older]!
+      const late = !!its && its !== page && (its.late || its.readOnly || under !== its.asides.at(-1) || died.has(its))
       return !!page && late && age(name, older) >= 0 && given.slice(older + 1, newer + 1).every((g) => !g.announced)
     }
     /**

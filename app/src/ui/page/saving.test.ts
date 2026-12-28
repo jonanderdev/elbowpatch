@@ -283,6 +283,16 @@ describe('a split through the page that holds the text', () => {
     expect(unsaved.all()).toEqual([])
   })
 
+  it('words settled as the text under this page in a round before it do not refuse it either, with nothing typed here (F22)', async () => {
+    const b = await openBook()
+    const [first] = (await storedPiece(b.deps, b.piece.id))!.sections
+    await write(b.deps, b.piece, first!.sectionId, `${WHOLE} Typed elsewhere.`)
+    expect(await b.saving.reshape((w) => b.split(w))).toBe(true)
+    expect(b.page.failed).toBe(false)
+    expect(await b.texts()).toEqual([BEFORE, AFTER])
+    expect((await momentsOf(b.deps, b.piece.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content)).toEqual([`${WHOLE} Typed elsewhere.`])
+  })
+
   it('takes the closing moment after it', async () => {
     const b = await openBook()
     await b.saving.reshape((w) => b.split(w))
@@ -1314,6 +1324,19 @@ describe('a page that lost the piece to another window, and stays open', () => {
     expect(await b.text()).toBe(FIRST)
     expect(await b.name()).toBe('')
     expect(unsaved.all()).toEqual([])
+  })
+
+  it('closing instead, hears of that name too: the older one no longer waits, whoever settles its words first (F24)', async () => {
+    const b = await open()
+    b.type({ markdown: FIRST, bookTitle: 'Typed name' })
+    await b.later(1500)
+    void b.saving.close()
+    names.keep(b.piece, '')
+    await b.settles()
+    expect(await b.text()).toBe(FIRST)
+    expect(await b.name()).toBe('')
+    expect(unsaved.all()).toEqual([])
+    names.stored(names.get(b.piece.id)!)
   })
 
   it('with localStorage full, has its last words where no other window sees them: its late save still keeps them', async () => {

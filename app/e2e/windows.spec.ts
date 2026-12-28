@@ -196,6 +196,15 @@ test.describe('the first window stays open, and lets go of words it could not st
         }),
     )
 
+  /** The caret where the words after it start with these. */
+  const caretBefore = (page: Page, words: string): Promise<void> =>
+    page.evaluate((words) => {
+      const text = document.querySelector('.body')!.lastElementChild!.firstChild!
+      getSelection()!.collapse(text, text.textContent!.indexOf(words))
+      // Reported at once, so the editor reads it now.
+      document.dispatchEvent(new Event('selectionchange'))
+    }, words)
+
   test('the second stores them, then splits that chapter and rejoins it', async ({ page, context }) => {
     await seedBook(page, {
       chapters: [
@@ -230,12 +239,7 @@ test.describe('the first window stays open, and lets go of words it could not st
 
     // Split: the words after the point go along into a new chapter.
     await caretToEnd(second)
-    await second.evaluate(() => {
-      const text = document.querySelector('.body')!.lastElementChild!.firstChild!
-      getSelection()!.collapse(text, text.textContent!.indexOf('From the first.'))
-      // Reported at once, so the editor reads it now.
-      document.dispatchEvent(new Event('selectionchange'))
-    })
+    await caretBefore(second, 'From the first.')
     await second.keyboard.press('Enter')
     await second.keyboard.type('# ')
     await expect(second.locator('.title')).toHaveText('From the first.')
@@ -246,6 +250,46 @@ test.describe('the first window stays open, and lets go of words it could not st
     await expect.poll(async () => (await chapters(second)).length).toBe(2)
     await expect(second.locator('.body')).toContainText('From the first.')
     expect(await aside(second)).toBe(0)
+  })
+
+  test('asleep then, it lets go as it wakes: the second splits its chapter still, with nothing typed and not opened again', async ({
+    page,
+    context,
+    isMobile,
+  }) => {
+    await seedBook(page, { chapters: [{ title: 'Salt', text: 'Salt on the windows.' }], place: { chapter: 0, paragraph: 0 } })
+    await page.goto('./#/p/book')
+    await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    const second = await context.newPage()
+    await second.goto('./#/p/book')
+    await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+    await refuses(page)
+    await caretToEnd(page)
+    await page.keyboard.type(' From the first.')
+    await expect(page.getByRole('alert')).toContainText("Can't save right now", { timeout: 10_000 })
+
+    // Asleep: it answers nothing until it wakes, so the piece is taken from it.
+    const wakes = page.evaluate(() => {
+      for (const until = Date.now() + 7000; Date.now() < until; );
+    })
+    await second.getByRole('button', { name: 'Write here' }).click()
+    await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    await expect(second.locator('.body')).toHaveText('Salt on the windows.')
+    await wakes
+    await expect.poll(() => chapters(second), { timeout: 15_000 }).toEqual(['Salt on the windows. From the first.'])
+    await expect(second.locator('.body')).toHaveText('Salt on the windows.')
+
+    await second.locator('.body').focus()
+    await caretBefore(second, 'the windows.')
+    // On a desktop it stands in the menu over selected words, and splits where they begin.
+    if (!isMobile) await second.keyboard.press('Shift+ArrowRight')
+    await second
+      .getByRole('button', { name: isMobile ? 'New chapter' : 'Start chapter here', exact: true })
+      .last()
+      .click()
+    await expect(second.locator('.body')).toHaveText('the windows.')
+    await expect(second.getByRole('alert')).toHaveCount(0)
+    expect(await chapters(second)).toEqual(['Salt on ', 'the windows.'])
   })
 })
 

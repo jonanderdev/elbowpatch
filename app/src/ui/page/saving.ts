@@ -255,6 +255,12 @@ export function createSaving(o: SavingOptions): Saving {
     name.given(title)
   }
 
+  /** What was put aside under this name no longer has the piece's: a newer one was given. Its words still wait. */
+  function unnamed(name: string): void {
+    const u = entryOf(name)
+    if (u) unsaved.unnamed(u)
+  }
+
   /** Whether a save may still write: the store has not got to it, and something waits, or it has, and no later one is known to have landed. */
   const canWrite = (t: Try): boolean => {
     if (t.turn > 0) return t.turn > landed
@@ -519,7 +525,11 @@ export function createSaving(o: SavingOptions): Saving {
       unsaved.closed(page)
       // Done only once nothing here can write any more. A stuck save still can, unless nothing waits for it to store.
       // Nor does it hear of a name given since, but for this: its last saves, and what they put aside, then leave the name alone.
-      const unheard = names.onGiven((k) => k.piece.id === o.piece.id && hears(k.title))
+      const unheard = names.onGiven((k) => {
+        if (k.piece.id !== o.piece.id) return
+        hears(k.title)
+        unnamed(page)
+      })
       const last = flush()
         .then(writesNoMore)
         .finally(() => {
@@ -555,8 +565,7 @@ export function createSaving(o: SavingOptions): Saving {
       hears(title)
       // What is put aside has the older one.
       if (aside) putAside(aside.held, aside.at)
-      const gone = left && entryOf(left.page)
-      if (gone) unsaved.unnamed(gone)
+      if (left) unnamed(left.page)
     },
     nameTyped(title): void {
       writesAgain()
@@ -564,13 +573,12 @@ export function createSaving(o: SavingOptions): Saving {
     },
     async reshape(change, settle): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
-      const others = unsaved.toSettle(o.sectionId).some((u) => u.page !== page)
-      if (others) await settle?.()
+      if (unsaved.toSettle(o.sectionId).some((u) => u.page !== page)) await settle?.()
       if (closed || sealed || o.readOnly()) return false
-      // Text read differently from how it is stored counts as a change too: it is stored first. So is the page's
-      // text when words settled just now may have taken its place.
-      if ((others && settle) || changed(reads())) again = true
-      if (again) save.touch()
+      // The page's text is stored once more first, typed or not: it may read differently from how it is stored, or words
+      // settled just now or in a round before, which this page is not told of, may have taken its place.
+      again = true
+      save.touch()
       nextAt = 0
       const [closedBehind, stored] = await Promise.all([
         settledWithin(o.closing(), SPLIT_WAIT),

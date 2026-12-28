@@ -263,7 +263,7 @@ export const unsaved = {
     }
     changed()
   },
-  /** The same for one entry: that of a page that heard of the name only once it had let go of it. */
+  /** The same for one entry: that of a page that heard of the name only once it had let go of it, or closed. */
   unnamed(u: Unsaved): void {
     if (nameIn(u) === undefined) return
     nameless(u)
