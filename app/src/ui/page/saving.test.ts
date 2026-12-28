@@ -287,7 +287,12 @@ describe('a split through the page that holds the text', () => {
     const b = await openBook()
     const [first] = (await storedPiece(b.deps, b.piece.id))!.sections
     await write(b.deps, b.piece, first!.sectionId, `${WHOLE} Typed elsewhere.`)
-    expect(await b.saving.reshape((w) => b.split(w))).toBe(true)
+    expect(
+      await b.saving.reshape(
+        (w) => b.split(w),
+        async () => {},
+      ),
+    ).toBe(true)
     expect(b.page.failed).toBe(false)
     expect(await b.texts()).toEqual([BEFORE, AFTER])
     expect((await momentsOf(b.deps, b.piece.id, b.sectionId)).filter((m) => m.kept).map((m) => m.content)).toEqual([`${WHOLE} Typed elsewhere.`])
@@ -509,6 +514,26 @@ describe('a rejoin through the page of the chapter going back', () => {
     await replay(b)
     expect(await b.texts()).toEqual([WHOLE])
     expect(unsaved.all()).toEqual([])
+  })
+
+  it('is refused over words settled under its page in a round before: they stay its text, in the book (F27, F30)', async () => {
+    const b = await openSplit()
+    await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', `${AFTER} Typed elsewhere.`)
+    expect(await b.saving.reshape(b.rejoin, undefined, true)).toBe(false)
+    expect(await b.texts()).toEqual([BEFORE, `${AFTER} Typed elsewhere.`])
+  })
+
+  it('and with something typed or undone just before, the words found there are kept, and the chapter stays (F27)', async () => {
+    const b = await openSplit()
+    await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', `${AFTER} Typed elsewhere.`)
+    b.saving.touch()
+    expect(await b.saving.reshape(b.rejoin, undefined, true)).toBe(false)
+    expect(await b.texts()).toEqual([BEFORE, AFTER])
+    expect((await momentsOf(b.deps, b.piece.id, 'new')).filter((m) => m.kept).map((m) => m.content)).toEqual([`${AFTER} Typed elsewhere.`])
+    expect(toSay.all().map((s) => s.sectionId)).toEqual(['new'])
+    toSay.done(toSay.all())
+    // Said, and asked for again, it goes back.
+    expect(await b.saving.reshape(b.rejoin, undefined, true)).toBe(true)
   })
 
   it('if it fails, everything stays, and the chapter goes on saving', async () => {
@@ -768,6 +793,26 @@ describe('removing the chapter on the page', () => {
     b.saving.touch()
     await b.saving.close()
     expect((await openPiece(b.deps, b.draft.id))!.sections.at(-1)!.content).toBe('Just typed, and more.')
+  })
+
+  it('that another window’s words were settled in, in a round before, is refused: they stay its text (F27)', async () => {
+    const b = await openOnEmptied()
+    await write(b.deps, b.draft, b.sectionId, 'Typed elsewhere.')
+    expect(await b.saving.reshape(b.remove(''), undefined, true)).toBe(false)
+    expect(b.page.failed).toBe(false)
+    expect(await b.chapters()).toContain(b.sectionId)
+    expect((await openPiece(b.deps, b.draft.id))!.sections.at(-1)!.content).toBe('Typed elsewhere.')
+  })
+
+  it('and with something typed and deleted just before, those words are kept, and the chapter stays (F27)', async () => {
+    const b = await openOnEmptied()
+    await write(b.deps, b.draft, b.sectionId, 'Typed elsewhere.')
+    b.saving.touch()
+    expect(await b.saving.reshape(b.remove(''), undefined, true)).toBe(false)
+    expect(b.page.failed).toBe(false)
+    expect(await b.chapters()).toContain(b.sectionId)
+    expect(toSay.all().map((s) => s.sectionId)).toEqual([b.sectionId])
+    toSay.done(toSay.all())
   })
 
   it('a save that fails first leaves the chapter in the book and the words kept', async () => {
@@ -2181,6 +2226,22 @@ describe('a save that is stuck', () => {
     expect(b.page.failed).toBe(true)
     await b.let(0)
     expect(b.page.failed).toBe(false)
+  })
+
+  it('of a split refused, with nothing typed, writes nothing as it lands: the text typed since stays, and nothing is kept (F28)', async () => {
+    const b = await openStuck()
+    const split = b.saving.reshape(
+      (w) => b.split(w),
+      async () => {},
+    )
+    await b.later(2000)
+    expect(await split).toBe(false)
+    void b.saving.close()
+    // The chapter opened again, and written on.
+    await write(b.through, b.piece, b.sectionId, MORE)
+    await b.let(0)
+    expect(await b.text()).toBe(MORE)
+    expect(await b.kept()).toEqual([])
   })
 
   it('landing after its page was split writes nothing over the new text, and keeps no moment', async () => {

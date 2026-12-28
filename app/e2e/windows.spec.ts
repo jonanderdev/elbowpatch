@@ -291,6 +291,60 @@ test.describe('the first window stays open, and lets go of words it could not st
     await expect(second.getByRole('alert')).toHaveCount(0)
     expect(await chapters(second)).toEqual(['Salt on ', 'the windows.'])
   })
+
+  test('asleep then, with words for a blank chapter: the second cannot remove it once they are stored, and finds them as it opens it again', async ({
+    page,
+    context,
+  }) => {
+    await seedBook(page, {
+      chapters: [
+        { title: 'Salt', text: 'Salt on the windows.' },
+        { title: '', text: '' },
+      ],
+      place: { chapter: 1, paragraph: 0 },
+    })
+    await page.goto('./#/p/book')
+    await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    const second = await context.newPage()
+    await second.goto('./#/p/book')
+    await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
+    await refuses(page)
+    await page.locator('.body').focus()
+    await page.keyboard.type('From the first.')
+    await expect(page.getByRole('alert')).toContainText("Can't save right now", { timeout: 10_000 })
+
+    const wakes = page.evaluate(() => {
+      for (const until = Date.now() + 7000; Date.now() < until; );
+    })
+    await second.getByRole('button', { name: 'Write here' }).click()
+    await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'true')
+    await expect(second.locator('.body')).toHaveText('')
+    await wakes
+    await expect.poll(() => chapters(second), { timeout: 15_000 }).toEqual(['Salt on the windows.', 'From the first.'])
+
+    const desktop = second.viewportSize()!.width >= 700
+    const contents = desktop ? second.getByRole('navigation', { name: 'Contents' }) : second.getByRole('dialog', { name: 'Contents' })
+    const openContents = async (): Promise<void> => {
+      if (!desktop) {
+        if (await second.locator('.page-button').isVisible()) await second.locator('.page-button').click()
+        await second.locator('.tools .count').click()
+      }
+      await expect(contents).toBeVisible()
+    }
+    await openContents()
+    await contents.getByRole('button', { name: 'Remove chapter' }).click()
+    await second.waitForTimeout(2500)
+    expect(await chapters(second)).toEqual(['Salt on the windows.', 'From the first.'])
+    await expect(second.getByRole('alert')).toHaveCount(0)
+
+    // Another chapter, and back: they are there.
+    if (!(await contents.isVisible())) await openContents()
+    await contents.locator('.contents-row').filter({ hasText: 'Salt' }).click()
+    await expect(second.locator('.title')).toHaveText('Salt')
+    if (!(await contents.isVisible())) await openContents()
+    await contents.locator('.contents-row').nth(1).click()
+    await expect(second.locator('.body')).toHaveText('From the first.')
+  })
 })
 
 test('a chapter that became the first since shows the book’s subtitle in the Time Machine, in a window that only reads', async ({ page, context }) => {

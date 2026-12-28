@@ -126,6 +126,18 @@ async function setup() {
 }
 
 describe('bringing an essay back through the page that holds it', () => {
+  it('over words settled under its page in a round before, brings it back, and has those as a moment (F30)', async () => {
+    const s = await setup()
+    const { saving, seams } = await s.pageOpen()
+    const [first] = (await momentsOf(s.deps, s.piece.id, s.sectionId)).slice(-1)
+    await write(s.deps, s.piece, s.sectionId, 'Typed elsewhere.')
+    const back = await bringSectionBack(seams, { sectionId: s.sectionId, at: first!.at, content: first!.content })
+    expect(back?.content).toBe(first!.content)
+    await saving.close()
+    expect(await s.stored()).toBe(first!.content)
+    expect((await s.versions()).map((v) => v.content)).toContain('Typed elsewhere.')
+  })
+
   it('keeps words typed just before in the replaced moment, and the page closing afterwards writes nothing over what came back', async () => {
     const s = await setup()
     const { page, saving, seams } = await s.pageOpen()

@@ -72,12 +72,13 @@ export function useRemoveChapter(o: Options): (chosen: string) => Promise<void> 
     if (!editor || !saving) return
     const writing = editor.view.hasFocus() || keyboard
     let back: Removed | undefined
-    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
+    const change = async (whole: string): Promise<Piece | undefined> => {
       // Here, past the wait: a closing save that failed leaves its words put aside as it ends. All of it is settled,
       // for any chapter: the one that opens next is read in the same transaction, and starts from nothing put aside.
       back = await removeSettled(deps, pieceId, sectionId, settle, [whole], true)
       return back?.piece
-    })
+    }
+    const done = await reshapeHeld(editor, saving, keyboard, change, undefined, true)
     if (done && back) {
       gone(sectionId)
       o.onRemovedHere(back, writing)

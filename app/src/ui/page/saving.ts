@@ -71,10 +71,15 @@ export interface Saving {
    * be stored, an earlier page has not finished, or `change` failed. `change` may also decline, with undefined:
    * nothing went wrong, so nothing is said, and the page goes on as before.
    *
-   * `settle`: settles what other pages put aside for the section, first. That can change the text under this page,
-   * so what the page holds is then stored once more, by the rule: it stays the text, and the other words are kept.
+   * `settle`: given for a split alone. It settles what other pages put aside for the section, first. That, or a round
+   * before it, can have changed the text under this page, so what the page holds is then stored once more, typed or not,
+   * by the rule: it stays the text, and the other words are kept. Without it, only what waits here is stored, and
+   * `change` refuses where the text stored is not the page's.
+   *
+   * `leaves`: the section leaves the book by this. When what waits here was stored over other words, kept as a moment,
+   * that declines: the page says so, and the section stays, for the writer to find them.
    */
-  reshape(change: (whole: string) => Promise<Piece | undefined>, settle?: () => Promise<void>): Promise<boolean>
+  reshape(change: (whole: string) => Promise<Piece | undefined>, settle?: () => Promise<void>, leaves?: boolean): Promise<boolean>
   /**
    * Another window writes the piece now, and this page knows it. Its last words are put aside, and it lets go of them
    * for good: the window that writes settles them, as it does a closed page's (0020). Writing again in place, it goes
@@ -142,8 +147,10 @@ export function createSaving(o: SavingOptions): Saving {
   let saidKept: Held | null = null
   /** How many saves were asked as the page last found a name it had not heard of: none of those goes over it (0020). */
   let askedAsFound = 0
-  /** What another page put aside may have become the text under this one: what this page holds is stored once more, changed or not. */
+  /** What another page put aside may have become the text under this one: for a split, what this page holds is stored once more, changed or not. */
   let again = false
+  /** How many of this page's saves found other words, and both were kept. */
+  let foundOthers = 0
   /** This page, among all that put words aside: its entry is its own, and no other page's is ever touched from here. */
   let page = unsaved.opened()
   /** What this page's entry holds, while it has one. */
@@ -314,6 +321,7 @@ export function createSaving(o: SavingOptions): Saving {
   /** A save has landed, in time or long after. */
   function answered(mine: Try, saved: PageSaved, late: boolean): void {
     const { turn, took } = mine
+    if (saved.kept) foundOthers++
     if (mine.settles) {
       landed = Math.max(landed, turn)
       const u = entryOf(mine.settles)
@@ -571,15 +579,17 @@ export function createSaving(o: SavingOptions): Saving {
       writesAgain()
       name.typed(title)
     },
-    async reshape(change, settle): Promise<boolean> {
+    async reshape(change, settle, leaves): Promise<boolean> {
       if (closed || sealed || o.readOnly()) return false
       if (unsaved.toSettle(o.sectionId).some((u) => u.page !== page)) await settle?.()
       if (closed || sealed || o.readOnly()) return false
-      // The page's text is stored once more first, typed or not: it may read differently from how it is stored, or words
-      // settled just now or in a round before, which this page is not told of, may have taken its place.
-      again = true
-      save.touch()
+      // Text read differently from how it is stored counts as a change too: it is stored first. So is the page's text
+      // for a split, typed or not: words settled just now or in a round before, which this page is not told of, may
+      // have taken its place. Not for a section that leaves the book, where those would then be out of sight.
+      if (settle || changed(reads())) again = true
+      if (again) save.touch()
       nextAt = 0
+      const foundBefore = foundOthers
       const [closedBehind, stored] = await Promise.all([
         settledWithin(o.closing(), SPLIT_WAIT),
         Promise.race([
@@ -592,7 +602,11 @@ export function createSaving(o: SavingOptions): Saving {
       ])
       const held = reads()
       // `sealed`: another reshaping got here first, while this one waited.
-      if (!closedBehind || !stored || closed || sealed || o.readOnly() || changed(held)) return false
+      if (!closedBehind || !stored || closed || sealed || o.readOnly() || changed(held) || (leaves && foundOthers > foundBefore)) {
+        // Asked for the split alone: a save still stuck must not store this page's text once more long after.
+        again = false
+        return false
+      }
       // No await between the check above and this: nothing can be typed or saved in between.
       sealed = true
       clearTimeout(retry)

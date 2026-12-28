@@ -36,14 +36,15 @@ export function useRejoin({ deps, pieceId, sectionId, writes, chapterBefore, edi
     running.current = true
     const inText = editor.view.hasFocus()
     let back: Rejoined | undefined
-    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
+    const change = async (whole: string): Promise<Piece> => {
       // Here, past the wait: a closing save that failed leaves its words put aside as it ends. They reach the chapter
       // it joins first, as its text or a moment; while they cannot, the joined text would shut them out.
       await settle([split.into])
       if (unsaved.toSettle(split.into).length > 0) throw new Error('The chapter it joins has words not stored yet.')
       back = await rejoinChapter(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam })
       return back.piece
-    })
+    }
+    const done = await reshapeHeld(editor, saving, keyboard, change, undefined, true)
     if (done && back) {
       forgetSplit(sectionId)
       onRejoined(back.piece, back.sectionId, back.content)

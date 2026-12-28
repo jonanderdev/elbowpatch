@@ -77,7 +77,12 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
 - **An entry read a while ago** is asked for again inside the transaction that settles it: one its page settled or wrote again meanwhile writes nothing.
 - **When `localStorage` takes no more,** a page's newer words wait in memory, over the older ones it could not replace there, which stay for a window that dies. Both go once the newer are stored. A name put aside there stays the same way when a newer one is given, so if the window dies, and the piece has its earlier name back, the older one can be stored.
 - **An odd entry,** whose draft is not a piece that could be stored with its section in it, is never written from: it would break the library, or leave words where no chapter lists them. It stays where it is, stops nothing, and the library offers its words with *Save a copy*.
-- **A split** settles what other pages put aside for the chapter first, then stores what its own page holds once more, so the page's words are the text it splits and the others are kept.
+- **A split** settles what other pages put aside for the chapter first, then stores what its own page holds once more, typed or not, so the page's words are the text it splits and the others are kept. This holds too for words settled under the page in a round before. A split refused asks for that no more: a save of it still stuck then stores nothing by itself.
+- **A removal or a rejoin** stores only what waits on its page. A chapter that turns out to hold something stays in the book:
+  - **With nothing typed on its page,** words settled under it stay its text, and the removal or the rejoin is refused. The writer finds them as the chapter opens again.
+  - **With something typed there, or undone, just before,** the page's save finds them and keeps them as a moment. The removal or the rejoin is declined, the calm line says so on that page, and asked for again it goes ahead.
+  - **One gap is left,** for a removal: words put aside in the instant it runs, and not written from the chapter's stored text, are settled as a kept moment, and the chapter still goes. Nothing says so. Contents offers no removal while such words are known to wait.
+- **A bring back** stores only what waits on its page too. Words settled under it are in the moment taken before the text changes.
 - **A journal's day not stored yet** opens again as the day its waiting words were put aside for, not as a second day of that date, in a journal never stored too.
 - **An entry of the version before** says no more than a date. The newer of it and the stored text stays the text, as that version had it, and the other is now kept as a moment.
 

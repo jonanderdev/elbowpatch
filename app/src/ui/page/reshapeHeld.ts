@@ -13,10 +13,11 @@ export async function reshapeHeld(
   keyboard: boolean,
   change: (whole: string) => Promise<Piece | undefined>,
   settle?: () => Promise<void>,
+  leaves?: boolean,
 ): Promise<boolean> {
   editor.hold(true)
   if (keyboard) raiseKeyboard()
-  const done = await saving.reshape(change, settle)
+  const done = await saving.reshape(change, settle, leaves)
   if (!done) editor.hold(false)
   return done
 }
