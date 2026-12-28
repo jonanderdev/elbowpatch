@@ -28,7 +28,9 @@ interface Options {
  */
 export function useClearOfCard({ screen, scroller, flow, head, writingBar, editor, keyboard, writer, failed, line, note }: Options): {
   keepClear(caret: DOMRect | null): void
-  /** The caret in the text, or, under a card, in a title. Null when nothing is being written. */
+  /** The caret in a title, under a card. Null in the text, and with no card: the page then stays where it is. */
+  inTitle(): DOMRect | null
+  /** The caret in the text, or in a title as above. Null when nothing is being written. */
   beingWritten(): DOMRect | null
 } {
   /** How much further the page can slide, for its last line to clear the card, in px. */
@@ -36,11 +38,15 @@ export function useClearOfCard({ screen, scroller, flow, head, writingBar, edito
 
   const cardNow = (): HTMLElement | null => (keyboard ? (screen.current?.querySelector<HTMLElement>('.line.surface') ?? null) : null)
 
+  function inTitle(): DOMRect | null {
+    const field = document.activeElement
+    if (!cardNow() || editor.current?.view.hasFocus() || !(field instanceof HTMLElement)) return null
+    return flow.current?.contains(field) ? fieldCaretRect(field) : null
+  }
+
   function beingWritten(): DOMRect | null {
     const view = editor.current?.view
-    if (view?.hasFocus()) return caretRect(view)
-    const field = document.activeElement
-    return cardNow() && field instanceof HTMLElement && flow.current?.contains(field) ? fieldCaretRect(field) : null
+    return view?.hasFocus() ? caretRect(view) : inTitle()
   }
 
   function keepClear(caret: DOMRect | null): void {
@@ -69,5 +75,5 @@ export function useClearOfCard({ screen, scroller, flow, head, writingBar, edito
     keepClear(caret && caret.bottom > top && caret.top < foot ? caret : null)
   }, [keyboard, writer, failed, line, note])
 
-  return { keepClear, beingWritten }
+  return { keepClear, inTitle, beingWritten }
 }

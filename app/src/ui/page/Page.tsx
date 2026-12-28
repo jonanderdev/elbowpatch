@@ -329,7 +329,8 @@ export function Page({
   clearNow.current = clear
   // Typed in a title: in the text, the editor asks for its caret to be seen (onCaret). Never by an input listener
   // around the text: with one, the editor would answer before Chromium has scrolled, which then has the last word.
-  const titleClear = (): void => clearNow.current.keepClear(clearNow.current.beingWritten())
+  // On the next frame Return may have gone on to the text, which this leaves alone.
+  const titleClear = (): void => clearNow.current.keepClear(clearNow.current.inTitle())
   const editor = useEditor(mount, content, piece.lang, resume, {
     editable: () => !readOnly,
     onChange(markdown) {

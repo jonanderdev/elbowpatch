@@ -71,14 +71,19 @@ export function toLastPage(view: EditorView, pager: Pager): void {
 
 /**
  * Scrolls the page in its scroller so the caret stands clear of the head above and, with the phone
- * keyboard up, what stands below it: the writing bar, or a card over the bar. Only the scroll moves,
- * so the writer can scroll it back.
+ * keyboard up, what stands below it: the writing bar, or a card over the bar. 16px clear, or less where
+ * there is no room for that, as on a phone on its side: the line stays in sight between them. Only the
+ * scroll moves, so the writer can scroll it back.
  */
 export function scrollToCaret(caret: DOMRect | null, scroller: HTMLElement | null, head: HTMLElement | null, foot: HTMLElement | null): void {
   if (!caret || !scroller) return
-  const top = (head?.getBoundingClientRect().bottom ?? 0) + 16
-  const bottom = (foot?.getBoundingClientRect().top ?? scroller.getBoundingClientRect().bottom) - 16
-  if (caret.bottom > bottom) scroller.scrollBy(0, caret.bottom - bottom)
+  const above = head?.getBoundingClientRect().bottom ?? 0
+  const below = foot?.getBoundingClientRect().top ?? scroller.getBoundingClientRect().bottom
+  const clear = Math.max(0, Math.min(16, (below - above - caret.height) / 2))
+  const top = above + clear
+  const bottom = below - clear
+  // Never so far that the line goes under the head.
+  if (caret.bottom > bottom) scroller.scrollBy(0, Math.min(caret.bottom - bottom, caret.top - top))
   else if (caret.top < top) scroller.scrollBy(0, caret.top - top)
 }
 

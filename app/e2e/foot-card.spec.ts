@@ -265,33 +265,185 @@ test('the keyboard comes up with the card already there, and the line tapped sta
   await expect.poll(async () => measured(page).then((m) => m.card! - m.caret)).toBeGreaterThanOrEqual(CLEAR)
 })
 
-test('“Saved as …” stands above the writing bar too, as wide as its words', async ({ page }) => {
-  await essay(page, 3)
-  await keyboardUp(page)
-  await openTools(page)
-  await page.getByRole('button', { name: 'Export' }).click()
-  await page.getByRole('button', { name: /Markdown/ }).click()
-  await expect(card(page)).toHaveText('Saved as The second draft.md.')
+/** Inside the row, 12px above the writing bar's place, with nothing of it cut. */
+async function standsAboveTheBar(page: Page) {
+  const { width, height } = page.viewportSize()!
   const box = (await card(page).boundingBox())!
   expect(box.x).toBe(16)
-  expect(box.width).toBeLessThan(300)
-  // 12px above the bar, whichever bar stands there.
-  expect(box.y + box.height).toBeCloseTo(500 - 12 - 44 - 12, 0)
+  expect(box.x + box.width).toBeLessThanOrEqual(width - 16)
+  expect(box.y + box.height).toBeCloseTo(height - 12 - 44 - 12, 0)
+  expect(await card(page).evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
+}
+
+for (const width of [390, 320]) {
+  test(`“Saved as …” stands above the writing bar at ${width}, as wide as its words, and the line being written clear of it`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await essay(page, 8)
+    await page.keyboard.press('PageUp')
+    await keyboardUp(page)
+    await openTools(page)
+    await page.getByRole('button', { name: 'Export' }).click()
+    await page.getByRole('button', { name: /Markdown/ }).click()
+    await expect(card(page)).toHaveText('Saved as The second draft.md.')
+    await standsAboveTheBar(page)
+    expect((await card(page).boundingBox())!.width).toBeLessThan(260)
+    // Back to the text while it is still there.
+    await tapLineAbove(page, (await measured(page)).card!)
+    await page.keyboard.type('x')
+    await expect(page.locator('.writing-bar')).toBeVisible()
+    await standsAboveTheBar(page)
+    const now = await measured(page)
+    expect(now.card! - now.caret).toBeGreaterThanOrEqual(CLEAR)
+  })
+
+  test(`“Open in another window” stands there too at ${width}, and Write here can be pressed`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await essay(page, 3)
+    await keyboardUp(page)
+    const second = await context.newPage()
+    await second.goto(page.url())
+    await second.getByRole('button', { name: 'Write here' }).click()
+    await expect(card(page)).toContainText('Open in another window')
+    await standsAboveTheBar(page)
+    await page.getByRole('button', { name: 'Write here' }).click()
+    await expect(card(page)).toHaveCount(0)
+    await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  })
+}
+
+test('on the narrowest phone a failed save’s card fills the row, each sentence whole on its line', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await essay(page, 3)
+  await keyboardUp(page, 300)
+  await fail(page)
+  await standsAboveTheBar(page)
+  const box = (await card(page).boundingBox())!
+  expect(box.width).toBe(288)
+  expect(box.height).toBeCloseTo(58.4, 0)
+  await page.getByRole('button', { name: 'Save a copy' }).click({ trial: true })
+  const now = await measured(page)
+  expect(now.card! - now.caret).toBeGreaterThanOrEqual(CLEAR)
 })
 
-test('“Open in another window” stands there too, and Write here can be pressed', async ({ page, context }) => {
-  await essay(page, 3)
-  await keyboardUp(page)
-  const second = await context.newPage()
-  await second.goto(page.url())
-  await second.getByRole('button', { name: 'Write here' }).click()
-  await expect(card(page)).toContainText('Open in another window')
+test('on a wide touch screen the card stands 12px above the writing bar, a book’s rail open too', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await page.goto('./')
+  await page.locator('.start.book').click()
+  await expect(page.locator('.book-title')).toBeFocused()
+  await page.keyboard.type('The harbour in winter')
+  await expect(page.locator('.contents-rail:not([data-folded]) .new-chapter')).toBeVisible()
+  await keyboardUp(page, 480)
+  await fail(page)
   const box = (await card(page).boundingBox())!
-  expect(box.x).toBe(16)
-  expect(box.y + box.height).toBeCloseTo(500 - 12 - 44 - 12, 0)
-  await page.getByRole('button', { name: 'Write here' }).click()
-  await expect(card(page)).toHaveCount(0)
-  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  const bar = (await page.locator('.writing-bar').boundingBox())!
+  expect(bar.y - (box.y + box.height)).toBeCloseTo(12, 0)
+})
+
+/** The line being written is on screen, whole, with nothing over it; and where it stands. */
+const lineInSight = (page: Page) =>
+  page.evaluate(() => {
+    const caret = [...getSelection()!.getRangeAt(0).getClientRects()].at(-1)!
+    const seen = [caret.top + 2, caret.bottom - 2].every((y) => [-3, -40].every((x) => !!document.elementFromPoint(caret.left + x, y)?.closest('.flow')))
+    return { seen, top: Math.round(caret.top) }
+  })
+
+// What is left above the keyboard of a phone on its side, and of a small one upright.
+for (const [width, height, left] of [
+  [844, 390, 181],
+  [667, 375, 166],
+  [320, 568, 225],
+] as const) {
+  for (const carded of [false, true]) {
+    test(`with ${left}px left above the keyboard at ${width}, the line being written stays in sight ${carded ? 'with a card' : 'with none'}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await essay(page, 2)
+      await keyboardUp(page, left)
+      if (carded) await fail(page)
+      const tops = new Set<number>()
+      for (const letter of 'and so') {
+        await page.keyboard.type(letter)
+        const now = await lineInSight(page)
+        expect(now.seen).toBe(true)
+        tops.add(now.top)
+      }
+      // It stands still while its words are typed.
+      expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1)
+      if (carded) await page.getByRole('button', { name: 'Save a copy' }).click({ trial: true })
+    })
+  }
+}
+
+for (const [width, height, left] of [
+  [844, 390, 181],
+  [667, 375, 166],
+] as const) {
+  test(`on its side at ${width}, a book’s card stands level with the writing bar, touching neither it nor the page button`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('./')
+    await page.locator('.start.book').click()
+    await expect(page.locator('.book-title')).toBeFocused()
+    await page.keyboard.type('The harbour')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('One')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.body')).toBeFocused()
+    await keyboardUp(page, left)
+    await fail(page)
+    const box = (await card(page).boundingBox())!
+    const bar = (await page.locator('.writing-bar').boundingBox())!
+    expect(box.y + box.height / 2).toBeCloseTo(bar.y + bar.height / 2, 0)
+    expect(box.x - (bar.x + bar.width)).toBeGreaterThanOrEqual(6)
+    const button = await page.locator('.page-button').boundingBox()
+    expect((button?.x ?? width) - (box.x + box.width)).toBeGreaterThanOrEqual(6)
+  })
+}
+
+test('on its side, “Saved as …” stands clear of the tools bar it came from, however long the name', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await essay(page, 1)
+  await page.locator('.title').focus()
+  await page.keyboard.type(' of a long letter about the harbour and the ferry in winter')
+  await keyboardUp(page, 166)
+  await openTools(page)
+  await page.getByRole('button', { name: 'Export' }).click()
+  // By key: the sheet is so short here that the middle of its button is out of view.
+  await page.getByRole('button', { name: /Markdown/ }).press('Enter')
+  await expect(card(page)).toContainText('Saved as')
+  const box = (await card(page).boundingBox())!
+  const tools = (await page.locator('.tools').boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(16)
+  expect(tools.x - (box.x + box.width)).toBeGreaterThanOrEqual(6)
+  // Beside the writing bar once the tools are closed.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tools')).toHaveCount(0)
+  await page.locator('.body').focus()
+  await expect(page.locator('.writing-bar')).toBeVisible()
+  const beside = (await card(page).boundingBox())!
+  const bar = (await page.locator('.writing-bar').boundingBox())!
+  expect(beside.x - (bar.x + bar.width)).toBeGreaterThanOrEqual(6)
+})
+
+test('Return right after a letter in the title does not slide the page to the text', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('.start.essay').click()
+  await expect(page.locator('.title')).toBeFocused()
+  // Long enough for the text to start under the writing bar.
+  await page.keyboard.insertText('The second draft of a long letter about the harbour, the ferry and the winter that would not end, whatever anyone said')
+  await keyboardUp(page, 300)
+  await page.locator('.page-scroll').evaluate((el) => el.scrollTo(0, 0))
+  // Both in one frame, as a fast hand or a phone's keyboard gives them.
+  await page.evaluate(() => {
+    document.execCommand('insertText', false, 'x')
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  })
+  await expect(page.locator('.body')).toBeFocused()
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  // Still where it was, under the bar: the app slid nothing for it. (Firefox shows the title's own caret by itself.)
+  const { caret, bar } = await measured(page)
+  expect(caret).toBeGreaterThan(bar!)
 })
 
 test('on a small phone, a title being written stands clear of the card', async ({ page }) => {
