@@ -5,7 +5,7 @@ import { countWords } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
 import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, storedPiece, withOpenSection } from '../../domain/pieces'
 import { dayShort, isoDay, pageLine } from '../../domain/words'
-import { scrollToCaret, showCaret, toOpeningPage } from '../../page/caret'
+import { caretRect, showCaret, toOpeningPage } from '../../page/caret'
 import { type Editor, selectionBox } from '../../page/editor'
 import { screenOf } from '../../page/pager'
 import { placeOf } from '../../page/place'
@@ -33,6 +33,7 @@ import { isTimeMachineKey } from './timeMachineKey'
 import { useBringPart } from './useBringPart'
 import { useCaretFollowing, useCaretKeys } from './useCaret'
 import { useChapterStart } from './useChapterStart'
+import { useClearOfCard } from './useClearOfCard'
 import { useEditor } from './useEditor'
 import { raiseKeyboard, useFocusOnOpen } from './useFocusOnOpen'
 import { useLongPath } from './useLongPath'
@@ -322,6 +323,14 @@ export function Page({
   const shown = numbers(page, count)
 
   const caretKeys = useCaretKeys(pager, flow)
+  const clear = useClearOfCard({ screen, scroller, flow, head, writingBar, editor: editorNow, keyboard, writer, failed, line, note: refused })
+  // Read when the visible height changes, long after this render.
+  const clearNow = useRef(clear)
+  clearNow.current = clear
+  // Typed in a title: in the text, the editor asks for its caret to be seen (onCaret). Never by an input listener
+  // around the text: with one, the editor would answer before Chromium has scrolled, which then has the last word.
+  // On the next frame Return may have gone on to the text, which this leaves alone.
+  const titleClear = (): void => clearNow.current.keepClear(clearNow.current.inTitle())
   const editor = useEditor(mount, content, piece.lang, resume, {
     editable: () => !readOnly,
     onChange(markdown) {
@@ -333,7 +342,7 @@ export function Page({
     },
     onCaret(view) {
       if (pager) showCaret(view, pager)
-      scrollToCaret(view, scroller.current, head.current, writingBar.current)
+      clear.keepClear(caretRect(view))
     },
     onFocusChange(focused) {
       if (focused) moved.current = true
@@ -379,8 +388,8 @@ export function Page({
     }
     keyboardWasUp.current = keyboard
   }, [keyboard])
-  // As the keyboard comes up, the browser shows the caret just above it, under the writing bar: once
-  // the bar has moved with it, the caret is scrolled clear. Only on a resize, so a scroll by the writer stays.
+  // As the keyboard comes up, the browser shows the caret just above it, under the writing bar and any card: once
+  // they have moved with it, the caret is scrolled clear. Only on a resize, so a scroll by the writer stays.
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv || !editor) return
@@ -388,7 +397,7 @@ export function Page({
     const on = (): void => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        if (editor.view.hasFocus()) scrollToCaret(editor.view, scroller.current, head.current, writingBar.current)
+        clearNow.current.keepClear(clearNow.current.beingWritten())
       })
     }
     vv.addEventListener('resize', on)
@@ -844,6 +853,7 @@ export function Page({
                   if (typed !== name) nameTyped(typed)
                   setName(typed)
                   saving?.touch()
+                  requestAnimationFrame(titleClear)
                 }}
                 onDone={() => (titleEditable ? titles.title.current?.focus() : editor?.focus())}
               />
@@ -860,7 +870,10 @@ export function Page({
                 if (piece.kind === 'essay') nameTyped(text)
                 setHeading(text)
                 saving?.touch()
-                requestAnimationFrame(() => pager?.measure())
+                requestAnimationFrame(() => {
+                  pager?.measure()
+                  titleClear()
+                })
               }}
               onDone={toText}
               onUndoPast={undoPast}
