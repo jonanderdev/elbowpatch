@@ -27,7 +27,7 @@ What they do today instead: they give up one of a page they love, real history, 
 ## Where it stands
 
 - **v1 is built:** all four flows, on phone and desktop. That includes a library of books, journals and essays as objects, with the last one written in lying open; the Time Machine with keep a copy; chapters and Contents; the journal calendar; PDF export; and an About & privacy page.
-- **Released:** v0.1.0 on 2026-11-04. Chapters, the Time Machine, PDF export, removing an empty chapter and the new library came after it and are not in a release yet.
+- **Released:** v0.1.0 on 2026-11-04. Chapters, the journal calendar, the Time Machine, PDF export, removing an empty chapter and the new library came after it and are not in a release yet.
 - **Not yet for others:** the README says the app is not ready for writing a writer cannot afford to lose.
 
 ## What success looks like
