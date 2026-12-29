@@ -347,7 +347,8 @@ button {
 .page-scroll::after {
   content: '';
   display: block;
-  height: var(--page-height, 0px);
+  /* And as much further as a card over the writing bar takes, so the page's last line clears it (useClearOfCard). */
+  height: calc(var(--page-height, 0px) + var(--card-room, 0px));
 }
 /* With the phone keyboard up (DESIGN.md, Control), the screen is the part of the window above it
    (--visible-height, from useKeyboard), and holds what is fixed in it: the head stands at its top, the
@@ -360,6 +361,8 @@ button {
   height: var(--visible-height, 100%);
   min-height: 0;
   contain: layout paint;
+  /* Its size, for what stands in it (a card, on a phone on its side). */
+  container: above-keyboard / size;
 }
 .page-screen[data-keyboard] .page-scroll {
   overflow-y: auto;
@@ -929,6 +932,51 @@ button.count[aria-expanded='true'] {
 /* The tools bar stands where the line does: the line waits above it, so the bar can still be pressed. */
 .page-screen[data-tools] .line {
   bottom: calc(var(--rise) + (var(--foot) - 44px) / 2 + 44px + 12px);
+}
+/* With the phone's keyboard up a card stands 12px above the writing bar (12px up, 44px tall), or the tools bar in
+   its place. No button stands beside it, so it can take the row, and a failed save's fills it. */
+.page-screen[data-keyboard] .line.surface {
+  bottom: calc(12px + 44px + 12px);
+}
+.page-screen[data-keyboard] .line.failed .line-words {
+  flex: 1;
+}
+.page-screen[data-keyboard] .line-words > span {
+  display: block;
+}
+@media (max-width: 699px) {
+  .page-screen[data-keyboard] .line.surface {
+    max-width: calc(100% - 2 * var(--edge));
+  }
+  .page-screen[data-keyboard] .line.failed {
+    width: 100%;
+  }
+}
+/* On a phone on its side, the head, a line of text, a card and the bar do not all fit above the keyboard. The card
+   stands level with the bar instead, at the right, beside the page button where there is one. */
+@container above-keyboard (min-width: 660px) and (max-height: 240px) {
+  .page-screen[data-keyboard] .line.surface {
+    left: auto;
+    /* 6px, all there is at 667px beside a book's writing bar. */
+    right: calc(var(--edge) + 44px + 6px);
+    bottom: calc(12px + 44px / 2);
+    width: auto;
+    max-width: 271px;
+    transform: translateY(50%);
+  }
+}
+/* The tools bar stands at the right: the card at the left of it. */
+@container above-keyboard (min-width: 660px) and (max-width: 699px) and (max-height: 240px) {
+  .page-screen[data-keyboard][data-tools] .line.surface {
+    left: var(--edge);
+    right: auto;
+  }
+}
+@container above-keyboard (min-width: 700px) and (max-height: 240px) {
+  .page-screen[data-keyboard] .line.surface {
+    right: calc(var(--frame) + var(--edge));
+    max-width: 296px;
+  }
 }
 .line button {
   color: var(--title);
@@ -3486,7 +3534,7 @@ button.count[aria-expanded='true'] {
     bottom: 23px;
   }
   /* A line in the rail stands 12px above *+ New chapter*, which a long book holds at the rail's foot (28px up, 36px tall). */
-  .page-screen:has(.contents-rail:not([data-folded]) .new-chapter) .line:not(.calm) {
+  .page-screen:not([data-keyboard]):has(.contents-rail:not([data-folded]) .new-chapter) .line:not(.calm) {
     bottom: calc(28px + 36px + 12px);
   }
   /* A long list can still scroll its last rows clear of the line. The room is out of flow, so nothing in

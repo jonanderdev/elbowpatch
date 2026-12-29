@@ -1,0 +1,77 @@
+bp:v1
+canvas:
+  backgroundEnabled: false
+  writer: 1
+---
+4c52dc5b9facf73b fr p(0,0) s(390,844) f[(53497d813df808d1,tok(color.page,#F3F3F0))] clip "Export · Exported as Markdown, above the tools bar · 390"
+  0f82ae708d42ae44 al(v,g(18:$spacing.paragraph.phone),pad(0:$spacing.none,24:$spacing.page.side.phone,0:$spacing.none,24:$spacing.page.side.phone)) p(0,64) s(390,688) f[] clip "Page"
+    2b5a2a4d8d5968b0 al(v,pad(5.5:$spacing.title.top.phone,0:$spacing.none,9.7:$spacing.title.bottom.phone,0:$spacing.none)) p(24,0) s(fill,hug:56.53) ext(342,) f[] "Title"
+      d5ace2decabc3f0b t("The second draft",Elbowpatch Title,36.9,light,align(l),lh(1.12),ls(-0.4428px)) p(0,5.5) s(fill,hug:41.33) ext(342,) f[(54790832dbe1f7a3,tok(color.title,#1F1F1F))] $typography.title.phone "Title"
+    d003da3202280fc7 t("Nobody remembers the first draft. It is written in a hurry, at the kitchen table or on the train, and it is mostly a list of things the writer hopes to say. It has the right shape in the way a coat thrown over a chair has the right shape: you can tell what it is, and you would not wear it out.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,74.53) s(fill,hug:223.2) ext(342,) f[(45cebe454cb1113c,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+    48941894d613df55 t("The second draft is where the piece begins to listen to itself. A sentence that seemed clever on Tuesday turns out to be standing in front of a better one. A paragraph that took an hour to write can go in a moment, and the page is lighter for it. Most of the work is not adding. It is noticing what was already there.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,315.73) s(fill,hug:251.1) ext(342,) f[(02466c80419bacfd,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+    df8be641ad611237 t("This is why writers keep their old pages. Not out of sentiment, or not only, but because the thing you cut on Tuesday is",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,584.83) s(fill,hug:83.7) ext(342,) f[(666d0be8392f2277,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+  7982507c5f7dd385 inst("Home mark",canvas(Components)) mid(ffa1af70188e3cc2) p(24,10) ext(44,44) "Home"
+  18014cde7e3ba1e2 al(h,x(e),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,752) s(390,92) f[] "Foot"
+    bef44ff2967675d6 inst("Tools bar · phone",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) mid(684e1b9e9e5cc26c) p(49.26,24) s(hug:324.74,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar"
+      98874cf8f0133568 al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) mref(22cd9071745b6223) p(4,13) s(hug:118.74,hug:18) f[] "Count"
+        b2f11d004d9a0016 t("1 of 4  ·  517 words",Elbowpatch Text:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) mref(61a423b6d9bee663) p(10,0) s(hug:102.74,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
+      07c9b047c7ff4510 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(122.74,13) s(hug:9,18) f[] "Separator"
+        f4b1a82955695066 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+      f54a9d9808f84602 inst("Icon button",canvas(Components)) at(state(rest)) p(131.74,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
+        override(cc013b46099186ed) slot ov[slotFollow_ff32393f]
+          670bbb234159d3ad inst(Icon/export,canvas(Components)) p(0,0) ext(20,20) mref(e1d15c8cbd113326) "Icon/export"
+      68fc5891075bb699 inst("Icon button",canvas(Components)) at(state(rest)) p(167.74,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
+        override(cc013b46099186ed) slot ov[slotFollow_141e02af]
+          4fd79b774e897a0a inst(Icon/history,canvas(Components)) p(0,0) ext(20,20) mref(fdf01f4bf5b27ac7) "Icon/history"
+      2bf3867b74bc98c2 inst("Icon button",canvas(Components)) at(state(rest)) p(203.74,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
+        override(cc013b46099186ed) slot ov[slotFollow_5ac18b80]
+          29579589cd477cbc t("Aa",Elbowpatch Text:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) mref(bf1ded5dc74bf349) p(-0.18,2) s(hug:20.36,hug:16) f[(f4e3d2a7f8a26415,tok(color.title,#1F1F1F))] "Aa"
+      1cd950c68df771d7 inst("Icon button",canvas(Components)) at(state(rest)) p(239.74,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
+        override(cc013b46099186ed) slot ov[slotFollow_ea9326c0]
+          42f6d0c258a20849 inst(Icon/moon,canvas(Components)) p(0,0) ext(20,20) mref(946cab466b6a5073) "Icon/moon"
+      24a71218c5a72d1c inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(275.74,13) s(hug:9,18) f[] "Separator"
+        3f263f3ea31c3808 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+      5e0888b545680c7a inst("Icon button",canvas(Components)) at(state(rest)) p(284.74,4) ext(36,36) mref(92be042b791958fa) "Close"
+        override(cc013b46099186ed) slot ov[slotFollow_29e48777]
+          574e169610f5b238 inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(251e0e36d00c4e1b) "Icon/close"
+  70ee80f5c95272b3 inst("Page line",canvas(Components),emb,al(h,y(c),pad(1:$stroke.width.hairline))) at(state(saved)) mid(f8b51898b000f9ec) p(16,720) s(hug:218.79,44) f[(3c02ae6fb912ad06,tok(color.surface,#FAFAF8))] st[(103fb91a51934556,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(22:$radius.line) shadow(o(0.04),y(1),blur(2),id(13cf6381e7533600)) shadow(o(0.08),y(8),blur(28),id(68dca77e46ec1976)) $shadow.lift "Page line"
+    8f19908057c02a11 al(h,y(c),g(12:$spacing.word-button),pad(10:$spacing.option,16:$spacing.edge.phone,10:$spacing.option,16:$spacing.edge.phone)) mref(3a702a8d0af8b891) p(1,2.9) s(hug:216.79,hug:38.2) f[] "Content"
+      117a14bfc4892097 t("Saved as The second draft.md.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(1.4:$font.lineHeight.note)) mref(b63b2abd26865020) p(16,10) s(hug:184.79,hug:18.2) f[(981d8aa9d522f450,tok(color.title,#1F1F1F))] "Words"
+c85cd372b03e29b7 fr p(430,0) s(390,844) f[(d2371edea89e4d6b,tok(color.page,#F3F3F0))] clip "Export · Exported as PDF, above the tools bar · 390"
+  0bd0b2d818c49ffa al(v,g(18:$spacing.paragraph.phone),pad(0:$spacing.none,24:$spacing.page.side.phone,0:$spacing.none,24:$spacing.page.side.phone)) p(0,64) s(390,688) f[] clip "Page"
+    c6877cea0e6c5545 al(v,pad(5.5:$spacing.title.top.phone,0:$spacing.none,9.7:$spacing.title.bottom.phone,0:$spacing.none)) p(24,0) s(fill,hug:56.53) ext(342,) f[] "Title"
+      2b4c1ec32bd64cf8 t("Salt on the windows",Elbowpatch Title,36.9,light,align(l),lh(1.12),ls(-0.4428px)) p(0,5.5) s(fill,hug:41.33) ext(342,) f[(db952bb248690e75,tok(color.title,#1F1F1F))] $typography.title.phone "Title"
+    d83c3260d337592a t("The windows of the chandler's shop had been salted white by the first storm of November, and Ana scraped a small square clear each morning before she unlocked the door. Through it she could see the whole of the harbour: the ferry slip, the fish market with its shutters down, and the long grey wall that kept the sea from the town.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,74.53) s(fill,hug:251.1) ext(342,) f[(45e0fc2c9b7a1f60,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+    7e5e48f8e0906a65 t("Her father had kept the shop for thirty years and never once cleaned the glass. He said the salt was a kind of curtain, and that a harbour town should not have to look at itself all day. She thought he was joking until the winter he died, when she found she could not bring herself to wash it either.",Elbowpatch Text,18,light,align(l),lh(1.55),feat(onum)) p(24,343.63) s(fill,hug:223.2) ext(342,) f[(ddee0d0c42643d1e,tok(color.text,#1F1F1F))] $typography.body.phone "Paragraph"
+  6940b738d0dfe716 inst("Home mark",canvas(Components)) mid(ffa1af70188e3cc2) p(24,10) ext(44,44) "Home"
+  cae4c5c3aa8fc582 inst("Running head control",canvas(Components),emb,al(h,y(c),g(2:$spacing.button),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,12:$spacing.word-button))) at(state(closed)) mid(6cc02336ff7111df) p(104.97,16) s(hug:167.13,32) f[] rd(9999:$radius.full) "Running head"
+    0ec64d70cbadd59c t("The harbour in winter",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),italic) mref(2667b82d229e797a) p(12,6.5) s(hug:127.13,hug:19) f[(07ec486e7d21b68d,tok(color.secondary,#676767))] "Label"
+    fd2bcbed020dba7f inst(Icon/chevron-down,canvas(Components),emb) mref(db3745226b663e98) p(141.13,6) s(20,20) f[] "Chevron"
+      1dee051918c945fc v(nodes[(0,0,0,st),(1,3.5,3.5,st),(2,7,0,st)],edges[(0,0,1,0,0,0,0),(1,1,2,0,0,0,0)]) mref(d414d5b9cf6a2128) ov[strokes] carry[strokes] p(6.5,8.5) s(7,3.5) st[(7a9acdd805b0b081,tok(color.secondary,#676767),w(1.5:$stroke.width.icon),dashcap(r))] "Glyph"
+  4de6e312be01d267 al(h,x(e),y(c),pad(0:$spacing.none,16:$spacing.edge.phone,0:$spacing.none,16:$spacing.edge.phone)) p(0,752) s(390,92) f[] "Foot"
+    2cfb8af0fe0f5d7f inst("Tools bar · phone",canvas(Components),emb,al(h,y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) mid(684e1b9e9e5cc26c) p(62.07,24) s(hug:311.93,44) f[(812467f706d3e277,tok(color.surface,#FAFAF8))] st[(e5b8daaad2c13b46,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(9999:$radius.full) shadow(o(0.04),y(1),blur(2),id(f622fd99f2c06c78)) shadow(o(0.08),y(8),blur(28),id(3dbfb0665638571f)) $shadow.lift "Tools bar"
+      a376fdfe364bbea6 al(h,y(c),pad(0:$spacing.none,6:$spacing.tools,0:$spacing.none,10:$spacing.count)) mref(22cd9071745b6223) p(4,13) s(hug:105.93,hug:18) f[] "Count"
+        6a4bbf58325e46f2 t("17 of 48  ·  9.420",Elbowpatch Text:$font.family.text,12:$font.size.count.phone,r:$font.weight.regular,align(l),lh(auto,1.5),feat(lnum,tnum)) mref(61a423b6d9bee663) ov[textData] p(10,0) s(hug:89.93,hug:18) f[(e8b5e5acb4aa38d2,tok(color.secondary,#676767))] "Count"
+      9902fd7de3fc0d8b inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(25f3b9f2d555f5d8) p(109.93,13) s(hug:9,18) f[] "Separator"
+        ab6244b7d6001318 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+      d7196140c94ff3f1 inst("Icon button",canvas(Components)) at(state(rest)) p(118.93,4) ext(36,36) mref(e8b3e80efc33278f) "Export"
+        override(cc013b46099186ed) slot ov[slotFollow_ff32393f]
+          851e2b97e361836e inst(Icon/export,canvas(Components)) p(0,0) ext(20,20) mref(e1d15c8cbd113326) "Icon/export"
+      e102d2c03bc58246 inst("Icon button",canvas(Components)) at(state(rest)) p(154.93,4) ext(36,36) mref(44f0ff3144fab821) "Time Machine"
+        override(cc013b46099186ed) slot ov[slotFollow_141e02af]
+          a0c3c4176fe09a45 inst(Icon/history,canvas(Components)) p(0,0) ext(20,20) mref(fdf01f4bf5b27ac7) "Icon/history"
+      90389e3248477fb5 inst("Icon button",canvas(Components)) at(state(rest)) p(190.93,4) ext(36,36) mref(b66e35871854bc0d) "Text settings"
+        override(cc013b46099186ed) slot ov[slotFollow_5ac18b80]
+          cdc1ef55eaa41fcb t("Aa",Elbowpatch Text:$font.family.text,16:$font.size.aa,r:$font.weight.regular,align(l),lh(1:$font.lineHeight.single)) mref(bf1ded5dc74bf349) p(-0.18,2) s(hug:20.36,hug:16) f[(f4e3d2a7f8a26415,tok(color.title,#1F1F1F))] "Aa"
+      710589f15969a00d inst("Icon button",canvas(Components)) at(state(rest)) p(226.93,4) ext(36,36) mref(f2a995f051fdfc9f) "Paper or night"
+        override(cc013b46099186ed) slot ov[slotFollow_ea9326c0]
+          e01b4bc6cf563cd1 inst(Icon/moon,canvas(Components)) p(0,0) ext(20,20) mref(946cab466b6a5073) "Icon/moon"
+      1e4b09e3429698f1 inst("Bar separator",canvas(Components),emb,al(h,x(c),y(c),pad(0:$spacing.none,4:$spacing.bar,0:$spacing.none,4:$spacing.bar))) ov[parentData] mref(19d5f5728ef71ea9) p(262.93,13) s(hug:9,18) f[] "Separator"
+        2b60826686899793 r mref(9f8415eefa0ef094) p(4,0) s(1,18) f[(e0742c44b77acae0,tok(color.hairline,#E2E2DE))] "Line"
+      24f8574faea679aa inst("Icon button",canvas(Components)) at(state(rest)) p(271.93,4) ext(36,36) mref(92be042b791958fa) "Close"
+        override(cc013b46099186ed) slot ov[slotFollow_29e48777]
+          cd145423bc9d2fac inst(Icon/close,canvas(Components)) p(0,0) ext(20,20) mref(251e0e36d00c4e1b) "Icon/close"
+  a484c3e191cbb583 inst("Page line",canvas(Components),emb,al(h,y(c),pad(1:$stroke.width.hairline))) at(state(saved)) mid(f8b51898b000f9ec) p(16,720) s(hug:253.35,44) f[(3c02ae6fb912ad06,tok(color.surface,#FAFAF8))] st[(103fb91a51934556,tok(color.hairline,#E2E2DE),w(1:$stroke.width.hairline),pos(i))] rd(22:$radius.line) shadow(o(0.04),y(1),blur(2),id(13cf6381e7533600)) shadow(o(0.08),y(8),blur(28),id(68dca77e46ec1976)) $shadow.lift "Page line"
+    cb681e86f50a64dc al(h,y(c),g(12:$spacing.word-button),pad(10:$spacing.option,16:$spacing.edge.phone,10:$spacing.option,16:$spacing.edge.phone)) mref(3a702a8d0af8b891) p(1,2.9) s(hug:251.35,hug:38.2) f[] "Content"
+      93870351d30ec27d t("Saved as The harbour in winter.pdf.",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(1.4:$font.lineHeight.note)) mref(b63b2abd26865020) ov[textData] p(16,10) s(hug:219.35,hug:18.2) f[(981d8aa9d522f450,tok(color.title,#1F1F1F))] "Words"
+bp:end

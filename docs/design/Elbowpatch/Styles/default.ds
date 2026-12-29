@@ -227,7 +227,7 @@ spacing.days.row.y: 9
 
 // A choice in a sheet (the export sheet's Markdown and PDF): its corners.
 radius.option: 12
-// A choice's top and bottom.
+// A 10px space: a choice's top and bottom in the export sheet, the top and bottom of the card at the page's foot, the moment bar's bottom when nothing is earlier, between a phone library's two icons, before the sidebar's toggle in the desktop's head, and the top and bottom of the earlier library's Foot line on a phone.
 spacing.option: 10
 // Between a choice's word and its line.
 spacing.option.gap: 3
@@ -236,7 +236,7 @@ spacing.launch: 33
 
 // A piece's title in a library row on a phone: 1.12 × the phone's body.
 font.size.piece.phone: 20.16
-// A piece's title in a library row on desktop.
+// A name at 1.12 × the 19px body around the page: a row's name in Settings on desktop, and the open piece's name under it in the library, on a phone too. The earlier library's desktop rows used it first.
 font.size.piece.desktop: 21.28
 // The two lines from where you stopped, in the Continue card on a phone.
 font.size.excerpt.phone: 16
@@ -275,11 +275,11 @@ spacing.menu: 12
 spacing.menu.mark: 9
 // A tooltip's top and bottom.
 spacing.tooltip: 7
-// Between a start object's title and its mark.
+// Above the moment bar's line when the bar has no tape (nothing earlier, or an error, which has Try again under it), and under a printed title page's title. The earlier library's objects used it too.
 spacing.start: 14
-// The large § in an empty library.
+// The large § in the earlier library, when it was empty; in Explorations only.
 font.size.mark.large: 96
-// A start object's dashes: 4 drawn, 3 left.
+// The dashes of the objects that started a piece in the earlier library: 4 drawn, 3 left. Nothing uses it now.
 stroke.dash: 4
 
 // A line at the foot that wraps to two lines on a phone: its corners stay a 44px bar's.
@@ -368,7 +368,7 @@ color.cover.title { $default: #ecece8, theme.night: #e6e6e3 }
 // A sheet of paper in the library: an essay's pages, the open book's pages, a closed book's page block.
 color.sheet { $default: #fdfdfb, theme.night: #252524 }
 // A sheet's 1px edge.
-color.sheet.edge { $default: #e3e3dd, theme.night: #3b3b39 }
+color.sheet.edge { $default: #e3e3dd, theme.night: #3b3b39 }      // also the margin line on an open journal's pages
 // The far end of an essay's fade on its sheet: the sheet's colour, fully clear.
 color.sheet.clear { $default: #fdfdfb00, theme.night: #25252400 }
 // Everything but the held piece, while its menu is open on a phone: the page colour at 66% over it.
@@ -465,3 +465,9 @@ color.page.clear { $default: #f3f3f000, theme.night: #0e0e0e00 }
 
 // The outer corners of the open journal's pages: its board's 14px less the 7px edge, so the edge doesn't thin round the bend.
 radius.page.journal: 7
+
+// The title on a piece held on a phone: the whole piece grows by a twentieth, its title with it (1.05 × 15).
+font.size.cover.held: 15.75
+
+// The path in the desktop's head: a name that takes two or three lines has them 20px apart (15 × 1.3333).
+font.lineHeight.path: 1.3333

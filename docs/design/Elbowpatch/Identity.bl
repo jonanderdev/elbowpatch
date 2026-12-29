@@ -2,7 +2,6 @@ bp:v1
 canvas:
   backgroundEnabled: false
   writer: 1
-  gen: 1798243030762
 ---
 7df2e238057f1d75 al(v) p(0,0) s(1440,hug:4719.4) f[(2b30d679d3e6c61a,tok(color.page,#F3F3F0))] "Identity"
   7e8ea87ca17cfe45 al(v,g(8:$spacing.path),pad(64:$spacing.page.top)) p(0,0) s(fill,hug:231.8) ext(1440,) f[] "Name"
@@ -245,7 +244,7 @@ canvas:
         44c0912be35049eb t("Title page",Elbowpatch Text:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) ov[textData] p(0,0) s(hug:70.35,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
         82a3a762591ff48f t("Literata Light 300 · 3 × the body: 54 on a phone, 48 on desktop",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) ov[textData] p(0,30) s(fill,hug:38) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
       89939be6b5a47a5d al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:80) ext(1008,) f[] "Sample"
-        54540e90d939436a t("The Long Winter",Elbowpatch Title:$font.family.title,54:$font.size.title-page.phone,light:$font.weight.title,align(l),lh(auto,1.48)) p(0,0) s(hug:401.55,hug:80) f[(6617c217fc847881,tok(color.title,#1F1F1F))] "Text 2"
+        54540e90d939436a t("The Long Winter",Elbowpatch Title:$font.family.title,54:$font.size.title-page.phone,light:$font.weight.title,align(l),lh(auto,1.48),ls(-0.648px:$font.letterSpacing.title)) p(0,0) s(hug:392.48,hug:80) f[(6617c217fc847881,tok(color.title,#1F1F1F))] "Text 2"
     f90744aef6219e8f inst("Type row",canvas(Components),emb,al(h,g(24:$spacing.page.side.phone))) mid(2a7ade3c037abeff) p(64,358) s(1312,hug:68) f[] "Subtitle"
       67042c31d71bb8d2 al(v,g(8:$spacing.path)) mref(02d3317619727b87) p(0,0) s(280,hug:68) f[] "Meta"
         8f2f0ec5b351be70 t("Subtitle",Elbowpatch Text:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) ov[textData] p(0,0) s(hug:56.23,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
@@ -339,13 +338,13 @@ canvas:
         d9b06b0da530aa8a t("Title on a cover",Elbowpatch Text:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) ov[textData] p(0,0) s(hug:108.98,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
         415fcc3858acd896 t("Literata Light 300 · 15, and 19 in a view of one kind on desktop · 5 lines at most",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) ov[textData] p(0,30) s(fill,hug:38) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
       355f4ecbf7368df3 al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:21.29) ext(1008,) f[] "Sample"
-        1323ee4d3507b803 t("A year of small rooms",Elbowpatch Title:$font.family.title,19:$font.size.cover.large,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title)) p(0,0) s(hug:183.09,hug:21.29) f[(578a9e378ccf99e8,tok(color.title,#1F1F1F))] "Sample text"
+        1323ee4d3507b803 t("A year of small rooms",Elbowpatch Title:$font.family.title,19:$font.size.cover.large,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.228px:$font.letterSpacing.title)) p(0,0) s(hug:178.3,hug:21.29) f[(578a9e378ccf99e8,tok(color.title,#1F1F1F))] "Sample text"
     ef671195bfb7f6dd inst("Type row",canvas(Components),emb,al(h,g(24:$spacing.page.side.phone))) ov[layoutBehavior] mid(2a7ade3c037abeff) p(64,1995.6) s(fill,hug:68) ext(1312,) f[] "The open piece"
       98be0f02442642e6 al(v,g(8:$spacing.path)) mref(02d3317619727b87) p(0,0) s(280,hug:68) f[] "Meta"
         4e10f58986c9d3cb t("The open piece",Elbowpatch Text:$font.family.text,15:$font.size.label,r:$font.weight.regular,align(l),lh(auto,1.47)) mref(70216a34cabbf481) ov[textData] p(0,0) s(hug:104.85,hug:22) f[(909a6b25baa0ba07,tok(color.title,#1F1F1F))] "Name"
         28e7f3d6d3cb9bc8 t("Literata Light 300 · the chapter, day or essay on the open pages",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46)) mref(d6c301344db03ec9) ov[textData] p(0,30) s(fill,hug:38) ext(280,) f[(a08b11b287146b67,tok(color.secondary,#676767))] "Spec"
       91ab4b1cca532cc4 al(v) slot mref(07bd08d7fe6f34c0) p(304,0) s(fill,hug:26.82) ext(1008,) f[] "Sample"
-        77b98d3e8a310801 t("Salt on the windows",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title)) p(0,0) s(hug:214.87,hug:26.82) f[(a871698f3ed31002,tok(color.title,#1F1F1F))] "Sample text"
+        77b98d3e8a310801 t("Salt on the windows",Elbowpatch Title:$font.family.title,23.94:$font.size.open.title,light:$font.weight.title,align(l),lh(1.12:$font.lineHeight.title),ls(-0.2873px:$font.letterSpacing.title)) p(0,0) s(hug:209.41,hug:26.82) f[(a871698f3ed31002,tok(color.title,#1F1F1F))] "Sample text"
   f2e44ce77521963d al(v,g(36:$spacing.page.side.desktop),pad(64:$spacing.page.top)) p(0,4400.4) s(fill,hug:319) ext(1440,) f[] "Marks"
     5062d9c3e26eb75a t("Marks",Elbowpatch Text:$font.family.text,13:$font.size.small,r:$font.weight.regular,align(l),lh(auto,1.46),italic) p(64,64) s(hug:37.8,hug:19) f[(a4610df22917affa,tok(color.secondary,#676767))] "Heading"
     fac315a96da70d29 al(h,y(c),g(64:$spacing.page.top)) p(64,119) s(fill,hug:80) ext(1312,) f[] "Row"
