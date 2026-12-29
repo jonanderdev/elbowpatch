@@ -368,7 +368,7 @@ color.cover.title { $default: #ecece8, theme.night: #e6e6e3 }
 // A sheet of paper in the library: an essay's pages, the open book's pages, a closed book's page block.
 color.sheet { $default: #fdfdfb, theme.night: #252524 }
 // A sheet's 1px edge.
-color.sheet.edge { $default: #e3e3dd, theme.night: #3b3b39 }
+color.sheet.edge { $default: #e3e3dd, theme.night: #3b3b39 }      // also the margin line on an open journal's pages
 // The far end of an essay's fade on its sheet: the sheet's colour, fully clear.
 color.sheet.clear { $default: #fdfdfb00, theme.night: #25252400 }
 // Everything but the held piece, while its menu is open on a phone: the page colour at 66% over it.
