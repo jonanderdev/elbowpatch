@@ -2,14 +2,12 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { caretToEnd, library, pieceNamed, saved, write } from './helpers'
 import { seedBook, seedEssay } from './seeded'
 
-// The known ways to lose words (docs/decisions/0010, Known limits), on the built app, by their numbers in
-// src/ui/app/lateSaves.test.ts. All are fixed, and are ordinary tests of what docs/decisions/0020 says.
+// The ways words could be lost before docs/decisions/0020, on the built app, by their numbers in
+// src/ui/app/lateSaves.test.ts. Each is an ordinary test of what that record says.
 //
 // A save hangs before its transaction starts: the connection has dropped, and opening the database again takes for
 // ever. The window waits for that with everything it asks after, its next tries too. `alone`: the browser also says the
 // connection is gone, so what is asked after the save goes through another, and only the save hangs.
-
-test.skip(({ browserName }) => browserName !== 'chromium', 'the connection is dropped by hand, and tried in Chromium alone')
 
 const START = 'Salt on the windows.'
 
@@ -137,6 +135,15 @@ async function firstWindow(page: Page, kind: 'essay' | 'book' = 'essay'): Promis
  */
 async function secondWindow(context: BrowserContext, finds: string, words: string): Promise<Page> {
   const page = await context.newPage()
+  // The browser tells the first that it lost the piece, and answers this one's question of which pages are still open, in
+  // no fixed order. Here the first hears it first. The other order, as with one asleep, is in windows.spec.ts.
+  await page.addInitScript(() => {
+    const { query } = LockManager.prototype
+    LockManager.prototype.query = async function () {
+      await new Promise((heard) => setTimeout(heard, 500))
+      return query.call(this)
+    }
+  })
   await page.goto('./#/p/book')
   await page.getByRole('button', { name: 'Write here' }).click()
   await toWrite(page)

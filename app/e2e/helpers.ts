@@ -15,18 +15,33 @@ export function savedName(download: Download): string {
   return webkit && process.platform === 'linux' ? name.replaceAll('_', ' ') : name
 }
 
-/** Puts the caret at the end of the text. (End scrolls instead on macOS WebKit.) */
+/**
+ * Puts the caret at the end of the text, and waits until it stays there: just given the focus, the editor puts its own
+ * caret back a moment later, over one it has not heard of. (End scrolls instead on macOS WebKit.)
+ */
 export async function caretToEnd(page: Page): Promise<void> {
   await page.locator('.body').focus()
-  await page.evaluate(() => {
-    const body = document.querySelector('.body')!
-    const range = document.createRange()
-    range.selectNodeContents(body.lastElementChild!)
-    range.collapse(false)
-    const s = getSelection()!
-    s.removeAllRanges()
-    s.addRange(range)
-  })
+  await expect(async () => {
+    const stays = await page.evaluate(async () => {
+      const body = document.querySelector('.body')!
+      const range = document.createRange()
+      range.selectNodeContents(body.lastElementChild!)
+      range.collapse(false)
+      const s = getSelection()!
+      s.removeAllRanges()
+      s.addRange(range)
+      // Reported at once, so the editor reads it now.
+      document.dispatchEvent(new Event('selectionchange'))
+      await new Promise((done) => setTimeout(done, 60))
+      const now = getSelection()!
+      if (!now.focusNode || !body.contains(now.focusNode)) return false
+      const after = document.createRange()
+      after.setStart(now.focusNode, now.focusOffset)
+      after.setEnd(body, body.childNodes.length)
+      return after.toString() === ''
+    })
+    expect(stays).toBe(true)
+  }).toPass({ timeout: 5000, intervals: [0] })
 }
 
 /** Waits until the words are in a stored working copy: the save landed, however busy the machine is. */
