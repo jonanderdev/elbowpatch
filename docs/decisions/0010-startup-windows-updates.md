@@ -58,7 +58,7 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - **A page that lost the piece** starts no new save. Its last words are put aside and it lets go of them, so the window that writes settles them, as its text or a kept moment, though that page stays open (0020).
 
 ### Known limits
-*Rewritten 2026-12-29.* The ways to lose words listed here before are closed by 0020. This is what is left. Only the last group can lose words from the text; the one before it can lose a name or a subtitle.
+*Rewritten 2026-12-29.* The ways to lose words listed here before are closed by 0020. This is what is left. Only the last two groups can lose words from the text; the one before them can lose a name or a subtitle.
 
 **Two windows**
 - **A window that is asleep does not know it lost the piece,** so the words it had put aside wait until it wakes or closes. Until then the window that writes cannot bring back, split, rejoin or remove that chapter, and nothing says why.
@@ -85,6 +85,9 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - **A name typed back can give way to the later try.** Its save gets stuck, the page is left, and the earlier name is typed again. If the stuck save then lands, the piece has the later name, as with words above.
 - **With `localStorage` full,** a name put aside and not stored can come back at the next launch, if a newer one was given, then the piece's earlier name was given back, and the window died there.
 - **A subtitle typed on the page of a first chapter that has since left the book** is not kept, if the book was given another subtitle meanwhile. The book's stays.
+
+**A window still on an earlier version**
+- **Its stuck save still writes without comparing.** A window left open on a version from before the update stores what it holds over whatever is there. If such a save lands late, it goes over words the new version stored since, and those are lost unless a moment of them was taken. *Restart* reloads the other windows that know of the update, so it takes one that does not.
 
 **What nothing can store**
 - A crash before the last words are put aside, about a second after a pause and at most 5 seconds into steady typing; a browser that clears its storage; or a device that refuses both the database and `localStorage` until the tab closes: those words are lost.

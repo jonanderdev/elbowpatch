@@ -71,11 +71,12 @@ function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
 
 /**
  * An entry from the version before does not say what it was written from. The newer of the two stays the text, by
- * date, as that version had it, and now the other is kept as a moment.
+ * date, as that version had it, and now the other is kept as a moment. The date decides its name too: one no newer
+ * than what is stored was overtaken by a later save, and gives no name, as that version gave none.
  */
 async function storeFromBefore(deps: Deps, u: Unsaved, save: Pick<PageSave, 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>): Promise<PageSaved> {
   const piece = await storedPiece(deps, u.pieceId)
   const { working } = await storedSection(deps, u.pieceId, piece ? sectionIn(piece, u.piece, u.sectionId) : u.sectionId)
   const newer = !working || working.updatedAt < u.at
-  return savePage(deps, { ...save, from: [], open: () => newer })
+  return savePage(deps, { ...save, ...(newer ? {} : { name: () => undefined }), from: [], open: () => newer })
 }
