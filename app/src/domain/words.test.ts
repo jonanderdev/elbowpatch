@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pieceAsMarkdown } from './export'
 import type { Piece } from './model'
-import { countLine, countSaid, dayShort, dayTitle, number, ordinal, pageLine, words } from './words'
+import { countLine, countSaid, dayShort, dayTitle, dayYear, number, ordinal, pageLine, words } from './words'
 
 describe('the count, where a number is not known', () => {
   it('says as much as is known, and nothing that is not', () => {
@@ -37,6 +37,15 @@ describe('words', () => {
   it('names journal days', () => {
     expect(dayTitle('2026-10-26')).toBe('Monday 26 October')
     expect(dayTitle('2026-10-26', true)).toBe('Monday 26 October 2026')
+  })
+
+  it('gives a journal day its year only when it is not this one', () => {
+    const newYearsEve = new Date(2026, 11, 31, 23, 59).getTime()
+    expect(dayYear('2026-01-01', newYearsEve)).toBeUndefined()
+    expect(dayYear('2025-10-26', newYearsEve)).toBe('2025')
+    // The year turns at midnight where the writer is.
+    expect(dayYear('2026-12-31', new Date(2027, 0, 1, 0, 0).getTime())).toBe('2026')
+    expect(dayYear('2027-01-01', new Date(2027, 0, 1, 0, 0).getTime())).toBeUndefined()
   })
 
   it('gives ordinals', () => {
