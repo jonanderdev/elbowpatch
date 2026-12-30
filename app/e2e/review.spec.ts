@@ -116,35 +116,43 @@ test('words already stored never leave a "Can\'t save" line behind', async ({ pa
   await newEssay(page, 'Stored')
   await page.keyboard.type('All stored.')
   await saved(page, 'All stored.')
-  // A journal entry for words that did reach the database (the save committed as the page unloaded).
+  // Words put aside that did reach the database (the save committed as the page unloaded), as the version before left them.
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith('elbowpatch.unsaved.'))
     if (key) localStorage.removeItem(key)
   })
-  const sectionId = await page.evaluate(
+  const { sectionId, piece } = await page.evaluate(
     () =>
-      new Promise<string>((done) => {
+      new Promise<{ sectionId: string; piece: { id: string } }>((done) => {
         const open = indexedDB.open('elbowpatch')
         open.onsuccess = () => {
-          const all = open.result.transaction('working').objectStore('working').getAll()
-          all.onsuccess = () => done((all.result as { sectionId: string }[])[0]!.sectionId)
+          const tx = open.result.transaction(['working', 'pieces'])
+          const all = tx.objectStore('working').getAll()
+          const pieces = tx.objectStore('pieces').getAll()
+          tx.oncomplete = () => {
+            const { sectionId, pieceId } = (all.result as { sectionId: string; pieceId: string }[])[0]!
+            done({ sectionId, piece: (pieces.result as { id: string }[]).find((p) => p.id === pieceId)! })
+          }
         }
       }),
   )
-  await page.evaluate((sectionId) => {
-    localStorage.setItem(
-      `elbowpatch.unsaved.${sectionId}`,
-      JSON.stringify({
-        piece: { id: 'p', kind: 'essay', sections: [] },
-        pieceId: 'p',
-        sectionId,
-        name: 'Stored.md',
-        markdown: 'All stored.',
-        title: null,
-        at: Date.now(),
-      }),
-    )
-  }, sectionId)
+  await page.evaluate(
+    ({ sectionId, piece }) => {
+      localStorage.setItem(
+        `elbowpatch.unsaved.${sectionId}`,
+        JSON.stringify({
+          piece,
+          pieceId: piece.id,
+          sectionId,
+          name: 'Stored.md',
+          markdown: 'All stored.',
+          title: null,
+          at: Date.now(),
+        }),
+      )
+    },
+    { sectionId, piece },
+  )
   await page.reload()
   await page.goto('./#/')
   await expect(page.locator('.library')).toBeVisible()

@@ -61,6 +61,12 @@ export function dayTitle(isoDay: string, withYear = false): string {
   return `${DAYS[date.getDay()]} ${d} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`
 }
 
+/** "2025": the year a journal day's title carries on desktop, when it is not this one. Shown beside the title, never part of it. */
+export function dayYear(isoDay: string, now: number): string | undefined {
+  const year = isoDay.slice(0, 4)
+  return year === String(new Date(now).getFullYear()) ? undefined : year
+}
+
 /** "Monday 26": a day under its month, in the rail. */
 export function dayInMonth(isoDay: string): string {
   return dayTitle(isoDay).split(' ').slice(0, 2).join(' ')

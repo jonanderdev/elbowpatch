@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { pieceAsMarkdown } from '../../domain/export'
 import type { Piece } from '../../domain/model'
 import { type Deps, openPiece } from '../../domain/pieces'
-import { download } from '../files/download'
+import type { download } from '../files/download'
 import { named, names, useKeptNames } from '../stores/names'
 import { unsaved } from '../stores/unsaved'
 import { settledWithin } from './settled'
@@ -22,15 +22,13 @@ export function useNames(o: {
   /** Not while the app starts, which stores the last session's names itself, after its words. */
   ready: boolean
   pieces: Piece[]
-  /** The open page saved, and closing ones done. */
-  saveFirst(): Promise<unknown>
   /** Reads the library again. */
   refresh(): Promise<void>
 }): {
   pieces: Piece[]
   rename(piece: Piece, title: string): void
   /** Downloads each piece whose new name could not be stored, under that name. */
-  saveCopies(): Promise<void>
+  saveCopies(hand: typeof download): Promise<void>
 } {
   const now = useRef(o)
   now.current = o
@@ -41,9 +39,7 @@ export function useNames(o: {
   const store = useCallback((): Promise<void> => {
     last.current = last.current.then(async () => {
       for (const name of names.all()) {
-        const { deps, saveFirst, refresh } = now.current
-        // A save under way may carry an older title: it lands first.
-        await saveFirst().catch(() => {})
+        const { deps, refresh } = now.current
         const storing = storeName(deps, name)
         void settledWithin(storing, SAID_AFTER).then((done) => done || names.failed(name))
         if (await storing) await refresh().catch(() => {})
@@ -80,15 +76,15 @@ export function useNames(o: {
     rename(piece, title) {
       names.keep(piece, title)
       // A title typed on its page and not stored yet is an older one.
-      unsaved.renamed(piece)
+      void unsaved.renamed(piece)
       void store()
     },
-    async saveCopies() {
+    async saveCopies(hand) {
       for (const name of names.all().filter((k) => k.failed && !k.copied)) {
         const found = await openPiece(o.deps, name.piece.id).catch(() => undefined)
         if (!found) continue
-        const file = pieceAsMarkdown(named(found.piece), found.sections)
-        download(file.name, file.text)
+        const file = pieceAsMarkdown(named(found.piece), found.sections, unsaved.allIn(found))
+        hand(file.name, file.text)
         names.copied(name)
       }
     },

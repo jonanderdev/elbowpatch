@@ -7,7 +7,10 @@ import { current, type Deps, history, latest, momentIn, openingWords, outlineAt,
 import type { Tx } from './ports'
 import { dayTitle } from './words'
 
-/** One tick on the tape: a point where the section differs from the tick before it, in its text or its title. */
+/**
+ * One tick on the tape: a point where the section differs from the tick before it, in its text or its title; or, on the
+ * section that carries the title page, a kept moment under another name or subtitle, and what follows it (0020).
+ */
 export interface Moment {
   /** When the section first stood like this. */
   at: number
@@ -54,7 +57,11 @@ export function momentsOf(deps: Pick<Deps, 'store'>, pieceId: string, sectionId:
   })
 }
 
-/** The moments on the chains as stored: each time the versions or an outline listing the section changed, folded. */
+/**
+ * The moments on the chains as stored: each time the versions or an outline listing the section changed, folded.
+ * A kept moment is not folded into one whose title page read differently: on the section that carries the title page,
+ * a moment kept under another name or subtitle stands by itself, and so does what follows it (0020).
+ */
 function walk(kind: Kind, versions: { createdAt: number; content: string; kept?: boolean }[], outlines: Outline[], sectionId: string): Moment[] {
   const listing = outlines.filter((o) => titleIn(kind, o, sectionId) !== undefined)
   const times = [...new Set([...versions.map((v) => v.createdAt), ...listing.map((o) => o.createdAt)])].sort((a, b) => a - b)
@@ -63,6 +70,8 @@ function walk(kind: Kind, versions: { createdAt: number; content: string; kept?:
   let content = ''
   // Thinning can take the outline a section first stood in: until one lists it, the first that does gives its title.
   let title = listing[0] ? (titleIn(kind, listing[0], sectionId) ?? '') : ''
+  /** What the title page read at the last moment told apart, where this section carries it. */
+  let pageThen = ''
   for (const at of times) {
     let kept = false
     for (; next < versions.length && versions[next]!.createdAt <= at; next++) {
@@ -71,9 +80,15 @@ function walk(kind: Kind, versions: { createdAt: number; content: string; kept?:
     }
     const outline = outlineAt(outlines, at)
     title = (outline && titleIn(kind, outline, sectionId)) ?? title
+    // Where another section carries the title page for a moment, this one's is taken as it was: nothing of it changed.
+    const page = kind !== 'essay' && outline?.sections[0]?.sectionId === sectionId ? JSON.stringify([outline.title, outline.subtitle ?? '']) : pageThen
     const last = moments.at(-1)
-    if (last?.content === content && last.title === title) last.kept ||= kept
-    else moments.push({ at, content, title, kept })
+    const sameTitlePage = page === pageThen || (!kept && !last?.kept)
+    if (last?.content === content && last.title === title && sameTitlePage) last.kept ||= kept
+    else {
+      moments.push({ at, content, title, kept })
+      pageThen = page
+    }
   }
   return moments
 }
@@ -287,8 +302,6 @@ export interface BringBack {
    * book then. Left out, or where the book then did not list it, the time of the moment decides.
    */
   listedAt?: number
-  /** Words held for this section outside the database (the unsaved journal), if any. */
-  kept?: { at: number; content: string }
   /** Whether this window still writes the piece. Asked inside the transaction, before anything is written. */
   writes(): boolean
 }
@@ -304,7 +317,7 @@ export interface BroughtBack {
   changed: boolean
 }
 
-export type Refusal = 'not-writing' | 'left' | 'gone' | 'unstored'
+export type Refusal = 'not-writing' | 'left' | 'gone'
 
 /** A bring back that did not run, with nothing written. */
 export class BringBackRefused extends Error {
@@ -360,13 +373,13 @@ function withChapterBack(sections: OutlineSection[], back: OutlineSection, befor
  * chapter does (0005), so the outline in force at any earlier moment is still the one that was.
  *
  * Refused, with nothing written: when this window no longer writes the piece, when the section is not in the
- * piece (and is no chapter of a book removed since), when the moment has gone (thinning in another window took
- * it, so what the writer saw is not what is stored), and when words held for the section outside the database are
- * newer than what is stored, which a brought-back text stamped later would shut out.
+ * piece (and is no chapter of a book removed since), and when the moment has gone (thinning in another window took
+ * it, so what the writer saw is not what is stored). Words put aside for the section are settled before this is
+ * asked, and stop it while they cannot be (app/bringBack.ts).
  */
 export function bringBack(deps: Deps, pieceId: string, request: BringBack): Promise<BroughtBack> {
   return deps.store.transaction(async (tx) => {
-    const { sectionId, at, content, kept } = request
+    const { sectionId, at, content } = request
     if (!request.writes()) throw new BringBackRefused('not-writing')
     const found = await tx.piece(pieceId)
     if (!found) throw new BringBackRefused('left')
@@ -381,7 +394,6 @@ export function bringBack(deps: Deps, pieceId: string, request: BringBack): Prom
     // A section that already holds the text has nothing to bring back; so does a chapter removed since, but for its place in the book.
     if (!textChanged && inBook) return { piece: found, sectionId, content, updatedAt: now.updatedAt, changed: false }
     if (textChanged && then?.content !== content) throw new BringBackRefused('gone')
-    if (textChanged && kept && kept.at > now.updatedAt && kept.content !== now.content) throw new BringBackRefused('unstored')
 
     // A section with versions and no working copy: its text is its latest version, which the moment below needs to hold.
     const head = latest(await tx.versionsOf(sectionId))

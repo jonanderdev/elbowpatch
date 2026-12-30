@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Piece } from '../../domain/model'
-import { type Deps, storedChapters, storedPiece, withOpenSection } from '../../domain/pieces'
+import { type Deps, sectionIn, storedChapters, storedPiece, withOpenSection } from '../../domain/pieces'
 
 export interface LiveOutline {
   /** The piece as last stored (its chapters, their titles and their page counts), with the open chapter if it is not stored yet. */
@@ -44,5 +44,6 @@ export function useOutline(deps: Deps, piece: Piece, sectionId: string, counted:
       alive = false
     }
   }, [deps, piece.id, piece.kind, last])
-  return { outline: withOpenSection(last, piece, sectionId), chapters, stored, reread }
+  // A day the journal has got under another id since the page opened is listed once, as stored (0020).
+  return { outline: withOpenSection(last, piece, sectionIn(last, piece, sectionId)), chapters, stored, reread }
 }

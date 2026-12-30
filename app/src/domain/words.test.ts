@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pieceAsMarkdown } from './export'
 import type { Piece } from './model'
-import { countLine, countSaid, dayShort, dayTitle, number, ordinal, pageLine, words } from './words'
+import { countLine, countSaid, dayShort, dayTitle, dayYear, number, ordinal, pageLine, words } from './words'
 
 describe('the count, where a number is not known', () => {
   it('says as much as is known, and nothing that is not', () => {
@@ -39,6 +39,15 @@ describe('words', () => {
     expect(dayTitle('2026-10-26', true)).toBe('Monday 26 October 2026')
   })
 
+  it('gives a journal day its year only when it is not this one', () => {
+    const newYearsEve = new Date(2026, 11, 31, 23, 59).getTime()
+    expect(dayYear('2026-01-01', newYearsEve)).toBeUndefined()
+    expect(dayYear('2025-10-26', newYearsEve)).toBe('2025')
+    // The year turns at midnight where the writer is.
+    expect(dayYear('2026-12-31', new Date(2027, 0, 1, 0, 0).getTime())).toBe('2026')
+    expect(dayYear('2027-01-01', new Date(2027, 0, 1, 0, 0).getTime())).toBeUndefined()
+  })
+
   it('gives ordinals', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 27, 31].map((d) => d + ordinal(d))).toEqual([
       '1st',
@@ -60,7 +69,7 @@ describe('one piece as markdown', () => {
   const base: Piece = { id: 'p', kind: 'essay', lang: 'en', createdAt: 0, updatedAt: 0, title: 'The second draft', sections: [], outlineId: null }
 
   it('writes an essay under its title', () => {
-    expect(pieceAsMarkdown(base, [{ sectionId: 's', title: '', content: 'One.\n\nTwo.' }])).toEqual({
+    expect(pieceAsMarkdown(base, [{ sectionId: 's', title: '', content: 'One.\n\nTwo.' }], true)).toEqual({
       name: 'The second draft.md',
       text: '# The second draft\n\nOne.\n\nTwo.\n',
     })
@@ -68,7 +77,9 @@ describe('one piece as markdown', () => {
 
   it('writes a journal under its title, each day a heading that carries the year', () => {
     const journal = { ...base, kind: 'journal' as const, title: 'Journal' }
-    expect(pieceAsMarkdown(journal, [{ sectionId: 's', title: '2026-10-26', content: 'Rain.' }]).text).toBe('# Journal\n\n## Monday 26 October 2026\n\nRain.\n')
+    expect(pieceAsMarkdown(journal, [{ sectionId: 's', title: '2026-10-26', content: 'Rain.' }], true).text).toBe(
+      '# Journal\n\n## Monday 26 October 2026\n\nRain.\n',
+    )
   })
 
   it('writes a book under its title and subtitle, a heading per chapter', () => {
@@ -77,21 +88,21 @@ describe('one piece as markdown', () => {
       { sectionId: 'a', title: 'One', content: 'The ferry.' },
       { sectionId: 'b', title: '', content: 'Salt.' },
     ]
-    expect(pieceAsMarkdown(book, sections).text).toBe('# The Long Winter\n\n*A year on the island*\n\n## One\n\nThe ferry.\n\n## Untitled\n\nSalt.\n')
+    expect(pieceAsMarkdown(book, sections, true).text).toBe('# The Long Winter\n\n*A year on the island*\n\n## One\n\nThe ferry.\n\n## Untitled\n\nSalt.\n')
   })
 
   it('leaves the subtitle line out when there is none, and keeps an empty book titled', () => {
     const book = { ...base, kind: 'book' as const, title: 'Quiet', subtitle: '  ' }
-    expect(pieceAsMarkdown(book, []).text).toBe('# Quiet\n')
+    expect(pieceAsMarkdown(book, [], true).text).toBe('# Quiet\n')
   })
 
   it('escapes what would end a subtitle early', () => {
     const book = { ...base, kind: 'book' as const, title: 'T', subtitle: 'A *star* and_a\\slash' }
-    expect(pieceAsMarkdown(book, []).text).toBe('# T\n\n*A \\*star\\* and\\_a\\\\slash*\n')
+    expect(pieceAsMarkdown(book, [], true).text).toBe('# T\n\n*A \\*star\\* and\\_a\\\\slash*\n')
   })
 
   it('names an untitled piece, and keeps file names safe', () => {
-    expect(pieceAsMarkdown({ ...base, title: '' }, []).name).toBe('Untitled.md')
-    expect(pieceAsMarkdown({ ...base, title: 'A/B: c?' }, []).name).toBe('AB c.md')
+    expect(pieceAsMarkdown({ ...base, title: '' }, [], true).name).toBe('Untitled.md')
+    expect(pieceAsMarkdown({ ...base, title: 'A/B: c?' }, [], true).name).toBe('AB c.md')
   })
 })

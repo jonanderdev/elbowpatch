@@ -1,23 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { memoryStore } from '../../adapters/memory-store'
 import { momentsOf } from '../../domain/lookBack'
-import type { Piece } from '../../domain/model'
 import { newPiece, openPiece, rename, takeMoment, withDay, write } from '../../domain/pieces'
 import type { Store, WriterLock } from '../../domain/ports'
 import { thin } from '../../domain/thinning'
 import { closeUndo, keepUndo, takeUndo } from '../../page/undoMemory'
-import { keptFor } from '../page/fields'
+import { startsFrom } from '../page/fields'
 import { createSaving, type Saving } from '../page/saving'
+import { forgetAside, leftByVersionBefore, ownStorage } from '../stores/testAside'
 import { unsaved } from '../stores/unsaved'
 import { type BringBackSeams, bringSectionBack, NotBroughtBack } from './bringBack'
-import { replayJournal } from './replay'
+import { settleAside } from './settle'
+
+ownStorage()
+/** A window that holds the piece, as the one that brings a section back does. */
+const holding = { hold: async () => ({ release() {}, lost: new Promise<void>(() => {}) }) } as unknown as WriterLock
+const settling = (deps: Parameters<typeof settleAside>[0]['deps']) => (sectionIds: string[]) =>
+  settleAside({ deps, lock: holding, holds: () => true }, sectionIds)
 
 const MIN = 60_000
 const DAY = 86_400_000
 const START = Date.UTC(2026, 9, 1)
 
 afterEach(() => {
-  for (const u of unsaved.all()) unsaved.saved(u.sectionId)
+  forgetAside()
   vi.useRealTimers()
 })
 
@@ -93,7 +99,14 @@ async function setup() {
       },
       closing: () => Promise.resolve(),
     })
-    const seams: BringBackSeams = { deps, pieceId: piece.id, pageSectionId: sectionId, reshape: () => saving.reshape, writes: () => lock.writes }
+    const seams: BringBackSeams = {
+      deps,
+      pieceId: piece.id,
+      pageSectionId: sectionId,
+      reshape: () => saving.reshape,
+      writes: () => lock.writes,
+      settle: settling(deps),
+    }
     return { page, saving, seams }
   }
   const at = async (content: string) => {
@@ -113,6 +126,18 @@ async function setup() {
 }
 
 describe('bringing an essay back through the page that holds it', () => {
+  it('over words settled under its page in a round before, brings it back, and has those as a moment (F30)', async () => {
+    const s = await setup()
+    const { saving, seams } = await s.pageOpen()
+    const [first] = (await momentsOf(s.deps, s.piece.id, s.sectionId)).slice(-1)
+    await write(s.deps, s.piece, s.sectionId, 'Typed elsewhere.')
+    const back = await bringSectionBack(seams, { sectionId: s.sectionId, at: first!.at, content: first!.content })
+    expect(back?.content).toBe(first!.content)
+    await saving.close()
+    expect(await s.stored()).toBe(first!.content)
+    expect((await s.versions()).map((v) => v.content)).toContain('Typed elsewhere.')
+  })
+
   it('keeps words typed just before in the replaced moment, and the page closing afterwards writes nothing over what came back', async () => {
     const s = await setup()
     const { page, saving, seams } = await s.pageOpen()
@@ -277,21 +302,13 @@ describe('bringing an essay back through the page that holds it', () => {
   })
 })
 
-describe('words held in the unsaved journal, and what came back', () => {
-  const held = (piece: Piece, sectionId: string, markdown: string) => ({
-    piece,
-    pieceId: piece.id,
-    sectionId,
-    name: 'salt.md',
-    markdown,
-    title: null,
-  })
-  const lock = { hold: async () => ({ release() {} }) } as unknown as WriterLock
+describe('words put aside, and what came back', () => {
+  const kept = async (s: Awaited<ReturnType<typeof setup>>) => (await momentsOf(s.deps, s.piece.id, s.sectionId)).filter((m) => m.kept).map((m) => m.content)
 
-  it('an older entry never starts the page or replays over the text that came back, though the clock jumped back', async () => {
+  it('older words the version before left are settled first, as a kept moment, and never go over the text that came back', async () => {
     const s = await setup()
-    // Kept a moment ago, by the real clock, and since overtaken by what is stored.
-    unsaved.keep(held(s.piece, s.sectionId, 'two, and words a failed save kept'), Date.now())
+    // Left a moment ago, by the real clock, and since overtaken by what is stored.
+    leftByVersionBefore({ piece: s.piece, sectionId: s.sectionId, markdown: 'two, and words a failed save kept' })
     vi.setSystemTime(Date.now() + MIN)
     await write(s.deps, s.piece, s.sectionId, 'two, and more')
     const { seams } = await s.pageOpen()
@@ -302,26 +319,56 @@ describe('words held in the unsaved journal, and what came back', () => {
     const done = await bringSectionBack(seams, request)
 
     expect(done?.content).toBe('one')
-    const entry = unsaved.get(s.sectionId)!
-    expect(entry.at).toBeGreaterThan(START - 10 * DAY)
-    expect(keptFor({ piece: done!.piece, sectionId: s.sectionId, content: 'one', updatedAt: done!.updatedAt, readAt: 1 })).toBeUndefined()
-    await replayJournal(s.deps, lock)
+    expect(unsaved.all()).toEqual([])
+    expect(await kept(s)).toEqual(['two, and words a failed save kept'])
+    expect(startsFrom({ piece: s.piece, sectionId: s.sectionId, content: 'one', updatedAt: done!.updatedAt }, new Set())).toBeUndefined()
     expect(await s.stored()).toBe('one')
   })
 
-  it('newer words that were not stored stop it, and stay for the page to open with', async () => {
+  it('newer words that were not stored are settled first, so they are a moment before the text comes back over them', async () => {
     const s = await setup()
     const { page, seams } = await s.pageOpen()
     page.markdown = 'two'
     // A save that failed an instant ago left these words, which no moment holds.
     vi.setSystemTime(Date.now() + MIN)
-    unsaved.keep(held(s.piece, s.sectionId, 'two, and words a failed save kept'))
+    leftByVersionBefore({ piece: s.piece, sectionId: s.sectionId, markdown: 'two, and words a failed save kept' })
+
+    const done = await bringSectionBack(seams, await s.at('one'))
+
+    expect(done?.content).toBe('one')
+    expect(unsaved.all()).toEqual([])
+    expect((await momentsOf(s.deps, s.piece.id, s.sectionId)).map((m) => m.content)).toContain('two, and words a failed save kept')
+  })
+
+  it('an odd entry, which nothing will ever write from, does not refuse it, and stays (F2)', async () => {
+    const s = await setup()
+    const { seams } = await s.pageOpen()
+    const raw = JSON.stringify({ piece: { id: s.piece.id }, sectionId: s.sectionId, name: 'Odd.md', markdown: 'Odd words.', title: null, at: Date.now() })
+    localStorage.setItem(`elbowpatch.unsaved.${s.sectionId}`, raw)
+
+    const done = await bringSectionBack(seams, await s.at('one'))
+
+    expect(done?.content).toBe('one')
+    expect(await s.stored()).toBe('one')
+    expect(localStorage.getItem(`elbowpatch.unsaved.${s.sectionId}`)).toBe(raw)
+    localStorage.removeItem(`elbowpatch.unsaved.${s.sectionId}`)
+  })
+
+  it('while they cannot be settled, it is refused, and they stay for the page to open with', async () => {
+    const s = await setup()
+    const { page, seams } = await s.pageOpen()
+    page.markdown = 'two'
+    vi.setSystemTime(Date.now() + MIN)
+    leftByVersionBefore({ piece: s.piece, sectionId: s.sectionId, markdown: 'two, and words a failed save kept' })
     const before = await s.dump()
+    s.raw.state.refuseVersions = true
 
     await expect(bringSectionBack(seams, await s.at('one'))).rejects.toBeInstanceOf(NotBroughtBack)
 
+    s.raw.state.refuseVersions = false
     expect(await s.dump()).toEqual(before)
-    expect(unsaved.get(s.sectionId)?.markdown).toBe('two, and words a failed save kept')
+    expect(unsaved.of(s.sectionId)[0]?.markdown).toBe('two, and words a failed save kept')
+    expect(unsaved.all().map(unsaved.said)).toEqual([true])
   })
 })
 
@@ -360,7 +407,7 @@ async function journalSetup() {
     onFailed: () => {},
     closing: () => Promise.resolve(),
   })
-  const seams: BringBackSeams = { deps, pieceId: piece.id, pageSectionId: later, reshape: () => saving.reshape, writes: () => true }
+  const seams: BringBackSeams = { deps, pieceId: piece.id, pageSectionId: later, reshape: () => saving.reshape, writes: () => true, settle: settling(deps) }
   const at = async (sectionId: string, content: string) => {
     const m = (await momentsOf(deps, piece.id, sectionId)).find((x) => x.content === content)!
     return { sectionId, at: m.at, content }
@@ -415,9 +462,9 @@ describe('bringing a day back', () => {
     expect(takeUndo(s.later, 'two')).toBeUndefined()
   })
 
-  it('an older held entry for the day never overwrites what came back, and does not start the page', async () => {
+  it('older words put aside for the day are settled first, and never go over what came back', async () => {
     const s = await journalSetup()
-    unsaved.keep({ piece: s.piece, pieceId: s.piece.id, sectionId: s.earlier, name: 'journal.md', markdown: 'two, held', title: null }, Date.now())
+    leftByVersionBefore({ piece: s.piece, sectionId: s.earlier, markdown: 'two, held' })
     vi.setSystemTime(Date.now() + MIN)
     await write(s.deps, s.piece, s.earlier, 'two, and more')
     vi.setSystemTime(START - 10 * DAY)
@@ -425,19 +472,8 @@ describe('bringing a day back', () => {
     const done = await bringSectionBack(s.seams, await s.at(s.earlier, 'one'))
 
     expect(done?.content).toBe('one')
-    expect(keptFor({ piece: done!.piece, sectionId: s.earlier, content: 'one', updatedAt: done!.updatedAt, readAt: 1 })).toBeUndefined()
-    const lock = { hold: async () => ({ release() {} }) } as unknown as WriterLock
-    await replayJournal(s.deps, lock)
+    expect(unsaved.all()).toEqual([])
+    expect((await momentsOf(s.deps, s.piece.id, s.earlier)).filter((m) => m.kept).map((m) => m.content)).toEqual(['two, held'])
     expect(await s.stored(s.earlier)).toBe('one')
-  })
-
-  it('newer held words for the day stop it, and stay', async () => {
-    const s = await journalSetup()
-    const request = await s.at(s.earlier, 'one')
-    vi.setSystemTime(Date.now() + MIN)
-    unsaved.keep({ piece: s.piece, pieceId: s.piece.id, sectionId: s.earlier, name: 'journal.md', markdown: 'two, and held', title: null })
-    await expect(bringSectionBack(s.seams, request)).rejects.toBeInstanceOf(NotBroughtBack)
-    expect(await s.stored(s.earlier)).toBe('two')
-    expect(unsaved.get(s.earlier)?.markdown).toBe('two, and held')
   })
 })

@@ -159,6 +159,8 @@ test('Bring day back restores only that day, lands on it and not on today, and s
   await expect(page.locator('.body')).toHaveText('The bakery again today.')
   const line = page.locator('.line.calm')
   await expect(line).toHaveText('Thursday 29 October brought back from just now. The rest of the journal is as it was.')
+  // The day's words, which stand in the same place, are aside for it, and come back after it.
+  await expect(page.locator('.day-words')).toHaveCount(0)
 
   const rows = await all<Working>(page, 'working')
   expect(rows.map((w) => w.content).sort()).toEqual(['Rain on the skylight.', 'The bakery again today.'])
@@ -169,6 +171,7 @@ test('Bring day back restores only that day, lands on it and not on today, and s
 
   // The page's own closing save, the line's end and a reload never put the held words over it.
   await expect(line).toHaveCount(0, { timeout: 8000 })
+  await expect(page.locator('.day-words')).toHaveText('4 words')
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('elbowpatch.unsaved.')))).toEqual([])
   await page.reload()
   await expect(page.locator('.title')).toHaveText('Friday 30 October')

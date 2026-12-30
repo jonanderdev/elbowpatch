@@ -43,6 +43,25 @@ const refuse = (page: Page, on: boolean) =>
       : w.tx
   }, on)
 
+/** The next save gets stuck: the connection has dropped, and opening the database again never answers, until `answers`. */
+const hang = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { hung?: IDBOpenDBRequest }
+    const { transaction } = IDBDatabase.prototype
+    const { open } = IDBFactory.prototype
+    IDBDatabase.prototype.transaction = () => {
+      IDBDatabase.prototype.transaction = transaction
+      IDBFactory.prototype.open = function (...name) {
+        IDBFactory.prototype.open = open
+        w.hung = open.apply(this, name)
+        w.hung.addEventListener('success', (e) => e.isTrusted && e.stopImmediatePropagation())
+        return w.hung
+      }
+      throw new DOMException('The connection is gone.', 'InvalidStateError')
+    }
+  })
+const answers = (page: Page) => page.evaluate(() => void (window as unknown as { hung: IDBOpenDBRequest }).hung.dispatchEvent(new Event('success')))
+
 const card = (page: Page) => page.locator('.line.surface')
 
 /** What stands where on screen, and how far the page is slid up. */
@@ -105,6 +124,24 @@ test('a failed save’s card stands above the writing bar, the row wide, a line 
   const download = page.waitForEvent('download')
   await button.click()
   await download
+})
+
+test('a save stuck for 5 seconds is said there too, clear of the line being written, and the card goes once it lands', async ({ page }) => {
+  await essay(page, 8)
+  await page.keyboard.press('PageUp')
+  await keyboardUp(page)
+  await hang(page)
+  await page.keyboard.type('x')
+  await page.waitForFunction(() => (window as unknown as { hung?: unknown }).hung !== undefined)
+  await expect(card(page)).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText(FAILED, { timeout: 10_000 })
+  await standsAboveTheBar(page)
+  expect((await card(page).boundingBox())!.width).toBe(358)
+  const now = await measured(page)
+  expect(now.card! - now.caret).toBeGreaterThanOrEqual(CLEAR)
+  await page.getByRole('button', { name: 'Save a copy' }).click({ trial: true })
+  await answers(page)
+  await expect(card(page)).toHaveCount(0, { timeout: 15_000 })
 })
 
 test('the page slides up only as far as the line being written needs, and stays when the card goes', async ({ page }) => {
@@ -401,7 +438,7 @@ for (const [width, height, left] of [
   })
 }
 
-test('on its side, “Saved as …” stands clear of the tools bar it came from, however long the name', async ({ page }) => {
+test('on its side, “Saved as …” stands clear of the page button, then of the writing bar, however long the name', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 })
   await essay(page, 1)
   await page.locator('.title').focus()
@@ -412,13 +449,12 @@ test('on its side, “Saved as …” stands clear of the tools bar it came from
   // By key: the sheet is so short here that the middle of its button is out of view.
   await page.getByRole('button', { name: /Markdown/ }).press('Enter')
   await expect(card(page)).toContainText('Saved as')
-  const box = (await card(page).boundingBox())!
-  const tools = (await page.locator('.tools').boundingBox())!
-  expect(box.x).toBeGreaterThanOrEqual(16)
-  expect(tools.x - (box.x + box.width)).toBeGreaterThanOrEqual(6)
-  // Beside the writing bar once the tools are closed.
-  await page.keyboard.press('Escape')
   await expect(page.locator('.tools')).toHaveCount(0)
+  const box = (await card(page).boundingBox())!
+  const button = (await page.locator('.page-button').boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(16)
+  expect(button.x - (box.x + box.width)).toBeGreaterThanOrEqual(6)
+  // Beside the writing bar once the writer is back in the text.
   await page.locator('.body').focus()
   await expect(page.locator('.writing-bar')).toBeVisible()
   const beside = (await card(page).boundingBox())!

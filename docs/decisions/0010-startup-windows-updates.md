@@ -10,12 +10,20 @@ Data loss is the worst bug (MANIFESTO.md). Three ways to lose words have nothing
 ### Startup
 The launch screen (§) shows while the app:
 1. opens the database and runs its migrations
-2. turns working copies left by a crash into versions (0005), then writes the journal and the new names (below)
+2. turns working copies left by a crash into versions (0005), then settles the words put aside (0020), joins chapters and days that never joined their piece (below) and stores the new names (below)
 3. takes the lock on the last piece if it is free, and otherwise opens it read-only (never waits for it)
 4. waits for the fonts (0011)
 5. lays out that piece and opens it at your place.
 
 The launch screen leaves once the first page is ready, and not before it has been on screen a moment, counted from its first frame. *Added 2026-11-04:* a launch the service worker cannot answer can be slow, so the mark lives in `index.html` and asks the network for nothing. Thinning runs afterwards, when idle. Persistent storage (`navigator.storage.persist()`) is requested after the first piece is written, not at launch, because some browsers ask the user.
+
+### Chapters and days that never joined their piece
+*Added 2026-12-27.* Until that day, a new chapter saved once while still empty could be stored without ever joining its book. A journal's new day could too, from 6 to 7 November 2026. At launch, before the library is read, such words come back:
+- **A chapter** goes to the end of its book, untitled, for its title and its place were never stored. Several go in the order they were first stored.
+- **A day** goes under the date it was first stored, on this device's calendar. If the journal already has that day, the words go to the end of its text, as paragraphs of their own, and the lost day's own text is emptied.
+- **How they are told apart:** the piece counts the section's words, and neither the piece nor any of its outlines lists it. A chapter the writer removed or rejoined is listed in an older outline, and its count goes as it leaves. Both are asked, since for some hours on 6 November thinning could remove the last outline that listed a rejoined chapter. Blank text is left as it is.
+- **Once:** each piece is one transaction, which also takes a moment, so an outline lists the section from then on. Removed by the writer later, it stays removed.
+- **When unsure, nothing:** a piece another window holds, or that words put aside still wait for, is left for the next launch, and so is one storage refuses. The piece keeps its date and the writer's place.
 
 ### No launch image on iOS yet
 *Added 2026-11-04.* iOS draws its own launch screen only from an `apple-touch-startup-image`, and the app has none, so an installed iPhone shows black before the launch screen. On an iPhone 16 Pro with iOS 27, in dark mode, two images did not show: one matched on `device-width` and pixel ratio, one with no media query. Both were opaque PNGs at the screen's exact size, on a fresh Home Screen icon.
@@ -23,15 +31,18 @@ The launch screen leaves once the first page is ready, and not before it has bee
 iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_bug.cgi?id=326500), where `device-height` is read from Safari's window, so a query that tests it never matches. Leaving `device-height` out was enough in that report, but not in this test, so this may not be the whole cause. Try again when that bug is fixed or a new iOS arrives.
 
 ### When a save fails
-*Added 2026-10-27.* Safari on iOS can drop the database connection when the app goes to the background, and a full disk fails a save the same way.
-- When the connection has dropped, the next read or write reopens it and tries once more. Nothing runs just because the app comes back. An open page tries a refused save again after 5 seconds.
-- Every write can run twice safely: same ids, same result.
-- If a save is still refused, the text stays in memory and one calm line shows on the page: "Can't save right now. Your words are still here." with *Save a copy*, which downloads the piece as `.md`.
-- *Added 2026-10-28:* words not yet stored are also kept in `localStorage`, one entry per section: when a save fails, and synchronously when the page hides or unloads, since IndexedDB may not finish while a page unloads. It is a journal, not a second store: an entry goes once its words and titles are stored. A page opening the section starts from the entry if it is newer than what is stored. At launch, after crash recovery, each entry is written under the piece's lock. One no newer than its section's stored text, or whose piece another window holds, waits for *Save a copy*. While any wait, the library says so too. Export never reads it: it holds only what has not reached the database yet.
-- *Added 2026-12-26:* they are kept there too whenever a page closes while a save of what was typed there is waiting, running or refused. Its last save may hang, and once the page is closed nothing else would keep them as the tab closes.
-- *Added 2026-12-26:* a new name given in the library is kept the same way, before the database is asked. So it is kept by Enter, by leaving the field, and by Back, a reload, closing the tab or the app going to the background with the field still open. If storage refuses it, or takes more than 2 seconds, the library shows the piece under its new name with the same line, asks again every 3 seconds, and *Save a copy* downloads the piece under that name. Being refused, or saved as a copy, is known only to the window it happened in, until it closes or reloads: another one tries, and says so, by itself. At launch the names are stored after the words. Unlike the words, a name shown from here is also the one *Export* uses for that piece.
-- *Added 2026-12-26:* each name has an entry of its own, which is never changed. A window that stores a name removes that entry and the older ones it had read with it, the oldest first, and nothing it had not read. So it never writes over, or removes, a name it has not heard of yet. A name given in a window counts as newer than any that window had read, and otherwise the time it was given decides.
-- *Added 2026-12-26:* the name kept here is the newest one this window has heard of. An older one can still be stored after it in two rare cases (Known limits). A name given later takes its place, whether in the library or on the piece's page, in this window or another, so it is stored whenever that works, and never compared with the piece's date, which moves with its words too and says nothing about its name. It is read again inside the transaction that stores it, which leaves alone a piece that is gone for good. That takes no writer's lock: only the title changes, and the lock is for the text. An open page of the piece puts the new name in its place, and is never read again for it, so words typed meanwhile stay, and so does the caret. A character being composed in the title is left alone, and what is typed there next is then the newest name; until then the page saves the one given. A window that writes the piece also stores a name it takes once more, since it may just have written an older one over it: the name alone, never the text for it, and with no moment. A page also, as it opens, checks that its name is still the one stored. Between windows this goes through `localStorage`; where a browser refuses that, a name still waiting in one window does not hear of one given in another.
+*Rewritten 2026-12-29, to what the app does.* Safari on iOS can drop the database connection when the app goes to the background, and a full disk fails a save the same way. Which words win is 0020's to say; this is what happens around it.
+- **A dropped connection:** the next read or write opens it again and tries once more. Nothing runs just because the app comes back. Every write can run twice safely: same ids, same result.
+- **A save refused, or not finished after 5 seconds,** is said on the page: "Can't save right now. Your words are still here." with *Save a copy*. The line stays until the newest words are stored. The page keeps trying by itself: 5 seconds after a refusal, and beside a stuck save further and further apart, up to a minute (0020).
+- ***Save a copy*** downloads the piece as `.md`, or the open chapter or day alone when the rest cannot be read. In the library it gives the chapters, days and essays that wait, a file for each. A file that may not hold the whole book or journal says in its name what it holds, a PDF's too, and files handed over together never share a name (DESIGN.md, When a save fails).
+- **Words are put aside first.** What was typed goes to `localStorage` before each save, and at once when the page hides or closes, since the database may not finish while a page unloads. Each page has an entry of its own, which says what its words were written from. An entry goes once its words are stored or kept as a moment. It is a waiting place, not a second store: no export takes words from it, but the name of a book's or a journal's file says when some wait.
+- **What waits is settled by the rule of 0020,** never by a date: it becomes the text if it was written from what is stored, and a kept moment otherwise. This happens at launch after crash recovery, before its section opens, before a bring back, a split, a rejoin or a removal, and every 5 seconds while any wait. Only a window that holds the piece, or can take its lock, does it. An entry of a page still open is left to that page, unless it lost the piece. An entry of the version before does not say what it was written from: the newer of it and the stored text, by date, is the text, and the other a kept moment, but for two left for one journal day (*Known limits*).
+- **The library says "Can't save right now"** only for words storage refused or has taken 5 seconds over, for those the version before left, and for odd ones (0020). *Save a copy* there hides the line in that window, and the words still wait to be stored.
+- **A new name given in the library** is put aside too, before the database is asked: by Enter, by leaving the field, and by Back, a reload, closing the tab or the app going to the background with the field still open.
+  - **Refused, or not stored after 2 seconds,** the piece shows under its new name with the same line, and storage is asked again every 3 seconds. *Save a copy* downloads the piece under that name, and *Export* uses it too. That it was refused, or saved as a copy, is known only to the window it happened in, until it closes or reloads.
+  - **Each name has an entry of its own,** never changed. A window that stores a name removes that entry and the older ones it had read with it, and no other, so it never removes a name it has not heard of. A name given in a window counts as newer than any that window had read; otherwise the time it was given decides. At launch names are stored after the words.
+  - **It takes no writer's lock:** only the name changes. It is never compared with the piece's date, which moves with its words too, and a piece gone for good is left alone.
+  - **An open page takes it** without being read again, so words typed meanwhile stay, and so does the caret. A character being composed in the title is left alone, and what is typed there next is then the newest name. Only the library stores the given one; a page's save goes over it only with one typed there after it was heard (0020). Between windows this goes through `localStorage`: where a browser refuses that, one window does not hear of a name given in another.
 
 ### Keeping the browser from clearing it
 *Added 2026-10-27.* Safari deletes a site's storage after 7 days of browsing without a visit; an app added to the Home Screen keeps its own count, reset each time it opens, and is the one Safari grants persistent storage to.
@@ -40,20 +51,48 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - How the invitation looks, and its area in Settings, are not designed yet (DESIGN.md, Gaps).
 
 ### One window writes a piece
+*Rewritten 2026-12-29, to what the app does.*
 - One window at a time holds a lock per piece (the Web Locks API). A browser without it has no lock: every window there writes.
 - Another window opening that piece shows it read-only, with one quiet line: "Open in another window · Write here". *Write here* asks the first window to save and let go, and takes the lock after 3 seconds if it has not. The first window becomes read-only.
-- *Added 2026-12-26:* an open page starts no new save of its text once another window has taken the piece. Words typed there before that, and not stored yet, are put aside for *Save a copy*, dated when they were typed.
+- **The lock decides whose words stay on the page.** It is not what keeps the others safe. It is asked before a save starts, and a save can land long after, so every save also goes by the rule of 0020: it replaces only the words it was written from, and otherwise both are kept.
+- **A page that lost the piece** starts no new save. Its last words are put aside and it lets go of them, so the window that writes settles them, as its text or a kept moment, though that page stays open (0020).
 
 ### Known limits
-*Added 2026-12-26.* The first five need a save that hangs: page saves have no time limit.
-- **A save that hangs says nothing.** The line shows only once a save is refused.
-- **It can succeed late,** and write what it held over words or a name stored since, in another window or this one. A page closed meanwhile does not hear that another window took the piece, and can start one more save.
-- **It can fail late.** Its words are then put aside with the time of the failure, so they can look newer than words stored since. Opening the section, or the next launch, can put them over those.
-- **A title typed while a save hangs,** on a page closed before that save ends, can be lost, though the words are stored. An essay's or a chapter's title stays put aside, but *Save a copy* gives the text under the old name, then drops the new title. A book's or journal's name, or a subtitle, is dropped when that save succeeds, without a word.
-- **Words typed while a save hangs can be lost,** if another window then takes the piece, with both windows visible. The hung save fails late, and its older words are put aside with the time of the failure. The newer words are then put aside dated when they were typed, which is earlier, so they are dropped. Dating them now would keep them, but the next launch could then put them over what the other window wrote.
-- **An older name can be stored after a newer one.** Two windows name the same piece before either hears of the other, and the newer name is stored, and its entry gone, before the older one reaches that window. The older one still waits, so it is stored next, by any window or at the next launch. The newer name is lost, and no words.
-- **Each section has room for one entry of words put aside,** the one with the latest date. Later words from any page replace it, and older ones are not kept beside it. So words put aside can be lost before they are saved as a copy.
-- **Typing in a section can lose older words waiting there for *Save a copy*.** If the page is hidden, closed or left for another piece, chapter or day before the new words are saved, or their save is refused, they take the older words' entry, which goes once they are stored, with nothing said. § and Back save first: there it takes a save still unfinished after 1.5 seconds, and then another piece opened.
+*Rewritten 2026-12-29.* The ways to lose words listed here before are closed by 0020. This is what is left. Only the last two groups can lose words from the text; the one before them can lose a name or a subtitle.
+
+**Two windows**
+- **A window that is asleep does not know it lost the piece,** so the words it had put aside wait until it wakes or closes. Until then the window that writes cannot bring back, split, rejoin or remove that chapter, and nothing says why.
+- **A window waking up can believe for an instant that it still holds the piece.** Its words can then be the text, and the other window's the kept moment.
+- ***Write here* can pause** about 1.5 seconds for each set of words waiting in that section, before the page opens.
+- **A page that loses the piece in the middle of a split** that then fails lets go of what it put aside only when it closes. Until then those words wait, as a sleeping window's do.
+- **A book or a journal put away in another window** while it is open here still opens its other chapters or days, but without their stored text: blank, or on words that wait there. What is typed then goes by the rule, so both texts are kept, and the piece stays put away.
+
+**Words that come back or move**
+- **Deleted words can be the text again.** A save gets stuck, the writer leaves and comes back, and deletes back to exactly the earlier text. If the old save then lands, it was written from what is stored, so its words become the text.
+- **A lost day's words can be added to a day twice,** if a window still on a version from before 27 December 2026 has a stuck save for that day, which lands after the words were joined to it (*Chapters and days that never joined their piece*, above).
+- **A day's joined text can become a kept moment and not the day's text,** if another window read that day just before the join and then types there.
+- **In a book never stored, while storage refuses,** turning back from chapter 2 to chapter 1 takes chapter 2 out of Contents. Its words wait, and it is there again once storage works.
+
+**What is said**
+- **The calm line can go unsaid,** when a window closes or crashes in the instant after a save is stored, or when a save lands but its answer is lost. The other words are in the Time Machine all the same.
+- **The note that keeps a chapter in the book until that line is said can itself be missing** (0020). The chapter can then be removed or rejoined with nothing said of its other words. They stay in its history.
+
+**Names and subtitles**
+- **Two names given to one piece at almost the same instant** can end on the older one. So can one given in the library while the piece's page is open in another window, if a name is typed there and that page hears of the new one more than a second late.
+- **A name typed on a page that closes, or loses the piece,** before its own save finds an older name from another window gives way to that older one.
+- **Without window locks,** a name typed earlier on an open page can go over a newer one typed on another page.
+- **A page where nobody typed a name** can show an old one until it is opened again.
+- **A name typed back can give way to the later try.** Its save gets stuck, the page is left, and the earlier name is typed again. If the stuck save then lands, the piece has the later name, as with words above.
+- **With `localStorage` full,** a name put aside and not stored can come back at the next launch, if a newer one was given, then the piece's earlier name was given back, and the window died there.
+- **Words an earlier version left that are not stored at the first launch** lose the name, the chapter title and the subtitle left with them if anything newer is stored for their piece before they are: it counts as a save that overtook them. Their words are stored all the same.
+- **Two entries an earlier version left for one journal day** can end with the older words as the day's text and the newer as the kept moment. It happens when something was stored for the journal after the older was left, or when an entry of this version is settled first. Both are in the day's history.
+- **A subtitle typed on the page of a first chapter that has since left the book** is not kept, if the book was given another subtitle meanwhile. The book's stays.
+
+**A window still on an earlier version**
+- **Its stuck save still writes without comparing.** A window left open on a version from before the update stores what it holds over whatever is there. If such a save lands late, it goes over words the new version stored since, and those are lost unless a moment of them was taken. *Restart* reloads the other windows that know of the update, so it takes one that does not.
+
+**What nothing can store**
+- A crash before the last words are put aside, about a second after a pause and at most 5 seconds into steady typing; a browser that clears its storage; or a device that refuses both the database and `localStorage` until the tab closes: those words are lost.
 
 ### Updates never reload while you write
 - A new version downloads silently and takes over on the next launch.
@@ -64,5 +103,5 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - The export carries a `formatVersion` (0007).
 
 ## Consequences
-- Startup costs one database open and one recovery pass before the first page; both are small.
+- Startup costs one database open, one recovery pass and one look for chapters and days that never joined, before the first page; all are small.
 - One window at a time writes a piece's text, and a name can come from any window. Known limits says where this falls short.
