@@ -765,6 +765,16 @@ export function Page({
     return savePdf(held.piece, held.sections, held.whole)
   }
 
+  /**
+   * The sheet closes and the line says the file's name. On a phone the tools bar closes too, so the card covers no
+   * text, and the page button takes the focus; read now, since the bar can have closed while a PDF was made.
+   */
+  function fileSaved(name: string | undefined): void {
+    if (name && open.current.phone && open.current.tools) closeTools()
+    else closeSheet()
+    if (name) setLine(savedAs(name))
+  }
+
   async function keepMoment(): Promise<void> {
     if (await saving?.keep()) setSaid({ text: 'Moment kept', over: announcement })
   }
@@ -978,15 +988,11 @@ export function Page({
           pdf={{
             note: pdfNote(piece.kind),
             make: async () => {
-              const name = await exportPdf()
-              closeSheet()
-              if (name) setLine(savedAs(name))
+              fileSaved(await exportPdf())
             },
           }}
           onMarkdown={async () => {
-            const name = await saveMarkdown(markdownFile)
-            closeSheet()
-            if (name) setLine(savedAs(name))
+            fileSaved(await saveMarkdown(markdownFile))
           }}
           onDone={closeSheet}
         />

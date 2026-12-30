@@ -438,7 +438,7 @@ for (const [width, height, left] of [
   })
 }
 
-test('on its side, “Saved as …” stands clear of the tools bar it came from, however long the name', async ({ page }) => {
+test('on its side, “Saved as …” stands clear of the page button, then of the writing bar, however long the name', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 })
   await essay(page, 1)
   await page.locator('.title').focus()
@@ -449,13 +449,12 @@ test('on its side, “Saved as …” stands clear of the tools bar it came from
   // By key: the sheet is so short here that the middle of its button is out of view.
   await page.getByRole('button', { name: /Markdown/ }).press('Enter')
   await expect(card(page)).toContainText('Saved as')
-  const box = (await card(page).boundingBox())!
-  const tools = (await page.locator('.tools').boundingBox())!
-  expect(box.x).toBeGreaterThanOrEqual(16)
-  expect(tools.x - (box.x + box.width)).toBeGreaterThanOrEqual(6)
-  // Beside the writing bar once the tools are closed.
-  await page.keyboard.press('Escape')
   await expect(page.locator('.tools')).toHaveCount(0)
+  const box = (await card(page).boundingBox())!
+  const button = (await page.locator('.page-button').boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(16)
+  expect(button.x - (box.x + box.width)).toBeGreaterThanOrEqual(6)
+  // Beside the writing bar once the writer is back in the text.
   await page.locator('.body').focus()
   await expect(page.locator('.writing-bar')).toBeVisible()
   const beside = (await card(page).boundingBox())!
