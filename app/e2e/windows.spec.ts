@@ -139,7 +139,7 @@ test('a window that only reads exports the titles as the other window has stored
 
   await page.locator('.subtitle').fill('Two years')
   await page.locator('.title').fill('The ice')
-  await expect.poll(() => bookTitles(second)).toEqual(['Two years', 'The ice'])
+  await expect.poll(() => subtitleAndFirst(second)).toEqual(['Two years', 'The ice'])
 
   await openTools(second)
   await second.getByRole('button', { name: 'Export' }).filter({ visible: true }).first().click()
@@ -152,8 +152,24 @@ test('a window that only reads exports the titles as the other window has stored
   expect(text).toBe('# The harbour in winter\n\n*Two years*\n\n## The ice\n\nSalt on the windows.\n\n## The ferry\n\nEleven boats went out.\n')
 })
 
-/** The book's subtitle and its first chapter's title, as stored. */
+/** The chapters' titles, as stored. */
 const bookTitles = (page: Page): Promise<string[]> =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((done) => {
+        const open = indexedDB.open('elbowpatch')
+        open.onsuccess = () => {
+          const found = open.result.transaction('pieces').objectStore('pieces').get('book')
+          found.onsuccess = () => {
+            open.result.close()
+            done(found.result.sections.map((s: { title: string }) => s.title))
+          }
+        }
+      }),
+  )
+
+/** The book's subtitle and its first chapter's title, as stored. */
+const subtitleAndFirst = (page: Page): Promise<string[]> =>
   page.evaluate(
     () =>
       new Promise<string[]>((done) => {
@@ -440,6 +456,44 @@ test.describe('the first window stays open, and lets go of words it could not st
     await undo()
     await expect.poll(() => chapters(page)).toEqual(['Salt on the windows.'])
   })
+})
+
+test('a chapter removed comes back where it was as late words arrive for it from another window, and the page says so', async ({ page, context }) => {
+  // Without window locks both windows write (0010), so one can type in a chapter the other has just removed.
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { value: undefined }))
+  await seedBook(page, {
+    chapters: [
+      { title: 'Salt', text: 'Salt on the windows.' },
+      { title: '', text: '' },
+      { title: 'Winter', text: 'The ice came early.' },
+    ],
+    place: { chapter: 1, paragraph: 0 },
+  })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  const second = await context.newPage()
+  await second.goto('./#/p/book')
+  await expect(second.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  const phone = second.viewportSize()!.width < 700
+  const contents = phone ? second.getByRole('dialog', { name: 'Contents' }) : second.getByRole('navigation', { name: 'Contents' })
+  const openContents = async () => {
+    if (phone) await second.locator('.running-control').click()
+    await expect(contents).toBeVisible()
+  }
+  await openContents()
+  await contents.getByRole('button', { name: 'Remove chapter' }).click()
+  await expect(second.locator('.title')).toHaveText('Salt')
+  await expect.poll(() => bookTitles(second)).toEqual(['Salt', 'Winter'])
+
+  await caretToEnd(page)
+  await page.keyboard.type('Late words.')
+  await expect(second.locator('.line.calm')).toHaveText("A chapter you removed is back. It had words that weren't saved yet.", { timeout: 15_000 })
+  await expect(second.locator('.body')).toHaveText('Salt on the windows.')
+  expect(await bookTitles(second)).toEqual(['Salt', '', 'Winter'])
+  await openContents()
+  await expect(contents.locator('.contents-row')).toHaveCount(3)
+  await contents.locator('.contents-row').nth(1).click()
+  await expect(second.locator('.body')).toHaveText('Late words.')
 })
 
 test('a chapter that became the first since shows the book’s subtitle in the Time Machine, in a window that only reads', async ({ page, context }) => {

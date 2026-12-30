@@ -52,7 +52,10 @@ async function openContents(page: Page) {
 async function newChapter(page: Page) {
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
   await openContents(page)
+  // The page left can be an empty chapter too, its title focused: the new one is there once that page has gone.
+  const left = await page.locator('.body').elementHandle()
   await newChapterLink(page).click()
+  await expect.poll(() => left!.evaluate((el) => el.isConnected)).toBe(false)
   await expect(page.locator('.title')).toBeFocused()
   await expect(page.locator('.title')).toHaveText('')
 }

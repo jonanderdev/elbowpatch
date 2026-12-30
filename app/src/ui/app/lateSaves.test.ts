@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Kind } from '../../domain/model'
 import { closeApp, type HeldSaves, type OnPage, START, startApp, type TestApp, type TestPage, type TestWindow } from './testWindows'
 
-// The known ways to lose words, a title or a name (docs/decisions/0010, Known limits), each as it ends now
+// The ways words, a title or a name could be lost, each as it ends now
 // that a save replaces only what it was written from (docs/decisions/0020). What happens is played in `beforeAll`, and
 // each test then looks at how it ended.
 

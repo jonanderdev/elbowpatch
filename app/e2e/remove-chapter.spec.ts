@@ -436,6 +436,7 @@ test('a press on a chapter whose words were put aside only just now is refused: 
 test('a press that was on its way as the words came is refused quietly, and the words stay', async ({ page }) => {
   await bookWithEmptied(page, 'Untitled')
   // The press reaches a Remove the page has already taken away: what counts is what the page holds then.
+  await expect(removes(page)).toHaveCount(1)
   await page.evaluate(() => {
     ;(window as unknown as { __remove: Element | null }).__remove = document.querySelector('.contents-remove')
   })
@@ -485,6 +486,7 @@ test('a window that is not writing shows no Remove', async ({ page, context }) =
 
 test('a press that was on its way as the window stopped writing changes nothing', async ({ page, context }) => {
   await bookWithEmptied(page)
+  await expect(removes(page)).toHaveCount(1)
   await page.evaluate(() => {
     ;(window as unknown as { __remove: Element | null }).__remove = document.querySelector('.contents-remove')
   })
