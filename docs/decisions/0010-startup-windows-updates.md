@@ -84,6 +84,7 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 - **A page where nobody typed a name** can show an old one until it is opened again.
 - **A name typed back can give way to the later try.** Its save gets stuck, the page is left, and the earlier name is typed again. If the stuck save then lands, the piece has the later name, as with words above.
 - **With `localStorage` full,** a name put aside and not stored can come back at the next launch, if a newer one was given, then the piece's earlier name was given back, and the window died there.
+- **Words an earlier version left for two chapters or days of one piece:** if storage takes one and refuses the other at the first launch, the other's words are stored at a later try, but a name, a chapter title or a subtitle left with them is not. The first one settled moved the piece's date, and the later try reads that as a save that overtook them.
 - **A subtitle typed on the page of a first chapter that has since left the book** is not kept, if the book was given another subtitle meanwhile. The book's stays.
 
 **A window still on an earlier version**

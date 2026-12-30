@@ -645,6 +645,16 @@ describe('words put aside by the version before', () => {
       expect(unsaved.all()).toEqual([])
     })
 
+    it('the words overtaken too are kept under the titles they stood with, and the stored titles stay (N1)', async () => {
+      const b = await book()
+      await renameSection(b.deps, b.piece, b.first, 'One, in full')
+      leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Older.`, title: 'One, in' }, 1)
+      await b.settle()
+      expect((await b.titles())[0]).toBe('One, in full')
+      expect(await b.text()).toBe(START)
+      expect((await momentsOf(b.deps, b.piece.id, b.first)).filter((m) => m.kept).map((m) => [m.content, m.title])).toEqual([[`${START} Older.`, 'One, in']])
+    })
+
     it.each(['essay', 'journal'] as const)('the name of an %s is not stored over the newer one', async (kind) => {
       let n = 0
       const deps = { store: memoryStore(), clock: { now: () => 1_000_000 }, ids: { next: () => `id${++n}` } }
@@ -665,6 +675,81 @@ describe('words put aside by the version before', () => {
       )
       await settleAside({ deps, lock: free })
       expect((await storedPiece(deps, piece.id))?.title).toBe('Newer')
+    })
+  })
+
+  describe('several for one piece, none overtaken by a save: settling one never makes another look overtaken (F3)', () => {
+    /** Left while storage refused: the name, the first chapter's title and the subtitle with chapter one, then chapter two. A long while later, the launch. */
+    const two = async () => {
+      const b = await book()
+      const [one, second] = b.ids as [string, string]
+      const chapterOne = (more: Partial<PutAside> = {}, at = 1_100_000): void =>
+        leftByVersionBefore(
+          { piece: b.piece, sectionId: one, markdown: `${START} Left.`, title: 'One, renamed', bookTitle: 'The harbour', subtitle: 'A year', ...more },
+          at,
+        )
+      b.later(1_000_000)
+      const stored = async () => {
+        const piece = (await storedPiece(b.deps, b.piece.id))!
+        return [piece.title, piece.sections[0]!.title, piece.sections[1]!.title, piece.subtitle, await b.text(one), await b.text(second)]
+      }
+      return { ...b, one, second, chapterOne, stored }
+    }
+
+    it('two the version before left: the older keeps its name, its title and its subtitle', async () => {
+      const b = await two()
+      b.chapterOne()
+      leftByVersionBefore({ piece: b.piece, sectionId: b.second, markdown: 'The ferry at seven. Left.', title: 'Two, renamed' }, 1_200_000)
+      await b.settle()
+      expect(await b.stored()).toEqual(['The harbour', 'One, renamed', 'Two, renamed', 'A year', `${START} Left.`, 'The ferry at seven. Left.'])
+      expect(unsaved.all()).toEqual([])
+    })
+
+    it('one of this version settled first: the old one keeps its name, its title and its subtitle', async () => {
+      const b = await two()
+      b.chapterOne()
+      b.aside('p', 'The ferry at seven. Typed.', 'The ferry at seven.', { sectionId: b.second }, 1_200_000)
+      await b.settle()
+      expect(await b.stored()).toEqual(['The harbour', 'One, renamed', 'Two', 'A year', `${START} Left.`, 'The ferry at seven. Typed.'])
+    })
+
+    it.each([
+      ['chapter one’s is the newer', 1_300_000],
+      ['chapter two’s is the newer', 1_100_000],
+    ])('two with different names and subtitles, %s: the newer ones are the piece’s', async (_, at) => {
+      const b = await two()
+      b.chapterOne({ bookTitle: 'From chapter one', subtitle: 'Of chapter one' }, at)
+      leftByVersionBefore(
+        { piece: b.piece, sectionId: b.second, markdown: 'The ferry at seven. Left.', bookTitle: 'From chapter two', subtitle: 'Of chapter two' },
+        1_200_000,
+      )
+      await b.settle()
+      const piece = (await storedPiece(b.deps, b.piece.id))!
+      expect([piece.title, piece.subtitle]).toEqual(at > 1_200_000 ? ['From chapter one', 'Of chapter one'] : ['From chapter two', 'Of chapter two'])
+      expect(unsaved.all()).toEqual([])
+    })
+
+    it.each([
+      ['the old one is the newer', 1_300_000, 'The harbour'],
+      ['this version’s is the newer', 1_100_000, 'Typed since'],
+    ])('one old and one of this version, each with a name, %s: the newer name is the piece’s', async (_, at, name) => {
+      const b = await two()
+      b.chapterOne({}, at)
+      b.aside('p', 'The ferry at seven. Typed.', 'The ferry at seven.', { sectionId: b.second, bookTitle: 'Typed since', nameFrom: [''] }, 1_200_000)
+      await b.settle()
+      expect((await storedPiece(b.deps, b.piece.id))!.title).toBe(name)
+      expect(unsaved.all()).toEqual([])
+    })
+
+    it('one settled in a round and the other only in a later one: its words are stored, and its name, title and subtitle are not (0010, Known limits)', async () => {
+      const b = await two()
+      b.chapterOne()
+      leftByVersionBefore({ piece: b.piece, sectionId: b.second, markdown: 'The ferry at seven. Left.', title: 'Two, renamed' }, 1_200_000)
+      // Storage took the first and refused the second, which waits for the next round.
+      await settleAside({ deps: b.deps, lock: free }, [b.second])
+      await b.settle()
+      expect(await b.stored()).toEqual(['', 'One', 'Two, renamed', undefined, `${START} Left.`, 'The ferry at seven. Left.'])
+      expect(unsaved.all()).toEqual([])
     })
   })
 
