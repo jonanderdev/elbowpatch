@@ -421,7 +421,7 @@ describe('a title with chapters or days in one .md file', () => {
     await renameSection(a, withTwo.piece, withTwo.sectionId, 'Two')
     const open = (await openPiece(a, book.id))!
     const piece = { ...open.piece, title: 'The Long Winter', subtitle: 'A *year* on_the island\\' }
-    const file = pieceAsMarkdown(piece, open.sections)
+    const file = pieceAsMarkdown(piece, open.sections, true)
 
     const b = setup()
     const read = await importMarkdown(b, file.name, file.text, guessKind(file.text), 'en')
@@ -459,7 +459,7 @@ describe('a title with chapters or days in one .md file', () => {
     await writeSome(a)
     const journal = (await a.store.transaction((tx) => tx.pieces())).find((p) => p.kind === 'journal')!
     const open = (await openPiece(a, journal.id))!
-    const file = pieceAsMarkdown({ ...open.piece, title: 'Island diary', subtitle: 'Winter' }, open.sections)
+    const file = pieceAsMarkdown({ ...open.piece, title: 'Island diary', subtitle: 'Winter' }, open.sections, true)
     expect(file.text.startsWith('# Island diary\n\n*Winter*\n\n## Monday 26 October 2026\n')).toBe(true)
 
     // Imported into the very store it came from: a new journal, the first one untouched.

@@ -4,9 +4,10 @@
 
 import type { RefObject } from 'react'
 import type { Piece, TitleField } from '../../domain/model'
+import { nameOver, printOf } from '../../domain/savePage'
 import { dayTitle } from '../../domain/words'
 import type { Passage } from '../../page/passage'
-import { type Unsaved, unsaved } from '../stores/unsaved'
+import { nameIn, type Unsaved, unsaved } from '../stores/unsaved'
 import { type FieldHistory, fieldHistory } from './fieldHistory'
 
 /**
@@ -33,6 +34,8 @@ export interface Opened {
   writing?: boolean
   /** Words brought back from the Time Machine: the page puts them in once, as its own paragraph, whenever this changes. */
   bringing?: Bringing
+  /** Words put aside for this section, written from what is stored: the page starts from them (`startsFrom`). */
+  aside?: Unsaved
   /** A calm line the page opens with, at its foot for a few seconds ("A copy of Sunday evening, kept as a new essay."). */
   line?: string
 }
@@ -73,10 +76,20 @@ export function titleOf(opened: Opened): string {
   return piece.kind === 'journal' ? dayTitle(section?.title ?? '') : (section?.title ?? '')
 }
 
-/** Words kept for this section in the unsaved journal that are newer than what is stored. */
-export function keptFor(opened: Opened): Unsaved | undefined {
-  const kept = unsaved.get(opened.sectionId)
-  return kept && kept.at > (opened.updatedAt ?? 0) ? kept : undefined
+/** The words put aside that this page starts from, if any. */
+export const keptFor = (opened: Opened): Unsaved | undefined => opened.aside
+
+/**
+ * Words put aside for a section just read that were written from what is stored: its page starts from them, the
+ * newest first. One left by the version before does not say, and goes by its date, as it did then. Never one of a
+ * page still open in another window, which is left to it.
+ */
+export function startsFrom(read: Pick<Opened, 'piece' | 'sectionId' | 'content' | 'updatedAt'>, openElsewhere: ReadonlySet<string>): Unsaved | undefined {
+  const stored = printOf(read.content)
+  return unsaved
+    .waitingIn(read.piece, read.sectionId)
+    .filter((u) => !u.page || !openElsewhere.has(u.page))
+    .find((u) => (u.from ? u.from.some((from) => 'print' in from && from.print === stored) : u.at > (read.updatedAt ?? 0)))
 }
 
 /** Each title field's history, from the text it was filled with. */
@@ -85,9 +98,11 @@ const histories = new WeakMap<HTMLElement, FieldHistory>()
 /** Fills the fields with the titles as stored (or as kept, when newer). Returns the section's title. */
 export function fillTitleFields(opened: Opened, fields: TitleFields): string {
   const kept = keptFor(opened)
-  const title = kept?.title ?? titleOf(opened)
+  // A name that waits with the words is shown only over one it was written from, as it would be stored (0020).
+  const name = nameOver(opened.piece.title, kept && nameIn(kept))
+  const title = opened.piece.kind === 'essay' ? name : (kept?.title ?? titleOf(opened))
   if (fields.title) fields.title.textContent = title
-  if (fields.bookTitle) fields.bookTitle.textContent = kept?.bookTitle ?? opened.piece.title
+  if (fields.bookTitle) fields.bookTitle.textContent = name
   if (fields.subtitle) fields.subtitle.textContent = kept?.subtitle ?? opened.piece.subtitle ?? ''
   for (const el of [fields.title, fields.bookTitle, fields.subtitle]) {
     if (!el) continue

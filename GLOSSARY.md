@@ -45,6 +45,10 @@ _Avoid_: Entry, post
 The one changing copy of a section's text, saved moments after typing stops. It protects against a crash, and is not history.
 _Avoid_: Autosave, buffer
 
+**Words put aside**:
+What a page has typed and storage does not hold yet, kept on the device outside the database, each page's in a place of its own. They go once they are the section's text or a kept moment.
+_Avoid_: Unsaved journal, cache, backup
+
 **Outline**:
 A piece's structure: its title and its sections, in order, with their titles.
 _Avoid_: Structure, table of contents
@@ -89,7 +93,7 @@ One section's full text at a moment, or one outline at a moment. It never change
 _Avoid_: Commit, revision
 
 **Kept moment**:
-A moment the writer chose with "Keep this moment". The whole piece as it stood then is never thinned.
+A moment that is never thinned. The writer chooses one with "Keep this moment", and the whole piece as it stood then stays. The app keeps one by itself when a section turns out to have two sets of words or titles: one stays, the other becomes a kept moment. It also keeps one when new words or a new title bring back a chapter that had left the book: one of what brought it back, and one of what it left with.
 _Avoid_: Label, tag, pin
 
 **Thinning**:
@@ -101,7 +105,7 @@ The full-screen view of the whole piece as it stood at one moment.
 _Avoid_: History view, timeline
 
 **Tape**:
-The row of ticks at the foot of the Time Machine, one for each moment the section on screen changed.
+The row of ticks at the foot of the Time Machine, one for each moment the section on screen changed. The section that carries the title page also has one for a kept moment under another name or subtitle.
 _Avoid_: Timeline, slider, scrubber
 
 **Look back**:

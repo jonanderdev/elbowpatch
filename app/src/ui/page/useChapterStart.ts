@@ -4,6 +4,7 @@ import { type Deps, startChapterAt } from '../../domain/pieces'
 import type { Editor } from '../../page/editor'
 import { type Halves, halvesAt, halvesAtLine, lineGone, withoutLine } from '../../page/split'
 import { rememberSplit } from '../../page/undoMemory'
+import { unsaved } from '../stores/unsaved'
 import { caretToFieldEnd, fillField } from './fields'
 import { reshapeHeld } from './reshapeHeld'
 import type { Saving } from './saving'
@@ -18,6 +19,8 @@ interface Options {
   saving: Saving | null
   title: RefObject<HTMLHeadingElement | null>
   keyboard: boolean
+  /** Settles what is put aside for a section, as far as it can be. */
+  settle(sectionIds: string[]): Promise<void>
   /** The caret is at the very end of the text: a new, empty chapter right after this one. */
   onAddAfter(): void
   onStarted(piece: Piece, sectionId: string, content: string): void
@@ -27,7 +30,7 @@ interface Options {
  * One rule for where a chapter starts (DESIGN.md, Control). `here` is §, at the caret or the start of
  * a selection; `line` is a `# ` just typed. Both end in a split, unless the point is at an end of the text.
  */
-export function useChapterStart({ deps, pieceId, sectionId, writes, editor, saving, title, keyboard, onAddAfter, onStarted }: Options): {
+export function useChapterStart({ deps, pieceId, sectionId, writes, editor, saving, title, keyboard, settle, onAddAfter, onStarted }: Options): {
   here(): void
   line(at: number): void
 } {
@@ -47,10 +50,19 @@ export function useChapterStart({ deps, pieceId, sectionId, writes, editor, savi
     const newSectionId = deps.ids.next()
     let piece: Piece | undefined
     // The text cannot change from here, so the halves stay true to it.
-    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      piece = await startChapterAt(deps, pieceId, { sectionId, whole, ...halves, newSectionId })
-      return piece
-    })
+    // Words another page put aside for this chapter reach it first, as its text or a moment: split under them, they
+    // would land on half of what they were written from. While they cannot be settled, the text stays whole.
+    const done = await reshapeHeld(
+      editor,
+      saving,
+      keyboard,
+      async (whole) => {
+        if (unsaved.toSettle(sectionId).length > 0) throw new Error('The chapter has words not stored yet.')
+        piece = await startChapterAt(deps, pieceId, { sectionId, whole, ...halves, newSectionId })
+        return piece
+      },
+      () => settle([sectionId]),
+    )
     if (done && piece) {
       rememberSplit(newSectionId, { into: sectionId, after: halves.after, seam: halves.seam })
       onStarted(piece, newSectionId, halves.after)

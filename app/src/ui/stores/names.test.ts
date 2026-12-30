@@ -136,7 +136,10 @@ describe('what a library does with a name, as a newer one is given in another wi
         const name = (): void => {
           done = true
           if (give === 'keep') w.page.names.keep(w.piece, NEWER)
-          else waits = w.page.names.typed(w.piece.id, NEWER)
+          else {
+            waits = w.page.names.get(w.piece.id) !== undefined
+            w.page.names.typed(w.piece.id, NEWER)
+          }
           // Either the library hears of it at once, or only when it is through.
           if (!late) w.library.arrive()
         }

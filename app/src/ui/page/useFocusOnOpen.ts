@@ -81,7 +81,9 @@ export function useFocusOnOpen({ opened, editor, saving, titles, covered, readOn
     if (!editor || !saving) return
     const first = firstCover.current
     firstCover.current = false
-    const desktop = matchMedia('(pointer: fine)').matches
+    // Safari answers nothing to a page being reloaded, and an effect that throws there runs again without end: the
+    // reload would never finish.
+    const desktop = matchMedia('(pointer: fine)')?.matches
     if (covered) {
       // At launch the last piece is laid out behind the library: nothing to save yet, and its place must stay.
       if (!first) void saving.flush()

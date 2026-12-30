@@ -1,4 +1,4 @@
-import { pieceAsMarkdown } from './export'
+import { pieceAsMarkdown, unique } from './export'
 import { countWords } from './markdown'
 import type { Kind, Outline, Piece, Version, Working } from './model'
 import { type Deps, type OpenSection, withoutPage } from './pieces'
@@ -66,7 +66,7 @@ export async function exportAll(deps: Pick<Deps, 'store' | 'clock'>): Promise<Ar
         }
       }
       // The whole piece as one file, the same as exporting it alone.
-      const whole = pieceAsMarkdown(piece, current)
+      const whole = pieceAsMarkdown(piece, current, true)
       files.push({ path: `${folder}/${whole.name}`, text: whole.text })
     }
   })
@@ -338,14 +338,6 @@ function safe(name: string): string {
     .trim()
     .replace(/^\.+/, '')
     .trim()
-}
-
-/** Unique ignoring case: "Notes" and "notes" are one folder on most disks. */
-function unique(name: string, used: Set<string>): string {
-  let candidate = name
-  for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${name} (${n})`
-  used.add(candidate.toLowerCase())
-  return candidate
 }
 
 function stamp(at: number): string {

@@ -17,10 +17,11 @@ import { usePhone } from '../components/usePhone'
 import { useScrolled } from '../components/useScrolled'
 import { download } from '../files/download'
 import { pdfNote, savedAs } from '../files/exportCopy'
-import { markdownFile, pieceAsPageHolds } from '../files/markdownFile'
+import { copyOfPage, markdownFile, type PageTitles, pieceAsPageHolds } from '../files/markdownFile'
 import { savePdf } from '../files/pdfFile'
 import { names } from '../stores/names'
 import { useSettings } from '../stores/settings'
+import { useToSay } from '../stores/toSay'
 import { useUnsaved } from '../stores/unsaved'
 import type { Today } from '../timeMachine/TimeMachine'
 import { ContentsRail, ContentsSheet, NewChapter, RailToggle, RunningHeadControl } from './Contents'
@@ -43,8 +44,9 @@ import { usePager } from './usePager'
 import { usePageTurns } from './usePageTurns'
 import { useRail } from './useRail'
 import { useRejoin } from './useRejoin'
-import { heldIn, useRemoveChapter } from './useRemoveChapter'
+import { heldFor, useRemoveChapter } from './useRemoveChapter'
 import { useSaving } from './useSaving'
+import { LINE_STAYS, useToSayLine } from './useToSayLine'
 import { FieldBar, SelectionMenu, useKeyboard, WritingBar } from './Writing'
 
 export type { OpenAt, Opened } from './fields'
@@ -61,11 +63,15 @@ interface Props {
   reshapeRef: { current: ((change: (whole: string) => Promise<Piece | undefined>) => Promise<boolean>) | null }
   /** The closing pages' last saves, so the app lets go of the piece only after them. */
   closingRef: { current: Promise<void> }
+  /** Settles what is put aside for a section, as far as it can be, before the section is reshaped. */
+  settle(sectionIds?: string[]): Promise<void>
   /** The library shows over the page; the page stays laid out behind it, inert. */
   covered: boolean
   /** Changes when a chapter's page count was measured or forgotten, away from this page. */
   counted: number
   onLibrary(): void
+  /** The journal has got the day on the page under another id: this page is that day's from now on. */
+  onDayListed(sectionId: string): void
   /** Opens another section of this piece, once this one is saved. `writing`: the caret goes with the writer. */
   onOpenSection(sectionId: string, writing: boolean, at: OpenAt): void
   /** Opens a new chapter once this section is saved: at the end of the book, or right after the section given. */
@@ -104,9 +110,11 @@ export function Page({
   flushRef,
   reshapeRef,
   closingRef,
+  settle,
   covered,
   counted,
   onLibrary,
+  onDayListed,
   onOpenSection,
   onNewChapter,
   onChapterStarted,
@@ -135,6 +143,7 @@ export function Page({
   const live = useOutline(deps, piece, sectionId, counted)
   const rail = useRail()
   const waiting = useUnsaved()
+  const unsaid = useToSay()
   /** On a book's or a journal's page, on desktop: Contents or Days is the rail. */
   const railed = (book || journal) && !phone
   const [tools, setTools] = useState(false)
@@ -152,8 +161,8 @@ export function Page({
   const [blank, setBlank] = useState(() => !content.trim())
   const today = isoDay(new Date(deps.clock.now()))
   const days = journal ? journalDays(live.outline, today, { sectionId, words }) : []
-  /** The day on the page, in a journal. */
-  const dayOpen = days.find((d) => d.sectionId === sectionId)?.iso ?? today
+  /** The day on the page, in a journal. One listed under another id is still this date. */
+  const dayOpen = days.find((d) => d.sectionId === sectionId)?.iso ?? piece.sections.find((s) => s.sectionId === sectionId)?.title ?? today
   const [heading, setHeading] = useState('')
   // A book's or a journal's name, as on its title page: the desktop path shows it while it is written.
   const [name, setName] = useState(piece.title)
@@ -204,8 +213,11 @@ export function Page({
     if (titles.bookTitle.current) setName(titles.bookTitle.current.textContent ?? '')
   }, [openedFirst, titles.title, titles.bookTitle, titles.subtitle])
 
-  function reported(stored: Piece): void {
+  function reported(stored: Piece, day?: string): void {
     live.stored(stored)
+    // This page's words are stored as a day listed under another id: it is that day's from now on (0020). Until then it
+    // is not, for that day's words are not here: Days opens that one.
+    if (day !== undefined && day !== sectionId) onDayListed(day)
     onChange(stored)
   }
 
@@ -249,6 +261,7 @@ export function Page({
     titles,
     givenName: () => givenMeanwhile.current,
     readOnly,
+    elsewhere: writer === 'elsewhere',
     place: () => {
       const e = editorNow.current
       const place =
@@ -269,7 +282,8 @@ export function Page({
   // lose words typed meanwhile.
   const nameTyped = (text: string): void => {
     nameTurns.current++
-    if (names.typed(piece.id, text) || givenMeanwhile.current !== null) saving?.nameInDoubt()
+    names.typed(piece.id, text)
+    saving?.nameTyped(text)
     givenMeanwhile.current = null
   }
   const takeName = (given: string): void => {
@@ -513,7 +527,7 @@ export function Page({
     return here < 0 ? undefined : sections[here + dir]?.sectionId
   }
 
-  // Going to another chapter: the words being left are safe in the journal first, in case the save
+  // Going to another chapter: the words being left are put aside first, in case the save
   // that follows never ends.
   function leaveFor(chosen: string, writing: boolean, at: OpenAt): void {
     saving?.journal()
@@ -535,7 +549,7 @@ export function Page({
       content: editor.markdown(),
       title: titles.title.current?.textContent ?? '',
       name,
-      subtitle: titles.subtitle.current?.textContent ?? '',
+      ...(titles.subtitle.current && { subtitle: titles.subtitle.current.textContent ?? '' }),
       ...(book && { contents: { chapters, ...(pages !== undefined && { pages }) } }),
     })
   }
@@ -591,7 +605,7 @@ export function Page({
   }
 
   // A new chapter opens with the caret in its title: the keyboard comes up from this tap, or not at
-  // all on iOS. As when choosing a chapter, the words being left are safe in the journal first.
+  // all on iOS. As when choosing a chapter, the words being left are put aside first.
   function addChapter(after?: string): void {
     saving?.journal()
     raiseKeyboard()
@@ -608,6 +622,7 @@ export function Page({
     saving,
     title: titles.title,
     keyboard,
+    settle,
     onAddAfter: () => addChapter(sectionId),
     onStarted: onChapterStarted,
   })
@@ -621,6 +636,7 @@ export function Page({
     editor,
     saving,
     keyboard,
+    settle,
     onRejoined: onChapterRejoined,
   })
 
@@ -633,6 +649,7 @@ export function Page({
     editor,
     saving,
     keyboard,
+    settle,
     onRemovedHere: onChapterRemoved,
     onRemoved(stored) {
       reported(stored)
@@ -644,8 +661,7 @@ export function Page({
   // The chapters Contents offers to take out, and the rest of what it lists, on a screen's page.
   function listed(on: 'phone' | 'desktop'): ReturnType<typeof contents> & { removable: ReadonlySet<string> } {
     const list = contents(live.outline, on, laidOut ? { sectionId, title: heading, pages: count } : undefined)
-    const held = new Set(waiting.filter((u) => heldIn(u).some((text) => text.trim())).map((u) => u.sectionId))
-    return { ...list, removable: readOnly ? NOTHING : removableChapters(list.chapters, live.chapters, { sectionId, blank }, held) }
+    return { ...list, removable: readOnly ? NOTHING : removableChapters(list.chapters, live.chapters, { sectionId, blank }, heldFor(waiting, unsaid)) }
   }
   // A chapter gone from under a key press: the focus goes to the chapter on the page, not to nothing.
   function remove(chosen: string): void {
@@ -696,8 +712,22 @@ export function Page({
     return () => window.removeEventListener('pointerdown', onDown)
   }, [covered, closeSheet])
 
-  /** The line the page opened with, or one said after a passage was brought back, is calm: secondary, with no surface, and the folio stands aside for it. */
-  const calm = line !== null && (line === opened.line || line === brought) && writer !== 'elsewhere' && !failed
+  // A sheet over the page: the phone's, which a tap outside closes. The focus can stay in the text under it,
+  // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
+  // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
+  const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
+  // Said once, so not while the foot is out of sight, behind the library, a sheet, or the phone's keyboard and its bar;
+  // nor while the tools bar is there, which would lift it onto the text.
+  const kept = useToSayLine({
+    deps,
+    piece,
+    sectionId,
+    live,
+    writes: !readOnly,
+    free: !failed && line === null && !covered && !tools && !sheetOver && !keyboard,
+  })
+  /** The line the page opened with, one said after a passage was brought back, or after a save kept both, is calm: secondary, with no surface, and the folio or the day's words stand aside for it. */
+  const calm = kept !== null || (line !== null && (line === opened.line || line === brought) && writer !== 'elsewhere' && !failed)
 
   // What was said of a passage that did not come back stays a few seconds, as any line does.
   useEffect(() => {
@@ -709,13 +739,21 @@ export function Page({
   // A calm line at the foot for a few seconds.
   useEffect(() => {
     if (!line) return
-    const t = setTimeout(() => setLine(null), 4000)
+    const t = setTimeout(() => setLine(null), LINE_STAYS)
     return () => clearTimeout(t)
   }, [line])
 
-  async function exportMarkdown(): Promise<string | undefined> {
+  /** The titles as the page holds them, for a file made from it. */
+  const titlesHeld = (): PageTitles => ({
+    title: titles.title.current?.textContent ?? undefined,
+    name: titles.bookTitle.current?.textContent ?? undefined,
+    subtitle: titles.subtitle.current?.textContent ?? undefined,
+    reads: readOnly,
+  })
+
+  async function saveMarkdown(made: typeof markdownFile): Promise<string | undefined> {
     if (!editor) return undefined
-    const file = await markdownFile(deps, piece, sectionId, editor.markdown(), titles.title.current?.textContent ?? '')
+    const file = await made(deps, piece, sectionId, editor.markdown(), titlesHeld())
     download(file.name, file.text)
     return file.name
   }
@@ -723,8 +761,8 @@ export function Page({
   /** The whole piece as a PDF, with the words as the page holds them now. Makes no moment, and writes nothing. */
   async function exportPdf(): Promise<string | undefined> {
     if (!editor) return undefined
-    const held = await pieceAsPageHolds(deps, piece, sectionId, editor.markdown(), titles.title.current?.textContent ?? '')
-    return savePdf(held.piece, held.sections)
+    const held = await pieceAsPageHolds(deps, piece, sectionId, editor.markdown(), titlesHeld())
+    return savePdf(held.piece, held.sections, held.whole)
   }
 
   async function keepMoment(): Promise<void> {
@@ -741,10 +779,6 @@ export function Page({
 
   const openingAt = titlePage ? 1 : 0
   const openingPage = page === openingAt
-  // A sheet over the page: the phone's, which a tap outside closes. The focus can stay in the text under it,
-  // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
-  // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
-  const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
   // A journal's count goes by the day on the page.
   const dayShown = journal ? { day: dayShort(dayOpen, deps.clock.now()) } : {}
 
@@ -950,7 +984,7 @@ export function Page({
             },
           }}
           onMarkdown={async () => {
-            const name = await exportMarkdown()
+            const name = await saveMarkdown(markdownFile)
             closeSheet()
             if (name) setLine(savedAs(name))
           }}
@@ -958,8 +992,15 @@ export function Page({
         />
       ) : null}
 
-      {/* shortcut: Save a copy holds the unsaved section only, not the whole piece. */}
-      <StatusLine writer={writer} failed={failed} line={line} note={refused} calm={calm} onWriteHere={onWriteHere} onSaveCopy={() => void exportMarkdown()} />
+      <StatusLine
+        writer={writer}
+        failed={failed}
+        line={line ?? kept}
+        note={refused}
+        calm={calm}
+        onWriteHere={onWriteHere}
+        onSaveCopy={() => void saveMarkdown(copyOfPage)}
+      />
 
       <div className="visually-hidden" aria-live="polite">
         {said?.over === announcement ? said.text : announcement}
