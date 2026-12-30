@@ -44,6 +44,14 @@ export async function caretToEnd(page: Page): Promise<void> {
   }).toPass({ timeout: 5000, intervals: [0] })
 }
 
+/**
+ * Presses the text, at its last paragraph. Not `.body` itself: it is laid out in columns, a page each, and in WebKit
+ * Playwright finds no point to press on it, though a press there works.
+ */
+export async function pressText(page: Page): Promise<void> {
+  await page.locator('.body > p').last().click()
+}
+
 /** Waits until the words are in a stored working copy: the save landed, however busy the machine is. */
 export async function saved(page: Page, words: string): Promise<void> {
   await expect

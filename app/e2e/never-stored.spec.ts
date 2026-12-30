@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { library, write } from './helpers'
+import { library, pressText, write } from './helpers'
 
 // A piece nothing stores yet, while the database takes no writes: its words wait, put aside (docs/decisions/0020),
 // and every way back to their page finds them there. Reads go on working, as they do when a disk is full.
@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 async function typeRefused(page: Page, words: string): Promise<void> {
   await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
   await page.evaluate(() => sessionStorage.setItem('refuse', 'yes'))
-  await page.locator('.body').click()
+  await pressText(page)
   await page.keyboard.insertText(words)
   await expect(page.getByRole('alert')).toContainText("Can't save right now")
 }
@@ -58,7 +58,7 @@ test('a book’s first chapter, left for a new chapter and turned back to, opens
   await contents.getByRole('button', { name: '+ New chapter' }).click()
   await expect(page.locator('.body')).toHaveText('')
   await expect(page.locator('.title')).toHaveText('')
-  await page.locator('.body').click()
+  await pressText(page)
   await page.keyboard.press('PageUp')
   await expect(page.locator('.body')).toHaveText('Words of the first chapter.')
   expect(await stored(page)).toEqual([])

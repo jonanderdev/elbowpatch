@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { caretToEnd, pieceNamed, saved, tab } from './helpers'
+import { caretToEnd, pieceNamed, pressText, saved, tab } from './helpers'
 
 // Friday 30 October 2026: fixed, so the month and its days are the ones drawn.
 const NOW = new Date(2026, 9, 30, 10, 0)
@@ -269,7 +269,7 @@ async function theirsToday(page: Page): Promise<void> {
 test('a day the journal has got under another id since the page opened: the page is that day, listed once, and what was there is kept', async ({ page }) => {
   await openJournal(page)
   await theirsToday(page)
-  await page.locator('.body').click()
+  await pressText(page)
   await page.keyboard.type('Fog, and no')
   await saved(page, 'Fog, and no')
   await expect(page.getByText('Other words from this day are kept in the Time Machine.')).toBeVisible()
@@ -291,7 +291,7 @@ test('a day the journal has got under another id since the page opened: the page
 test('the Time Machine opened before the first save of such a day looks back at the day listed', async ({ page }) => {
   await openJournal(page)
   await theirsToday(page)
-  await page.locator('.body').click()
+  await pressText(page)
   await page.keyboard.type('Fog.')
   await page.keyboard.press('ControlOrMeta+Alt+z')
   await expect(page.locator('.time-machine .body')).toHaveText('Rain on the quay.')
@@ -308,7 +308,7 @@ test('today written in another window opens from Days in one that only reads, fr
   await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
   await expect(second.locator('.title')).toHaveText('Friday 30 October')
 
-  await page.locator('.body').click()
+  await pressText(page)
   await page.keyboard.type('Rain on the quay.')
   await saved(page, 'Rain on the quay.')
 
@@ -341,7 +341,7 @@ for (const [which, days] of [
     await second.clock.setFixedTime(NOW)
     await second.goto(page.url())
     await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
-    await page.locator('.body').click()
+    await pressText(page)
     await page.keyboard.type('Rain on the quay.')
     await saved(page, 'Rain on the quay.')
 
