@@ -613,6 +613,38 @@ describe('words put aside by the version before', () => {
       },
     )
 
+    it('with the same words stored before them, and the name, the title and the subtitle stored after: none comes back, as that version had it (the update, tried in a browser)', async () => {
+      const b = await book()
+      // The words were stored; then a save of the titles was refused and left this; then the writer typed the titles on, and those were stored.
+      const at = 1_060_000 + 1000
+      leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: START, title: 'One, in', bookTitle: 'The har', subtitle: 'A year' }, at)
+      b.later(2000)
+      await rename(b.deps, b.piece, 'The harbour in winter')
+      await renameSection(b.deps, b.piece, b.first, 'One, in full')
+      await setSubtitle(b.deps, b.piece, 'A year by the sea')
+      await b.settle()
+      const stored = (await storedPiece(b.deps, b.piece.id))!
+      expect([stored.title, stored.sections[0]!.title, stored.subtitle]).toEqual(['The harbour in winter', 'One, in full', 'A year by the sea'])
+      expect(await b.text()).toBe(START)
+      expect(unsaved.all()).toEqual([])
+    })
+
+    it('newer words left with an older name: the words are the text, and the name, the title and the subtitle stored since stay', async () => {
+      const b = await book()
+      const at = 1_060_000 + 1000
+      leftByVersionBefore({ piece: b.piece, sectionId: b.first, markdown: `${START} Left.`, title: 'One, in', bookTitle: 'The har', subtitle: 'A year' }, at)
+      b.later(2000)
+      await rename(b.deps, b.piece, 'The harbour in winter')
+      await renameSection(b.deps, b.piece, b.first, 'One, in full')
+      await setSubtitle(b.deps, b.piece, 'A year by the sea')
+      await b.settle()
+      const stored = (await storedPiece(b.deps, b.piece.id))!
+      expect([stored.title, stored.sections[0]!.title, stored.subtitle]).toEqual(['The harbour in winter', 'One, in full', 'A year by the sea'])
+      expect(await b.text()).toBe(`${START} Left.`)
+      expect(await b.kept()).toEqual([START])
+      expect(unsaved.all()).toEqual([])
+    })
+
     it.each(['essay', 'journal'] as const)('the name of an %s is not stored over the newer one', async (kind) => {
       let n = 0
       const deps = { store: memoryStore(), clock: { now: () => 1_000_000 }, ids: { next: () => `id${++n}` } }

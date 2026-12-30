@@ -47,8 +47,8 @@ export interface PageName {
   holds: string
   /**
    * First what the page read or last took to be stored; then each name of its own that may have been stored since.
-   * Left out by words an earlier version put aside, whose name was stored with them: it still is, over any, when they
-   * are newer than what is stored (settle.ts).
+   * Left out by words an earlier version put aside, whose name was stored with them: it still is, over any, unless
+   * something was stored for the piece since (settle.ts).
    */
   from?: string[]
 }

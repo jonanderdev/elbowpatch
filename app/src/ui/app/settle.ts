@@ -70,13 +70,20 @@ function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
 }
 
 /**
- * An entry from the version before does not say what it was written from. The newer of the two stays the text, by
- * date, as that version had it, and now the other is kept as a moment. The date decides its name too: one no newer
- * than what is stored was overtaken by a later save, and gives no name, as that version gave none.
+ * An entry from the version before does not say what it was written from, and goes by its dates, as that version did.
+ * - **Its words:** the newer of the two stays the text, by the date of the stored text, and now the other is kept as a moment.
+ * - **Its name, its chapter's title and its subtitle:** only when nothing was stored for the piece since. Otherwise a
+ *   later save overtook them, as when a save was refused and the writer typed the title on: they are left out, and
+ *   what is stored stays. A chapter the piece does not list has no other title, and keeps its own.
  */
 async function storeFromBefore(deps: Deps, u: Unsaved, save: Pick<PageSave, 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>): Promise<PageSaved> {
   const piece = await storedPiece(deps, u.pieceId)
-  const { working } = await storedSection(deps, u.pieceId, piece ? sectionIn(piece, u.piece, u.sectionId) : u.sectionId)
+  const sectionId = piece ? sectionIn(piece, u.piece, u.sectionId) : u.sectionId
+  const { working } = await storedSection(deps, u.pieceId, sectionId)
   const newer = !working || working.updatedAt < u.at
-  return savePage(deps, { ...save, ...(newer ? {} : { name: () => undefined }), from: [], open: () => newer })
+  const overtaken = piece !== undefined && piece.updatedAt > u.at
+  const listed = piece?.sections.some((s) => s.sectionId === sectionId)
+  const { words, title } = save.holds
+  const holds = overtaken ? { words, ...(listed || title === undefined ? {} : { title }) } : save.holds
+  return savePage(deps, { ...save, holds, ...(newer && !overtaken ? {} : { name: () => undefined }), from: [], open: () => newer })
 }
