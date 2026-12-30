@@ -147,6 +147,8 @@ export function Page({
   /** On a book's or a journal's page, on desktop: Contents or Days is the rail. */
   const railed = (book || journal) && !phone
   const [tools, setTools] = useState(false)
+  /** How many times the writer has opened the tools or a sheet: a file saved late closes nothing opened since. */
+  const opens = useRef(0)
   const [sheet, setSheet] = useState<'text' | 'export' | 'contents' | null>(null)
   /** Contents was opened by keyboard, so it takes the focus. */
   const [contentsFocus, setContentsFocus] = useState(false)
@@ -506,6 +508,7 @@ export function Page({
     }
     opener.current = from ?? null
     setAnchor(from ? below(from) : undefined)
+    opens.current++
     setSheet(which)
   }
   const closeSheet = useCallback((): void => {
@@ -527,6 +530,7 @@ export function Page({
     setContentsFocus(document.activeElement === from)
     setDaysFrom(from.closest('.tools') ? 'tools' : 'head')
     setAnchor(undefined)
+    opens.current++
     setSheet('contents')
     live.reread()
   }
@@ -784,6 +788,20 @@ export function Page({
     return savePdf(held.piece, held.sections, held.whole)
   }
 
+  /**
+   * Once the file is saved the sheet closes, and the line says the file's name. On a phone the tools bar closes too,
+   * so the card covers no text, and the page button takes the focus. What the writer opened meanwhile stays open.
+   */
+  async function fileSaved(made: Promise<string | undefined>): Promise<void> {
+    const before = opens.current
+    const name = await made
+    if (opens.current === before) {
+      if (name && open.current.phone && open.current.tools) closeTools()
+      else closeSheet()
+    }
+    if (name) setLine(savedAs(name))
+  }
+
   async function keepMoment(): Promise<void> {
     if (await saving?.keep()) setSaid({ text: 'Moment kept', over: announcement })
   }
@@ -957,7 +975,10 @@ export function Page({
         keyboard={keyboard}
         quiet={calm}
         pageButtonRef={pageButton}
-        onOpenTools={() => setTools(true)}
+        onOpenTools={() => {
+          opens.current++
+          setTools(true)
+        }}
         onCloseTools={closeTools}
         onTextSettings={() => openSheet('text')}
         onExport={() => openSheet('export')}
@@ -997,17 +1018,9 @@ export function Page({
           style={anchor}
           pdf={{
             note: pdfNote(piece.kind),
-            make: async () => {
-              const name = await exportPdf()
-              closeSheet()
-              if (name) setLine(savedAs(name))
-            },
+            make: () => fileSaved(exportPdf()),
           }}
-          onMarkdown={async () => {
-            const name = await saveMarkdown(markdownFile)
-            closeSheet()
-            if (name) setLine(savedAs(name))
-          }}
+          onMarkdown={() => void fileSaved(saveMarkdown(markdownFile))}
           onDone={closeSheet}
         />
       ) : null}
