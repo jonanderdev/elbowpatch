@@ -86,7 +86,7 @@ Words typed go to `localStorage` before the database is asked, each page in a pl
   - **What leaves no line holds nothing up.** When only a title was kept, nothing is said, and the chapter can leave with that title in its history alone. So it can where the note itself is missing: when a window closed in the instant before it was written, or when `localStorage` took no more and the save was another window's.
 - **A bring back** stores only what waits on its page too. Words settled under it are in the moment taken before the text changes.
 - **A journal's day not stored yet** opens again as the day its waiting words were put aside for, not as a second day of that date, in a journal never stored too.
-- **An entry of the version before** says no more than a date. The newer of it and the stored text stays the text, as that version had it, and the other is now kept as a moment.
+- **An entry of the version before** says no more than a date. The newer of it and the stored text stays the text, as that version had it, and the other is now kept as a moment, but for two left for one journal day (0010, *Known limits*).
 
 ### The calm line waits to be said
 *Added 2026-12-27, as built.* `savePage` answers what was kept or came back, and whoever asked it to save leaves a note of that in `localStorage`, with no words in it, until a page has said it. DESIGN.md says when that is. A save can land with no page open, or in another window, so the page that says it is not always the one that saved.
