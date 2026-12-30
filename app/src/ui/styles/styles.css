@@ -1677,7 +1677,7 @@ button.count[aria-expanded='true'] {
 }
 .open-journal .open-sheet {
   background:
-    linear-gradient(var(--surface-line), var(--surface-line)) var(--margin-rule) 0 / 1px 100% no-repeat,
+    linear-gradient(var(--sheet-edge), var(--sheet-edge)) var(--margin-rule) 0 / 1px 100% no-repeat,
     var(--sheet);
 }
 /* An open essay: its first page on the top one of its sheets, centred. The two under it reach a little past it on a
