@@ -4,10 +4,10 @@ import { type Day, dayBeyond, journalDays } from '../../domain/days'
 import { countWords } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
 import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, storedPiece, withOpenSection } from '../../domain/pieces'
-import { dayShort, isoDay, pageLine } from '../../domain/words'
+import { dayShort, dayYear, isoDay, pageLine } from '../../domain/words'
 import { caretRect, showCaret, toOpeningPage } from '../../page/caret'
 import { type Editor, selectionBox } from '../../page/editor'
-import { screenOf } from '../../page/pager'
+import { type Pager, screenOf } from '../../page/pager'
 import { placeOf } from '../../page/place'
 import { closeUndo, takeUndo } from '../../page/undoMemory'
 import { settled } from '../app/settled'
@@ -163,6 +163,8 @@ export function Page({
   const days = journal ? journalDays(live.outline, today, { sectionId, words }) : []
   /** The day on the page, in a journal. One listed under another id is still this date. */
   const dayOpen = days.find((d) => d.sectionId === sectionId)?.iso ?? piece.sections.find((s) => s.sectionId === sectionId)?.title ?? today
+  /** That day's year, when it is not this one: desktop shows it with the date. */
+  const year = journal ? dayYear(dayOpen, deps.clock.now()) : undefined
   const [heading, setHeading] = useState('')
   // A book's or a journal's name, as on its title page: the desktop path shows it while it is written.
   const [name, setName] = useState(piece.title)
@@ -227,6 +229,15 @@ export function Page({
     return bookCount(live.outline, phone ? 'phone' : 'desktop', { sectionId, title: heading, pages: total, words }, at)
   }
 
+  // The pages were laid out again: the caret stays in view. `behind`: the page is covered, and they were writing in it.
+  function followWords(p: Pager, behind = false): void {
+    const e = editorNow.current
+    if (!e) return
+    showCaret(e.view, p, behind)
+    // The words moved, and the selection menu with them.
+    setSelection((now) => now && { ...now, rect: selectionBox(e.view, viewport.current) })
+  }
+
   const { pager, page, count, laidOut, announcement } = usePager({
     screen,
     viewport,
@@ -237,17 +248,25 @@ export function Page({
     keyboard,
     onRelayout: (p) => {
       rail.laidOut(p.g.side)
-      const e = editorNow.current
-      if (!e) return
-      showCaret(e.view, p)
-      // The words moved, and the selection menu with them.
-      setSelection((now) => now && { ...now, rect: selectionBox(e.view, viewport.current) })
+      followWords(p)
     },
     say: (at, total) => {
       const { page: n, pages } = numbers(at, total)
       return pageLine(n, pages) || 'Page turned'
     },
   })
+
+  // The year turned with the day open: its title takes a year, and maybe a second line, which moves every page break.
+  // Before paint, so the date never stands over the text. A window crossing to a phone's width is laid out by the
+  // pager, with the title as that width shows it.
+  const laidYear = useRef(year)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the year moves the words here; the pager lays out the rest.
+  useLayoutEffect(() => {
+    if (!pager || laidYear.current === year) return
+    laidYear.current = year
+    pager.measure()
+    followWords(pager, focus.writingBehind.current === 'text')
+  }, [pager, year])
 
   /** The title a character is being composed in, and a name given to the piece meanwhile: it waits, and what is typed there next is the newer one. */
   const composing = useRef<EventTarget | null>(null)
@@ -831,7 +850,7 @@ export function Page({
           // journal, and Contents or Days stays in reach (DESIGN.md, Books and chapters, The journal).
           <RunningHeadControl title={openingPage ? name : heading} label={journal ? 'Days' : 'Contents'} open={sheet === 'contents'} onOpen={openContents} />
         ) : page > openingAt ? (
-          <div className="running-head">{heading}</div>
+          <div className="running-head">{year ? `${heading} ${year}` : heading}</div>
         ) : null}
         <HeadTools
           page={shown.page}
@@ -896,6 +915,7 @@ export function Page({
               titleRef={titles.title}
               editable={titleEditable}
               placeholder={piece.kind === 'book' ? 'Chapter title' : 'Untitled'}
+              year={year}
               afterTitlePage={titlePage}
               onFocus={(el) => pager?.show(el.getBoundingClientRect().left)}
               onInput={(text) => {

@@ -74,6 +74,8 @@ interface SectionTitleProps {
   /** False for a journal day, whose title is its date, and while another window writes. */
   editable: boolean
   placeholder: string
+  /** A day from another year: its year, which desktop draws after the date. It is never in the title's own text, so nothing that reads the title takes it. */
+  year?: string | undefined
   /** Opens on a fresh page after a title page. */
   afterTitlePage: boolean
   onFocus(el: HTMLElement): void
@@ -85,7 +87,7 @@ interface SectionTitleProps {
 }
 
 /** An essay's title, a chapter's, or a journal day's date, at the top of its first page. */
-export function SectionTitle({ titleRef, editable, placeholder, afterTitlePage, onFocus, onInput, onDone, onUndoPast }: SectionTitleProps): ReactElement {
+export function SectionTitle({ titleRef, editable, placeholder, year, afterTitlePage, onFocus, onInput, onDone, onUndoPast }: SectionTitleProps): ReactElement {
   return (
     <h1
       ref={titleRef}
@@ -93,6 +95,7 @@ export function SectionTitle({ titleRef, editable, placeholder, afterTitlePage, 
       contentEditable={editable ? 'plaintext-only' : undefined}
       aria-label={editable ? 'Title' : undefined}
       data-placeholder={placeholder}
+      data-year={year}
       spellcheck
       onFocus={(e) => onFocus(e.currentTarget)}
       onInput={(e) => {

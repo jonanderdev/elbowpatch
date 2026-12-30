@@ -719,6 +719,12 @@ button {
   color: var(--secondary);
   pointer-events: none;
 }
+/* The year of a journal day from another year, on desktop only: a phone's title has no room for it. */
+@media (min-width: 700px) {
+  .title[data-year]::after {
+    content: ' ' attr(data-year);
+  }
+}
 
 .body {
   /* The column box (src/page/pager.ts): as tall as the page, as wide as all its pages. */
