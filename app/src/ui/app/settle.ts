@@ -1,6 +1,6 @@
-import { type Deps, sectionIn, storedPiece, storedSection } from '../../domain/pieces'
+import type { Deps } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
-import { type PageSave, type PageSaved, savePage } from '../../domain/savePage'
+import { type PageSaved, savePage } from '../../domain/savePage'
 import { toSay } from '../stores/toSay'
 import { saveOf, type Unsaved, unsaved } from '../stores/unsaved'
 import { inTime } from './settled'
@@ -21,7 +21,8 @@ const under = new Set<string>()
 /**
  * Settles words put aside (0020): each entry goes through `savePage`, as a page's save does, so its words become the
  * text if they were written from what is stored, and a kept moment otherwise. Then the entry goes. At launch, when a
- * section opens, and again while any wait, the newest first: dates decide that order and nothing else.
+ * section opens, and again while any wait. First those of this version, the newest first; then those the version
+ * before left, the oldest first: each is stored with its own date, so none looks overtaken by the one before it.
  *
  * Left alone: an entry of a page still open, in this window or another, which settles it by saving unless it has let go; one whose
  * piece another window holds; one that went, or was written again, since it was read here; and an odd one, whose
@@ -32,10 +33,14 @@ const under = new Set<string>()
  * tried. A save that lands later still settles it. Never throws. `only`: the entries of these sections.
  */
 export async function settleAside(seams: SettleSeams, only?: string[]): Promise<void> {
-  const waiting = unsaved.all().filter((u) => !only || only.includes(u.sectionId))
-  if (waiting.length === 0) return
+  const all = unsaved.all()
+  const asked = all.filter((u) => !only || only.includes(u.sectionId))
+  if (asked.length === 0) return
+  // With one the version before left go the older ones it left for the same piece: settled after it, they would look overtaken.
+  const older = (u: Unsaved): boolean => before(u) && asked.some((o) => before(o) && o.pieceId === u.pieceId && o.at > u.at)
+  const waiting = all.filter((u) => asked.includes(u) || older(u))
   const openElsewhere = await unsaved.openElsewhere()
-  for (const u of waiting) {
+  for (const u of [...waiting.filter((u) => !before(u)), ...waiting.filter(before).reverse()]) {
     // Read a while ago by now: one that went since, or holds other words, is not this copy's to settle.
     if (u.odd || !unsaved.still(u) || unsaved.ofOpenPage(u) || (u.page && openElsewhere.has(u.page)) || under.has(u.key)) continue
     under.add(u.key)
@@ -43,6 +48,9 @@ export async function settleAside(seams: SettleSeams, only?: string[]): Promise<
     if (!(await inTime(settling))) unsaved.failed(u)
   }
 }
+
+/** Left by the version before: it does not say what it was written from, and is stored by its date (savePage). */
+const before = (u: Unsaved): boolean => !u.odd && !u.from
 
 async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): Promise<void> {
   // One writer at a time (0010): while another window holds the piece, its words are that window's to settle.
@@ -63,19 +71,9 @@ async function settle({ deps, lock, holds, settled }: SettleSeams, u: Unsaved): 
 function store(deps: Deps, u: Unsaved): Promise<PageSaved> {
   if (u.from) return savePage(deps, saveOf(u))
   const book = u.piece.kind === 'book'
-  return storeFromBefore(deps, u, {
+  return savePage(deps, {
     ...saveOf(u),
     holds: { words: u.markdown, ...(book && u.title !== null ? { title: u.title } : {}), ...(u.subtitle == null ? {} : { subtitle: u.subtitle }) },
+    leftAt: u.at,
   })
-}
-
-/**
- * An entry from the version before does not say what it was written from. The newer of the two stays the text, by
- * date, as that version had it, and now the other is kept as a moment.
- */
-async function storeFromBefore(deps: Deps, u: Unsaved, save: Pick<PageSave, 'draft' | 'sectionId' | 'holds' | 'name' | 'replaced'>): Promise<PageSaved> {
-  const piece = await storedPiece(deps, u.pieceId)
-  const { working } = await storedSection(deps, u.pieceId, piece ? sectionIn(piece, u.piece, u.sectionId) : u.sectionId)
-  const newer = !working || working.updatedAt < u.at
-  return savePage(deps, { ...save, from: [], open: () => newer })
 }

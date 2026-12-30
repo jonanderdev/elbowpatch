@@ -47,7 +47,8 @@ export interface PageName {
   holds: string
   /**
    * First what the page read or last took to be stored; then each name of its own that may have been stored since.
-   * Left out by words an earlier version put aside, whose name was always stored: it still is, over any.
+   * Left out by words an earlier version put aside, whose name was stored with them: it still is, over any, unless
+   * something was stored for the piece since (`leftAt`).
    */
   from?: string[]
 }
@@ -78,6 +79,11 @@ export interface PageSave {
   open(): boolean
   /** Whether what is to be stored waits no more: settled, or put aside anew, since it was read. Asked inside the transaction. */
   replaced?(): boolean
+  /**
+   * When the version before left it. It does not say what it was written from: it goes by this date instead
+   * (`byItsDate`), and is stored with it.
+   */
+  leftAt?: number
 }
 
 /**
@@ -138,12 +144,13 @@ export function savePage(deps: Deps, asked: PageSave | SaveOnceReached): Promise
     const found = await tx.piece(pieceId)
     const mine = 'reached' in asked ? asked.reached() : asked
     if (!mine) return { piece: found, stored: false }
-    const { draft, holds } = mine
+    const { draft } = mine
     // One left empty was never here (`store`): it is no save for the day listed either.
-    const neverWritten = holds.words === '' && mine.from.every((from) => wordsAre(from, ''))
+    const neverWritten = mine.holds.words === '' && mine.from.every((from) => wordsAre(from, ''))
     // Looked for by each save as it lands: another of the same page, or another window, may have stored the day since it was asked.
     const sectionId = found && !neverWritten ? sectionIn(found, draft, mine.sectionId) : mine.sectionId
-    const save = { ...mine, sectionId }
+    const save = byItsDate(found, await tx.working(sectionId), { ...mine, sectionId })
+    const { holds } = save
     const now = async (stored: boolean, both: Pick<PageSaved, 'kept' | 'already'> = {}): Promise<PageSaved> => ({
       piece: await tx.piece(pieceId),
       stored,
@@ -225,6 +232,25 @@ export function savePage(deps: Deps, asked: PageSave | SaveOnceReached): Promise
   })
 }
 
+/**
+ * A save the version before left goes by its dates, as that version did.
+ * - **Its words:** the newer of the two stays the text, by the date of the stored text, and the other is kept as a moment.
+ * - **Its name, its chapter's title and its subtitle:** only when nothing was stored for the piece after it. Otherwise
+ *   a later save overtook them, as when a save was refused and the writer typed the title on: they are left out, and
+ *   what is stored stays. A chapter the piece does not list has no other title, and keeps its own.
+ * - **Words kept as a moment** stand under the title and subtitle they were left with, which are not stored for it.
+ */
+function byItsDate(found: Piece | undefined, working: Working | undefined, save: PageSave): PageSave {
+  const at = save.leftAt
+  if (at === undefined) return save
+  const newer = !working || working.updatedAt < at
+  const overtaken = found !== undefined && found.updatedAt > at
+  const listed = found?.sections.some((s) => s.sectionId === save.sectionId)
+  const { words, title } = save.holds
+  const holds = newer && overtaken ? { words, ...(listed || title === undefined ? {} : { title }) } : save.holds
+  return { ...save, holds, ...(newer && !overtaken ? {} : { name: () => undefined }), from: [], open: () => newer }
+}
+
 /** A chapter as the book last listed it: its title, and the chapters it stood among. */
 interface Left {
   title: string
@@ -270,8 +296,10 @@ function same(there: PageWords, page: WrittenFrom, has: PageWords): boolean {
  */
 async function store(tx: Tx, deps: Pick<Deps, 'clock'>, save: PageSave): Promise<void> {
   const { draft, sectionId, holds, pages } = save
-  const stamp = deps.clock.now()
   const stored = await tx.piece(draft.id)
+  // What the version before left is stored with its own date, which never moves the piece's back: its piece is
+  // then no newer than its words, and the next one it left does not look overtaken.
+  const stamp = save.leftAt === undefined ? deps.clock.now() : Math.max(save.leftAt, (stored?.updatedAt ?? 0) + 1)
   const working = await tx.working(sectionId)
   const lists = (piece: Piece | undefined): boolean => !!piece?.sections.some((s) => s.sectionId === sectionId)
   let piece = stored
