@@ -118,10 +118,17 @@ test.describe('a journal', () => {
     await expect(openPiece(page)).toHaveAccessibleName('Dream journal, Journal, 1 day, 3 words today')
   })
 
-  test('has its margin rule down both sheets, left of the text', async ({ page }) => {
+  test('has its margin rule down both sheets, left of the text, in the colour of a sheet’s edge', async ({ page }) => {
     await seedJournal(page, { '2026-10-26': 'Rain.' })
-    for (const side of ['left', 'right'] as const)
-      await expect(sheet(page, side)).toHaveCSS('background-image', /^linear-gradient\(rgb\(226, 226, 222\), rgb\(226, 226, 222\)\)/)
+    // Paper's edge is #e3e3dd, night's #3b3b39.
+    for (const [colorScheme, edge] of [
+      ['light', '227, 227, 221'],
+      ['dark', '59, 59, 57'],
+    ] as const) {
+      await page.emulateMedia({ colorScheme })
+      for (const side of ['left', 'right'] as const)
+        await expect(sheet(page, side)).toHaveCSS('background-image', new RegExp(`^linear-gradient\\(rgb\\(${edge}\\), rgb\\(${edge}\\)\\)`))
+    }
     await expect(sheet(page, 'right')).toHaveCSS('background-position-x', phone(page) ? /^30px/ : /^36px/)
     await expect(page.locator('.open-journal')).toHaveCSS('border-top-right-radius', '14px')
   })
