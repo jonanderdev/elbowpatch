@@ -276,6 +276,14 @@ async function openQuiet(page: Page): Promise<() => Promise<void>> {
   }
 }
 
+/** How far the selection menu stands above the words it is for: 10px. */
+const menuAbove = (page: Page) =>
+  page.evaluate(() => {
+    const words = [...getSelection()!.getRangeAt(0).getClientRects()].filter((b) => b.height > 0 && b.left >= 0 && b.right <= innerWidth)
+    const menu = document.querySelector('.selection-menu')
+    return menu && Math.round(Math.min(...words.map((b) => b.top)) - menu.getBoundingClientRect().bottom)
+  })
+
 test('the page slides up just enough for the line being written, at once, and stays when the line goes', async ({ page }) => {
   await short(page)
   const sayNow = await openQuiet(page)
@@ -342,6 +350,37 @@ test('a selection grown to the foot keeps its moving end in view', async ({ page
   const now = await measured(page)
   expect(now.slid).toBeGreaterThan(0)
   expect(now.strip! - now.bottom).toBeGreaterThanOrEqual(-1)
+  await expect.poll(() => menuAbove(page)).toBe(10)
+})
+
+test('the selection menu stays over its words as the writer scrolls the window', async ({ page }) => {
+  await short(page)
+  await openQuiet(page)
+  await caretAbove(page, 400)
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect.poll(() => menuAbove(page)).toBe(10)
+  await page.mouse.move(200, 300)
+  await page.mouse.wheel(0, 50)
+  await expect.poll(() => measured(page).then((m) => m.slid)).toBe(50)
+  await expect.poll(() => menuAbove(page)).toBe(10)
+})
+
+test('a window resized while the line shows does not pull back a writer who scrolled away to read', async ({ page }) => {
+  // Short enough to scroll the caret out of sight.
+  const width = page.viewportSize()!.width
+  await page.setViewportSize({ width, height: 400 })
+  const sayNow = await openQuiet(page)
+  await caretAbove(page, 200)
+  await page.evaluate(() => window.scrollTo(0, 240))
+  const away = await measured(page)
+  expect(away.bottom).toBeLessThan(away.head)
+  await sayNow()
+  // As much as a phone's browser bar gives back.
+  await page.setViewportSize({ width, height: 440 })
+  await page.waitForTimeout(400)
+  await expect(line(page)).toBeVisible()
+  // Within what the resize itself moves, nowhere near the caret.
+  expect(Math.abs((await measured(page)).slid - away.slid)).toBeLessThanOrEqual(5)
 })
 
 test('a window made smaller while the line shows: the strip comes, and the line being written is clear of it', async ({ page }) => {
@@ -399,6 +438,7 @@ test('a passage brought back near the foot, left selected, has its end in view',
   expect(now.slid).toBeGreaterThan(0)
   expect(now.strip! - now.bottom).toBeGreaterThanOrEqual(-1)
   expect(now.top).toBeGreaterThan(now.head)
+  await expect.poll(() => menuAbove(page)).toBe(10)
 })
 
 test('back from the library with a line waiting, the caret put back near the foot is in view', async ({ page }) => {

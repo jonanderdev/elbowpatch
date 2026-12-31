@@ -461,7 +461,8 @@ export function Page({
     const on = (): void => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        clearNow.current.keepClear(clearNow.current.beingWritten())
+        // With the keyboard down the pager lays the page out again, and asks for itself (onRelayout).
+        if (screen.current?.hasAttribute('data-keyboard')) clearNow.current.keepClear(clearNow.current.beingWritten())
       })
     }
     vv.addEventListener('resize', on)
@@ -469,6 +470,13 @@ export function Page({
       vv.removeEventListener('resize', on)
       cancelAnimationFrame(frame)
     }
+  }, [editor])
+  // The selection menu stays over its words as the window scrolls, by the writer or for a line at the foot (as usePart does).
+  useEffect(() => {
+    if (!editor) return
+    const look = (): void => setSelection((now) => (now?.rect ? { ...now, rect: selectionBox(editor.view, viewport.current) } : now))
+    window.addEventListener('scroll', look, { passive: true })
+    return () => window.removeEventListener('scroll', look)
   }, [editor])
   useOpenAtPlace(editor, pager, opened, covered)
   usePageTurns({
