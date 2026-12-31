@@ -279,7 +279,7 @@ test('Contents opens with the keyboard up, and the writer stays in the text', as
 
 test('with the keyboard up the running head carries the chapter once its title has slid away, and opens Contents', async ({ page }) => {
   phoneOnly(page)
-  await importBook(page, `# One\n\nFirst.\n\n# Two\n\n${long(3)}\n`)
+  await importBook(page, `# One\n\n${long(3)}\n\n# Two\n\n${long(3)}\n`)
   for (const name of ['Two', 'One']) {
     await openChapter(page, name)
     await writeHere(page)
@@ -287,6 +287,8 @@ test('with the keyboard up the running head carries the chapter once its title h
     await expect(runningHead(page)).toHaveAccessibleName(`${BOOK}. Contents`)
     await page.setViewportSize({ width: 390, height: 400 })
     await expect(page.locator('.writing-bar')).toBeVisible()
+    // The page slides to the caret by itself as the keyboard comes up: a scroll before that would be undone.
+    await expect(runningHead(page)).toHaveAccessibleName(`${name}. Contents`)
     const scroller = page.locator('.page-scroll')
     await scroller.evaluate((el) => el.scrollTo(0, 0))
     await expect(runningHead(page)).toHaveAccessibleName(`${BOOK}. Contents`)

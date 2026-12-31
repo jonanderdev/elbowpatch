@@ -489,6 +489,8 @@ test('with the keyboard up the running head carries the day once its date has sl
   await expect(named('Journal')).toBeVisible()
   await page.setViewportSize({ width: 390, height: 400 })
   await expect(page.locator('.writing-bar')).toBeVisible()
+  // The page slides to the caret by itself as the keyboard comes up: a scroll before that would be undone.
+  await expect(named('Friday 30 October')).toBeVisible()
   const scroller = page.locator('.page-scroll')
   await scroller.evaluate((el) => el.scrollTo(0, 0))
   await expect(named('Journal')).toBeVisible()
