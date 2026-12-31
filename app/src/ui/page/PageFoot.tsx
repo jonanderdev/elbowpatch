@@ -56,6 +56,8 @@ export function PageFoot({
   const said = pageLine(page, count)
   return (
     <>
+      {/* Before the foot, so the page button stands over it. */}
+      {quiet && !keyboard && <div className="foot-strip" aria-hidden="true" />}
       {folio && (
         <div className="folio" aria-hidden="true">
           {page}

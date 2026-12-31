@@ -935,6 +935,45 @@ button.count[aria-expanded='true'] {
   max-width: calc(100% - var(--side) - 60px);
   color: var(--secondary);
 }
+/* In a window smaller than the page (as .page-screen's least heights) a calm line stands on a strip of the page, as the
+   head does once it scrolls, so the text thins out before it meets the words (DESIGN.md, Lines at the page's foot).
+   No z-index: it lies over the text, and under the rail and the page button. */
+.foot-strip {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* As far up as the line, which the tools bar lifts, or a third line of words on a narrow phone (useClearOfCard). */
+  --solid: max(calc(var(--rise) + 70px), var(--line-reach, 0px));
+  height: calc(var(--solid) + 58px);
+  background: linear-gradient(to top, var(--page) var(--solid), color-mix(in srgb, var(--page) 0%, transparent));
+  pointer-events: none;
+}
+/* While it is there the window scrolls as much further as the page's last line needs to clear it (useClearOfCard). The
+   room is an edge under the page, so the page keeps its size, and its layout. */
+@media (max-width: 699.98px) and (max-height: 657.98px) {
+  .foot-strip {
+    display: block;
+  }
+  .page-screen:not([data-keyboard]) {
+    min-height: calc(var(--page-height, 658px) + var(--line-room, 0px));
+    border-bottom: var(--line-room, 0px) solid transparent;
+  }
+}
+@media (min-width: 700px) and (max-height: 764.98px) {
+  .foot-strip {
+    display: block;
+    /* As wide as the page (540, in PAGES), which stands on the window's middle. */
+    left: calc(50% - 270px * var(--k, 1));
+    right: auto;
+    width: calc(540px * var(--k, 1));
+  }
+  .page-screen:not([data-keyboard]) {
+    min-height: calc(var(--page-height, 765px) + var(--line-room, 0px));
+    border-bottom: var(--line-room, 0px) solid transparent;
+  }
+}
 /* The tools bar stands where the line does: the line waits above it, so the bar can still be pressed. */
 .page-screen[data-tools] .line {
   bottom: calc(var(--rise) + (var(--foot) - 44px) / 2 + 44px + 12px);
