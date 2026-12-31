@@ -856,6 +856,33 @@ test('a desktop window less than 765 tall keeps the page at its least scale, and
   await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.page-screen')!.getBoundingClientRect().height))).toBe(765)
 })
 
+test('a desktop window made shorter with a piece open is the window opened at that height', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'on a phone it is the keyboard')
+  await newEssay(page)
+  await fill(page, 3)
+  await page.keyboard.type('The end.')
+  await saved(page, 'The end.')
+  const stands = () =>
+    page.evaluate(() => {
+      const box = (s: string) => {
+        const { x, y, width, height } = document.querySelector(s)!.getBoundingClientRect()
+        return [x, y + scrollY, width, height].map(Math.round)
+      }
+      const root = document.scrollingElement!
+      return { screen: box('.page-screen'), text: box('.pager'), head: box('.head'), window: root.clientHeight, scrolls: root.scrollHeight }
+    })
+  // The text has the focus, as it has with a keyboard up.
+  await expect(page.locator('.body')).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 640 })
+  await expect.poll(stands).toMatchObject({ screen: [0, 0, 1440, 765], window: 640, scrolls: 765 })
+  await expect(page.locator('.page-screen')).not.toHaveAttribute('data-keyboard')
+  await expect(page.locator('.writing-bar')).toHaveCount(0)
+  const shortened = await stands()
+  await page.reload()
+  await expect(page.locator('.body')).toContainText('The end.')
+  await expect.poll(stands).toEqual(shortened)
+})
+
 test('on desktop the page holds the same words at any window size: only its scale changes', async ({ page }) => {
   test.skip(page.viewportSize()!.width < 700, 'a phone’s page follows the height of its screen')
   await newEssay(page)
@@ -1020,6 +1047,36 @@ test('with the phone keyboard up the bars stand on it, and the page scrolls betw
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0)
   await expect(page.locator('.head')).not.toHaveAttribute('data-scrolled')
 })
+
+// A phone that claims a mouse it does not have, a tablet with one: the browser may say so for its main pointer, or
+// for every pointer, and only the touch points tell of the screen.
+for (const [says, coarse, touchPoints] of [
+  ['its main pointer is a mouse', ['(any-pointer: coarse)'], 0],
+  ['it has only a mouse, on a screen with touch points', [], 5],
+] as const) {
+  test(`the keyboard is noticed where the browser says ${says}`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 700, 'the keyboard is a phone’s')
+    await page.addInitScript(
+      ({ coarse, touchPoints }) => {
+        const real = window.matchMedia.bind(window)
+        window.matchMedia = (query) => {
+          if (/pointer: coarse/.test(query)) return real((coarse as readonly string[]).includes(query) ? 'all' : 'not all')
+          return real(/pointer: fine/.test(query) ? 'all' : query)
+        }
+        Object.defineProperty(navigator, 'maxTouchPoints', { get: () => touchPoints })
+      },
+      { coarse, touchPoints },
+    )
+    await newEssay(page)
+    await fill(page, 2)
+    await page.setViewportSize({ width: 390, height: 500 })
+    await expect(page.locator('.page-screen')).toHaveAttribute('data-keyboard')
+    await expect.poll(() => keyboardUp(page)).toMatchObject({ screen: 500, head: 0, bar: 488, button: 488, caretAboveBar: true })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('.page-screen')).not.toHaveAttribute('data-keyboard')
+    await expect(page.locator('.writing-bar')).toHaveCount(0)
+  })
+}
 
 test('in a title field the writing bar keeps undo, redo and hide keyboard, and undo stays in that field', async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 700, 'the keyboard is a phone’s')
