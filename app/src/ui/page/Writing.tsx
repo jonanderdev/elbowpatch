@@ -145,9 +145,9 @@ let tallest = { width: 0, height: 0 }
 /**
  * Whether the on-screen keyboard is up. The keyboard may shrink the window itself (a phone's browser, and
  * Android with `interactive-widget=resizes-content`) or only the part of it on view (iPhone, installed), so
- * it is told by the visible height falling below the tallest it has been at this width. Only where a finger
- * is the main pointer: a phone, or a tablet, even with a mouse. Anywhere else, a laptop with a touch screen
- * included, a shorter window is only that. While it is up,
+ * it is told by the visible height falling below the tallest it has been at this width. With no touch screen
+ * a shorter window is only that. On a laptop with one it is still taken for a keyboard: nothing tells the two
+ * apart there, and a keyboard missed is worse. While it is up,
  * `--visible-height` on the root is the height left above it: the page screen takes that height, so the head
  * and the bars stand at its edges by CSS alone and the page scrolls inside it (DESIGN.md, Control). Written
  * on a resize, never on a scroll: nothing follows the scroll frame by frame.
@@ -170,8 +170,9 @@ export function useKeyboard(): boolean {
       const width = root.clientWidth
       // A pinch zoom shrinks the visible height too: measure at scale 1.
       const height = vv.height * vv.scale
-      // Safari answers nothing to a page being reloaded.
-      const touch = matchMedia('(pointer: coarse)')?.matches
+      // Either says there is a touch screen: a phone may claim a mouse, for its main pointer or for all of them, and
+      // a browser may hide its touch points. (Safari's matchMedia answers nothing to a page being reloaded.)
+      const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)')?.matches
       if (!touch || width !== tallest.width) tallest = { width, height }
       tallest.height = Math.max(tallest.height, height)
       // A few px of browser chrome is not a keyboard.
