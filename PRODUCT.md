@@ -6,7 +6,7 @@ Why it exists, and what it will never do, is in [MANIFESTO.md](MANIFESTO.md). Th
 
 ## What it is
 
-An installable web app that opens on one page and nothing else. The writer writes with no save button. Behind the page, the app keeps moments of the writing as it grows, so the writer can look back through a piece and bring back anything lost. The writing stays on the device as plain Markdown and leaves only for a place the writer connects.
+An installable web app that opens on one page and nothing else. The writer writes with no save button. Behind the page, the app keeps moments of the writing as it grows, so the writer can look back through a piece and bring back what they lost. The writing stays on the device as plain Markdown and leaves only for a place the writer connects.
 
 It is a static site with no server of its own. It runs in the browser, installs on phone, tablet and desktop, and works offline. The maintainer hosts the main copy at elbowpatch.app; anyone can host their own.
 
@@ -63,7 +63,7 @@ Nothing blocks these. Each starts when the maintainer says so, and only if it ma
 
 ## Constraints
 
-- **Never lose a word.** The latest text is saved as you write, the writer can always go back, and older moments thin out with age. A piece put away can come back for 30 days.
+- **Never lose a word.** The latest text is saved as they write, the writer can always go back, and older moments thin out with age. A piece put away can come back for 30 days.
 - **Offline, private, no account.** It works fully offline. No writing leaves the device unless the writer connects a place. No cookies, no tracking in the editor; analytics, if any, are cookieless, page-level and off for self-hosters by default (docs/decisions/0014).
 - **Free forever and open source** under the MIT License, as a static site anyone can host.
 - **Each piece has its own language**, for hyphenation and spellcheck.

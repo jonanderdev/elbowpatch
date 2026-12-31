@@ -719,6 +719,12 @@ button {
   color: var(--secondary);
   pointer-events: none;
 }
+/* The year of a journal day from another year, on desktop only: a phone's title has no room for it. */
+@media (min-width: 700px) {
+  .title[data-year]::after {
+    content: ' ' attr(data-year);
+  }
+}
 
 .body {
   /* The column box (src/page/pager.ts): as tall as the page, as wide as all its pages. */
@@ -1705,7 +1711,7 @@ button.count[aria-expanded='true'] {
 }
 .open-journal .open-sheet {
   background:
-    linear-gradient(var(--surface-line), var(--surface-line)) var(--margin-rule) 0 / 1px 100% no-repeat,
+    linear-gradient(var(--sheet-edge), var(--sheet-edge)) var(--margin-rule) 0 / 1px 100% no-repeat,
     var(--sheet);
 }
 /* An open essay: its first page on the top one of its sheets, centred. The two under it reach a little past it on a
