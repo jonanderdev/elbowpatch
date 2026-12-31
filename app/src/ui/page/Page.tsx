@@ -251,6 +251,7 @@ export function Page({
     onRelayout: (p) => {
       rail.laidOut(p.g.side)
       followWords(p)
+      clearNow.current.again()
     },
     say: (at, total) => {
       const { page: n, pages } = numbers(at, total)
@@ -357,8 +358,36 @@ export function Page({
 
   const shown = numbers(page, count)
 
+  // A sheet over the page: the phone's, which a tap outside closes. The focus can stay in the text under it,
+  // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
+  // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
+  const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
+  // Said once, so not while the foot is out of sight, behind the library, a sheet, or the phone's keyboard and its bar;
+  // nor while the tools bar is there, which would lift it onto the text.
+  const kept = useToSayLine({
+    deps,
+    piece,
+    sectionId,
+    live,
+    writes: !readOnly,
+    free: !failed && line === null && !covered && !tools && !sheetOver && !keyboard,
+  })
+
   const caretKeys = useCaretKeys(pager, flow)
-  const clear = useClearOfCard({ screen, scroller, flow, head, writingBar, editor: editorNow, keyboard, writer, failed, line, note: refused })
+  const clear = useClearOfCard({
+    screen,
+    scroller,
+    flow,
+    head,
+    writingBar,
+    editor: editorNow,
+    keyboard,
+    writer,
+    failed,
+    line: line ?? kept,
+    note: refused,
+    tools,
+  })
   // Read when the visible height changes, long after this render.
   const clearNow = useRef(clear)
   clearNow.current = clear
@@ -463,6 +492,9 @@ export function Page({
   const noCaret = (): HTMLElement | null =>
     phone ? pageButton.current : (screen.current?.querySelector<HTMLElement>('.contents-rail:not([data-folded]) [aria-current="true"]') ?? railToggle.current)
   const focus = useFocusOnOpen({ opened, editor, saving, titles, covered, readOnly, titlePage, titleEditable, noCaret })
+  // Back from the library, a line that waited there comes before the caret, which the effects above just placed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what places the caret is the trigger.
+  useEffect(() => clearNow.current.again(), [covered, readOnly, editor, saving])
 
   // A chapter chosen in Contents: the writer's place follows, once the page they left has had its
   // last save, so its place never lands after this one. Once, as the page opens.
@@ -735,20 +767,6 @@ export function Page({
     return () => window.removeEventListener('pointerdown', onDown)
   }, [covered, closeSheet])
 
-  // A sheet over the page: the phone's, which a tap outside closes. The focus can stay in the text under it,
-  // to keep the keyboard up, and iOS paints its caret above the sheet, so the page's fields hide it (styles.css).
-  // A sheet from the desktop head stands beside the page while the writer types, and leaves the caret alone.
-  const sheetOver = sheet === 'contents' ? phone : sheet !== null && !anchor
-  // Said once, so not while the foot is out of sight, behind the library, a sheet, or the phone's keyboard and its bar;
-  // nor while the tools bar is there, which would lift it onto the text.
-  const kept = useToSayLine({
-    deps,
-    piece,
-    sectionId,
-    live,
-    writes: !readOnly,
-    free: !failed && line === null && !covered && !tools && !sheetOver && !keyboard,
-  })
   /** The line the page opened with, one said after a passage was brought back, or after a save kept both, is calm: secondary, with no surface, and the folio or the day's words stand aside for it. */
   const calm = kept !== null || (line !== null && (line === opened.line || line === brought) && writer !== 'elsewhere' && !failed)
 

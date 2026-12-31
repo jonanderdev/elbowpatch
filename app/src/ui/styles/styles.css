@@ -944,14 +944,21 @@ button.count[aria-expanded='true'] {
   left: 0;
   right: 0;
   bottom: 0;
-  --solid: calc(var(--rise) + 70px);
+  /* As far up as the line, which the tools bar lifts, or a third line of words on a narrow phone (useClearOfCard). */
+  --solid: max(calc(var(--rise) + 70px), var(--line-reach, 0px));
   height: calc(var(--solid) + 58px);
   background: linear-gradient(to top, var(--page) var(--solid), color-mix(in srgb, var(--page) 0%, transparent));
   pointer-events: none;
 }
+/* While it is there the window scrolls as much further as the page's last line needs to clear it (useClearOfCard). The
+   room is an edge under the page, so the page keeps its size, and its layout. */
 @media (max-width: 699.98px) and (max-height: 657.98px) {
   .foot-strip {
     display: block;
+  }
+  .page-screen:not([data-keyboard]) {
+    min-height: calc(var(--page-height, 658px) + var(--line-room, 0px));
+    border-bottom: var(--line-room, 0px) solid transparent;
   }
 }
 @media (min-width: 700px) and (max-height: 764.98px) {
@@ -961,6 +968,10 @@ button.count[aria-expanded='true'] {
     left: calc(50% - 270px * var(--k, 1));
     right: auto;
     width: calc(540px * var(--k, 1));
+  }
+  .page-screen:not([data-keyboard]) {
+    min-height: calc(var(--page-height, 765px) + var(--line-room, 0px));
+    border-bottom: var(--line-room, 0px) solid transparent;
   }
 }
 /* The tools bar stands where the line does: the line waits above it, so the bar can still be pressed. */
