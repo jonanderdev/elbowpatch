@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { seedBook } from './seeded'
 
 // The line being written stays where it is (src/ui/page/useHeldStill.ts). Chromium looks for the caret in the wrong place in
 // a paragraph that runs over from the page before, so that is where these are written: with a phone's keyboard up, where
@@ -32,8 +33,8 @@ const line = (page: Page) =>
     }
   })
 
-/** An essay whose last paragraph, `long` × PARAGRAPH, comes after `before` of them, the caret at its end on page 2; and too little height for the page. */
-async function writing(page: Page, before: number, long: number) {
+/** An essay whose last paragraph, `long` × PARAGRAPH, comes after `before` of them, the caret at its end on page `on`; and too little height for the page. */
+async function writing(page: Page, before: number, long: number, on = 2) {
   await page.goto('./')
   await page.locator('.start.essay').click()
   await expect(page.locator('.title')).toBeFocused()
@@ -45,8 +46,8 @@ async function writing(page: Page, before: number, long: number) {
     await page.keyboard.press('Enter')
   }
   await page.keyboard.insertText(Array(long).fill(PARAGRAPH).join(' '))
-  if (onPhone(page)) await expect(page.locator('.page-button')).toHaveAttribute('aria-label', /^Page 2 of 2\b/)
-  else await expect(page.locator('.head-tools .count .visually-hidden')).toHaveText(/^Page 2 of 2\b/)
+  if (onPhone(page)) await expect(page.locator('.page-button')).toHaveAttribute('aria-label', new RegExp(`^Page ${on} of ${on}\\b`))
+  else await expect(page.locator('.head-tools .count .visually-hidden')).toHaveText(new RegExp(`^Page ${on} of ${on}\\b`))
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 500 })
   if (onPhone(page)) await expect(page.locator('.writing-bar')).toBeVisible()
   await expect.poll(() => line(page).then((l) => l.foot - l.bottom)).toBeGreaterThan(0)
@@ -135,6 +136,44 @@ test('a writer who scrolled away to read is left alone, and comes back to the li
   expect(await scroller(page).evaluate((el) => el.scrollTop)).toBe(0)
   await page.keyboard.type('.')
   await expect.poll(() => line(page).then((l) => l.bottom <= l.foot && l.top >= l.head)).toBe(true)
+})
+
+/** Where the field with the focus stands from the window's top, and what stands over and under it. */
+const field = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.activeElement!.getBoundingClientRect()
+    const foot = document.querySelector('.writing-bar')?.getBoundingClientRect().top ?? document.documentElement.clientHeight
+    return { top: Math.round(at.top), inSight: at.bottom > 70 && at.top >= 0 && at.top < foot }
+  })
+
+test('a key that goes from the text to the title shows the title', async ({ page }) => {
+  await writing(page, 1, 1, 1)
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: onPhone(page) ? 420 : 400 })
+  await settled(page)
+  await scroller(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await settled(page)
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.locator('.title')).toBeFocused()
+  await settled(page)
+  expect(await field(page)).toMatchObject({ inSight: true })
+  await page.keyboard.type('x')
+  await settled(page)
+  expect(await field(page)).toMatchObject({ inSight: true })
+})
+
+test('a turn from the text to the book’s title page shows its title', async ({ page }) => {
+  await seedBook(page, { chapters: [{ title: 'Salt', text: Array(3).fill(PARAGRAPH).join('\n\n') }], place: { chapter: 0, paragraph: 2 } })
+  await page.goto('./#/p/book')
+  await expect(page.locator('.body')).toHaveAttribute('contenteditable', 'true')
+  await page.locator('.body p').last().click()
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: onPhone(page) ? 420 : 400 })
+  await settled(page)
+  await scroller(page).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await settled(page)
+  await page.keyboard.press('PageUp')
+  await expect(page.locator('.book-title')).toBeFocused()
+  await settled(page)
+  expect(await field(page)).toMatchObject({ inSight: true })
 })
 
 test('the wheel moves the page as far with someone typing as without', async ({ page }) => {

@@ -19,6 +19,8 @@ const caretNow = (): [Node | null, number] => {
  * own task for it (not by an `input` listener: the browser scrolls after it). A caret moved: in the next task, for the
  * editor hears of it only after the paint, or as the scroll is told, if a frame comes first. No later than that, so a
  * wheel or a finger moving the page meanwhile keeps what it moved. A scroll with the caret where it was is the writer's.
+ * Only for a caret that stays in the text: a key that takes the focus out of it, as to a title, leaves the page to the
+ * browser, which shows where the writer went.
  *
  * `scrolls` is what the page slides in now. Returns what puts it back, for the editor to call before it slides the page
  * for its caret.
@@ -31,7 +33,9 @@ export function useHeldStill(text: RefObject<HTMLElement | null>, scrolls: () =>
   const putBack = useRef((): void => {
     const was = stood.current
     stood.current = null
-    if (was && was.el.scrollTop !== was.top) was.el.scrollTop = was.top
+    const el = text.current
+    if (!was || !el || document.activeElement !== el || !el.contains(caretNow()[0])) return
+    if (was.el.scrollTop !== was.top) was.el.scrollTop = was.top
   }).current
 
   useEffect(() => {
