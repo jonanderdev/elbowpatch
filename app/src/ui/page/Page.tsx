@@ -396,7 +396,7 @@ export function Page({
   // around the text: with one, the editor would answer before Chromium has scrolled, which then has the last word.
   // On the next frame Return may have gone on to the text, which this leaves alone.
   const titleClear = (): void => clearNow.current.keepClear(clearNow.current.inTitle())
-  const putBack = useHeldStill(mount, scroller)
+  const putBack = useHeldStill(mount, () => (keyboard ? scroller.current : document.scrollingElement))
   const editor = useEditor(mount, content, piece.lang, resume, {
     editable: () => !readOnly,
     onChange(markdown) {

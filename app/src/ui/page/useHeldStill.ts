@@ -1,47 +1,74 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
+/** Keys that do nothing alone, and are held while the mouse selects or the wheel turns. */
+const HELD = ['Shift', 'Control', 'Alt', 'Meta']
+
+/** Where the browser has the caret now, whatever the editor has heard. */
+const caretNow = (): [Node | null, number] => {
+  const s = getSelection()
+  return [s?.focusNode ?? null, s?.focusOffset ?? 0]
+}
+
 /**
- * Typing never moves the page by itself. At each letter Chromium scrolls to show the caret, and in a paragraph that
- * runs over from the page before it looks for it in the wrong place, as if the paragraph did not break: the line being
- * written would jump to the top of the screen. So the page is put back where it stood as the letter was about to go in,
- * and what moves it then is `useClearOfCard` alone.
+ * Writing never moves the page by itself. At each letter, and as a key moves the caret, Chromium scrolls to show the
+ * caret, and in a paragraph that runs over from the page before it looks for it in the wrong place, as if the paragraph
+ * did not break: the line being written would jump to the top of the screen, or out of it. So the page is put back where
+ * it stood before the key, and what moves it then is `useClearOfCard` alone.
  *
- * All of it is within the browser's one task for the letter, before anything is painted, so the page never shows
- * elsewhere, and a finger moving it goes on from where it was. Not by an `input` listener: the browser scrolls after it.
+ * Always before anything is painted, so the page never shows elsewhere. A letter: as the text changes, in the browser's
+ * own task for it (not by an `input` listener: the browser scrolls after it). A caret moved: in the next task, for the
+ * editor hears of it only after the paint, or as the scroll is told, if a frame comes first. No later than that, so a
+ * wheel or a finger moving the page meanwhile keeps what it moved. A scroll with the caret where it was is the writer's.
  *
- * Returns what puts the page back, for the editor to call before it slides the page for its caret.
+ * `scrolls` is what the page slides in now. Returns what puts it back, for the editor to call before it slides the page
+ * for its caret.
  */
-export function useHeldStill(text: RefObject<HTMLElement | null>, scroller: RefObject<HTMLElement | null>): () => void {
-  /** Where the page stood before the letter being typed; null once it is in. */
-  const stood = useRef<number | null>(null)
+export function useHeldStill(text: RefObject<HTMLElement | null>, scrolls: () => Element | null): () => void {
+  /** Where the page stood before the key, and the caret; null once it is dealt with. */
+  const stood = useRef<{ el: Element; top: number; caret: [Node | null, number] } | null>(null)
+  const scrollsNow = useRef(scrolls)
+  scrollsNow.current = scrolls
   const putBack = useRef((): void => {
-    const el = scroller.current
-    if (el && stood.current !== null && el.scrollTop !== stood.current) el.scrollTop = stood.current
+    const was = stood.current
     stood.current = null
+    if (was && was.el.scrollTop !== was.top) was.el.scrollTop = was.top
   }).current
 
   useEffect(() => {
     const el = text.current
     if (!el) return
-    let frame = 0
-    const before = (): void => {
-      stood.current ??= scroller.current?.scrollTop ?? null
-      // A key that changed nothing: by the next frame the writer may have moved the page.
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        stood.current = null
-      })
+    const before = (e: Event): void => {
+      if (e instanceof KeyboardEvent && HELD.includes(e.key)) return
+      const scroller = scrollsNow.current()
+      if (!stood.current && scroller) stood.current = { el: scroller, top: scroller.scrollTop, caret: caretNow() }
+      next.port2.postMessage(null)
     }
-    // The editor mostly answers first. On Android it hears of Backspace a moment late, after a paint.
+    const moved = (): void => {
+      const [node, offset] = caretNow()
+      const was = stood.current?.caret
+      if (was && (was[0] !== node || was[1] !== offset)) putBack()
+    }
+    // The browser is done with the key: a message is a task of its own, and comes sooner than any timer.
+    const next = new MessageChannel()
+    next.port1.onmessage = () => {
+      moved()
+      stood.current = null
+    }
+    // The editor mostly answers a letter first. On Android it hears of Backspace a moment late, after a paint.
     const changed = new MutationObserver(putBack)
     changed.observe(el, { childList: true, characterData: true, subtree: true })
+    el.addEventListener('keydown', before)
     el.addEventListener('beforeinput', before)
+    // On the way down: a scroll inside the page does not bubble.
+    document.addEventListener('scroll', moved, { capture: true, passive: true })
     return () => {
-      cancelAnimationFrame(frame)
+      next.port1.close()
       changed.disconnect()
+      el.removeEventListener('keydown', before)
       el.removeEventListener('beforeinput', before)
+      document.removeEventListener('scroll', moved, { capture: true })
     }
-  }, [text, scroller, putBack])
+  }, [text, putBack])
 
   return putBack
 }
