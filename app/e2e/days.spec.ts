@@ -481,6 +481,31 @@ test('from a day’s second page the running head names the day and drops the mo
   expect((await sheet(page).boundingBox())!.y).toBe(56)
 })
 
+test('with the keyboard up the running head carries the day once its date has slid away, and opens Days', async ({ page }) => {
+  phoneOnly(page)
+  await openJournal(page, { ...DAYS, '2026-10-30': LONG.slice(0, 500) })
+  await caretToEnd(page)
+  const named = (name: string) => page.getByRole('button', { name: `${name}. Days` })
+  await expect(named('Journal')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 400 })
+  await expect(page.locator('.writing-bar')).toBeVisible()
+  const scroller = page.locator('.page-scroll')
+  await scroller.evaluate((el) => el.scrollTo(0, 0))
+  await expect(named('Journal')).toBeVisible()
+  await scroller.evaluate((el) => el.scrollTo(0, 200))
+  await expect(named('Friday 30 October')).toBeVisible()
+
+  await named('Friday 30 October').click()
+  await expect(sheet(page)).toBeVisible()
+  await expect(page.locator('.body')).toBeFocused()
+  await sheet(page).getByRole('button', { name: 'Done' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(page.locator('.body')).toBeFocused()
+
+  await scroller.evaluate((el) => el.scrollTo(0, 0))
+  await expect(named('Journal')).toBeVisible()
+})
+
 test('the running head’s arrow points down when Days is closed, up while it is open, and tapped again it closes', async ({ page }) => {
   phoneOnly(page)
   await openJournal(page)

@@ -46,6 +46,7 @@ import { useRail } from './useRail'
 import { useRejoin } from './useRejoin'
 import { heldFor, useRemoveChapter } from './useRemoveChapter'
 import { useSaving } from './useSaving'
+import { useTitleAway } from './useTitleAway'
 import { LINE_STAYS, useToSayLine } from './useToSayLine'
 import { FieldBar, SelectionMenu, useKeyboard, WritingBar } from './Writing'
 
@@ -842,6 +843,9 @@ export function Page({
 
   const openingAt = titlePage ? 1 : 0
   const openingPage = page === openingAt
+  // On a phone with the keyboard up, the opening page's head is a later page's once the title has slid away.
+  const titleAway = useTitleAway({ scroller, head, title: titles.title, watched: phone && keyboard && openingPage })
+  const titleInHead = !openingPage || titleAway
   // A journal's count goes by the day on the page.
   const dayShown = journal ? { day: dayShort(dayOpen, deps.clock.now()) } : {}
 
@@ -891,9 +895,9 @@ export function Page({
         ) : null}
         {phone && (book || journal) && !(titlePage && page === 0) ? (
           // A chapter's or a day's opening page carries its title or date already: its head names the book or the
-          // journal, and Contents or Days stays in reach (DESIGN.md, Books and chapters, The journal).
-          <RunningHeadControl title={openingPage ? name : heading} label={journal ? 'Days' : 'Contents'} open={sheet === 'contents'} onOpen={openContents} />
-        ) : page > openingAt ? (
+          // journal, and Contents or Days stays in reach (DESIGN.md, Books and chapters, The journal). Slid away, it is the head's.
+          <RunningHeadControl title={titleInHead ? heading : name} label={journal ? 'Days' : 'Contents'} open={sheet === 'contents'} onOpen={openContents} />
+        ) : page >= openingAt && titleInHead ? (
           <div className="running-head">{year ? `${heading} ${year}` : heading}</div>
         ) : null}
         <HeadTools
