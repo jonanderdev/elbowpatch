@@ -856,6 +856,33 @@ test('a desktop window less than 765 tall keeps the page at its least scale, and
   await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.page-screen')!.getBoundingClientRect().height))).toBe(765)
 })
 
+test('a desktop window made shorter with a piece open is the window opened at that height', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 700, 'on a phone it is the keyboard')
+  await newEssay(page)
+  await fill(page, 3)
+  await page.keyboard.type('The end.')
+  await saved(page, 'The end.')
+  const stands = () =>
+    page.evaluate(() => {
+      const box = (s: string) => {
+        const { x, y, width, height } = document.querySelector(s)!.getBoundingClientRect()
+        return [x, y + scrollY, width, height].map(Math.round)
+      }
+      const root = document.scrollingElement!
+      return { screen: box('.page-screen'), text: box('.pager'), head: box('.head'), window: root.clientHeight, scrolls: root.scrollHeight }
+    })
+  // The text has the focus, as it has with a keyboard up.
+  await expect(page.locator('.body')).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 640 })
+  await expect.poll(stands).toMatchObject({ screen: [0, 0, 1440, 765], window: 640, scrolls: 765 })
+  await expect(page.locator('.page-screen')).not.toHaveAttribute('data-keyboard')
+  await expect(page.locator('.writing-bar')).toHaveCount(0)
+  const shortened = await stands()
+  await page.reload()
+  await expect(page.locator('.body')).toContainText('The end.')
+  await expect.poll(stands).toEqual(shortened)
+})
+
 test('on desktop the page holds the same words at any window size: only its scale changes', async ({ page }) => {
   test.skip(page.viewportSize()!.width < 700, 'a phone’s page follows the height of its screen')
   await newEssay(page)
