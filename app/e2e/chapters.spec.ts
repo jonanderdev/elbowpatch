@@ -277,6 +277,39 @@ test('Contents opens with the keyboard up, and the writer stays in the text', as
   await expect(page.locator('.writing-bar')).toBeVisible()
 })
 
+test('with the keyboard up the running head carries the chapter once its title has slid away, and opens Contents', async ({ page }) => {
+  phoneOnly(page)
+  await importBook(page, `# One\n\n${long(3)}\n\n# Two\n\n${long(3)}\n`)
+  for (const name of ['Two', 'One']) {
+    await openChapter(page, name)
+    await writeHere(page)
+    // Its opening page names the book while the title stands under it.
+    await expect(runningHead(page)).toHaveAccessibleName(`${BOOK}. Contents`)
+    await page.setViewportSize({ width: 390, height: 400 })
+    await expect(page.locator('.writing-bar')).toBeVisible()
+    // The page slides to the caret by itself as the keyboard comes up: a scroll before that would be undone.
+    await expect(runningHead(page)).toHaveAccessibleName(`${name}. Contents`)
+    const scroller = page.locator('.page-scroll')
+    await scroller.evaluate((el) => el.scrollTo(0, 0))
+    await expect(runningHead(page)).toHaveAccessibleName(`${BOOK}. Contents`)
+    await scroller.evaluate((el) => el.scrollTo(0, 200))
+    await expect(runningHead(page)).toHaveAccessibleName(`${name}. Contents`)
+
+    await runningHead(page).click()
+    await expect(contents(page)).toBeVisible()
+    await expect(page.locator('.body')).toBeFocused()
+    await expect(runningHead(page)).toHaveAccessibleName(`${name}. Contents`)
+    await runningHead(page).click()
+    await expect(contents(page)).toHaveCount(0)
+    await expect(page.locator('.body')).toBeFocused()
+
+    await scroller.evaluate((el) => el.scrollTo(0, 0))
+    await expect(runningHead(page)).toHaveAccessibleName(`${BOOK}. Contents`)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('.page-screen')).not.toHaveAttribute('data-keyboard')
+  }
+})
+
 const FIELDS = '.body, .title, .book-title, .subtitle'
 /** The caret's colours in the page's fields, as the browser reads them: one, when all agree. */
 const carets = async (page: Page) => [...new Set(await page.locator(FIELDS).evaluateAll((all) => all.map((field) => getComputedStyle(field).caretColor)))]

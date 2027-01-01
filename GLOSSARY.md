@@ -75,7 +75,7 @@ The page a book or a journal opens on, before its first section: its title and a
 _Avoid_: Cover, front page
 
 **Running head**:
-The line at the top of a page, from the second page on, naming the piece, chapter or date.
+The line at the top of a page naming the piece, chapter or date: from the second page on, and on the first once its title has slid away above a phone's keyboard.
 _Avoid_: Header
 
 **Folio**:

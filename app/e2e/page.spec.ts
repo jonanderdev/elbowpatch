@@ -1048,6 +1048,92 @@ test('with the phone keyboard up the bars stand on it, and the page scrolls betw
   await expect(page.locator('.head')).not.toHaveAttribute('data-scrolled')
 })
 
+/** Slides the page behind the keyboard until the title's words end `y` below the screen's top. */
+const titleEndsAt = (page: Page, y: number) =>
+  page.evaluate((y) => {
+    const title = document.querySelector('.title')!
+    const words = title.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(title).paddingBottom)
+    document.querySelector('.page-scroll')!.scrollBy(0, words - y)
+  }, y)
+
+test('with the keyboard up the running head carries an essay’s title once it has slid away, and lets it go as it comes back', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 700, 'the keyboard is a phone’s')
+  await newEssay(page)
+  await fill(page, 2)
+  const head = page.locator('.running-head')
+  await expect(head).toHaveCount(0)
+
+  // Typing low on the page slides the title away as the keyboard comes up.
+  await page.setViewportSize({ width: 390, height: 400 })
+  await expect(head).toHaveText('The second draft')
+  await expect(page.locator('.running-control')).toHaveCount(0)
+  await onPage(page, 1)
+
+  // Scrolled: still there while any of its words show under the head, gone once none do.
+  await titleEndsAt(page, 70)
+  await expect(head).toHaveCount(0)
+  await titleEndsAt(page, 50)
+  await expect(head).toHaveText('The second draft')
+  await page.locator('.page-scroll').evaluate((el) => el.scrollTo(0, 0))
+  await expect(head).toHaveCount(0)
+
+  // Typing brings the line being written back into view, and the title goes again.
+  await page.keyboard.type('More.')
+  await expect(head).toHaveText('The second draft')
+  await expect(page.locator('.body')).toBeFocused()
+
+  // Down again, the page stands at its top, with its title.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.page-screen')).not.toHaveAttribute('data-keyboard')
+  await expect(head).toHaveCount(0)
+})
+
+test('the running head coming and going with the keyboard up moves nothing in the text', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 700, 'the keyboard is a phone’s')
+  await newEssay(page)
+  await fill(page, 2)
+  await page.setViewportSize({ width: 390, height: 400 })
+  await expect(page.locator('.running-head')).toHaveText('The second draft')
+  /** Where every line stands in the page, whatever the scroll. */
+  const lines = () =>
+    page.evaluate(() => {
+      const slid = document.querySelector('.page-scroll')!.scrollTop
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector('.flow')!)
+      return [...range.getClientRects()].map((r) => [r.left, r.top + slid, r.width, r.height].map(Math.round))
+    })
+  const away = await lines()
+  await page.locator('.page-scroll').evaluate((el) => el.scrollTo(0, 0))
+  await expect(page.locator('.running-head')).toHaveCount(0)
+  expect(await lines()).toEqual(away)
+})
+
+test('turning back to page 1 with the keyboard up, the running head goes by where its title stands', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 700, 'the keyboard is a phone’s')
+  await newEssay(page)
+  await fill(page, 8)
+  await page.setViewportSize({ width: 390, height: 500 })
+  await expect(page.locator('.page-screen')).toHaveAttribute('data-keyboard')
+  const head = page.locator('.running-head')
+  const scroller = page.locator('.page-scroll')
+  await expect(head).toHaveText('The second draft')
+  // The title is on another page while this one is slid, up and then down.
+  for (const [to, there] of [
+    [250, 1],
+    [0, 0],
+  ] as const) {
+    await page.evaluate(() => document.querySelector<HTMLElement>('.body')!.blur())
+    await page.locator('.page-button').focus()
+    if ((await pageNow(page)) === 1) await page.keyboard.press('PageDown')
+    while ((await pageNow(page)) > 2) await page.keyboard.press('PageUp')
+    await onPage(page, 2)
+    await scroller.evaluate((el, to) => el.scrollTo(0, to), to)
+    await page.keyboard.press('PageUp')
+    await onPage(page, 1)
+    await expect(head).toHaveCount(there)
+  }
+})
+
 // A phone that claims a mouse it does not have, a tablet with one: the browser may say so for its main pointer, or
 // for every pointer, and only the touch points tell of the screen.
 for (const [says, coarse, touchPoints] of [
