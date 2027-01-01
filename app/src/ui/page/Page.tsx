@@ -37,6 +37,7 @@ import { useChapterStart } from './useChapterStart'
 import { useClearOfCard } from './useClearOfCard'
 import { useEditor } from './useEditor'
 import { raiseKeyboard, useFocusOnOpen } from './useFocusOnOpen'
+import { useHeldStill } from './useHeldStill'
 import { useLongPath } from './useLongPath'
 import { useOpenAtPlace } from './useOpenAtPlace'
 import { useOutline } from './useOutline'
@@ -396,6 +397,7 @@ export function Page({
   // around the text: with one, the editor would answer before Chromium has scrolled, which then has the last word.
   // On the next frame Return may have gone on to the text, which this leaves alone.
   const titleClear = (): void => clearNow.current.keepClear(clearNow.current.inTitle())
+  const putBack = useHeldStill(mount, () => (keyboard ? scroller.current : document.scrollingElement))
   const editor = useEditor(mount, content, piece.lang, resume, {
     editable: () => !readOnly,
     onChange(markdown) {
@@ -406,6 +408,7 @@ export function Page({
       requestAnimationFrame(() => pager?.measure())
     },
     onCaret(view) {
+      putBack()
       if (pager) showCaret(view, pager)
       clear.keepClear(caretRect(view))
     },

@@ -28,8 +28,9 @@ interface Options {
  * (DESIGN.md, Lines at the page's foot). Returns what slides the page for a caret, called as the writer types
  * and as the keyboard comes up; a card that comes slides it by itself. One that goes moves nothing.
  *
- * In a window smaller than the page, a plain line stands on a strip with a fade over it (styles.css, `.foot-strip`):
- * the line being written stands clear of that in the same way, and there it is the window that scrolls.
+ * In a window smaller than the page it is the window that scrolls, and the line being written stays in sight in it as
+ * the writer types and moves the caret. There a plain line stands on a strip with a fade over it (styles.css, `.foot-strip`):
+ * the line being written stands clear of that in the same way.
  */
 export function useClearOfCard({ screen, scroller, flow, head, writingBar, editor, keyboard, writer, failed, line, note, tools }: Options): {
   keepClear(caret: DOMRect | null): void
@@ -103,6 +104,11 @@ export function useClearOfCard({ screen, scroller, flow, head, writingBar, edito
     const strip = stripNow()
     if (strip) {
       scrollToCaret(caret, document.scrollingElement, head.current, strip, 0)
+      return
+    }
+    if (!keyboard) {
+      // Only a window smaller than the page scrolls.
+      scrollToCaret(caret, document.scrollingElement, head.current, null)
       return
     }
     const card = cardNow()
