@@ -69,6 +69,16 @@ export function joinHalves(before: string, after: string, seam: Seam, title: str
   return meet(meet(before, line, seam.back === undefined ? 'apart' : front), moved, seam.back ?? 'apart')
 }
 
+/**
+ * A chapter onto the end of the one before it, as Backspace at its start joins them (0003): its text as paragraphs of
+ * its own, since no paragraph was cut there, and its title first as a plain one, whatever it would read as. Nothing
+ * blank adds anything.
+ */
+export function joinApart(before: string, title: string, after: string): string {
+  const line = title.trim() ? serialize([{ type: 'paragraph', spans: [{ text: title.trim(), marks: [] }] }]) : ''
+  return [before, line, after].filter((text) => text.trim()).join('\n\n')
+}
+
 /** The `# ` line a title goes back as: the line it came from, while the title still reads the same. */
 function lineOf(title: string, written: string | undefined): string {
   const words = `# ${title}`

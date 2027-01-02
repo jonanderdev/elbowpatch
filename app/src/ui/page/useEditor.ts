@@ -38,6 +38,7 @@ export function useEditor(
       onKey: (view, e) => latest.current.onKey?.(view, e) ?? false,
       onChapterLine: (at) => latest.current.onChapterLine?.(at),
       onUndoPast: () => latest.current.onUndoPast?.() ?? false,
+      onBackspaceAtStart: () => latest.current.onBackspaceAtStart?.() ?? false,
     })
     setEditor(made)
     return () => {

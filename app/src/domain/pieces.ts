@@ -1,4 +1,4 @@
-import { countWords, joinHalves, parse, type Seam, wordsIn } from './markdown'
+import { countWords, joinApart, joinHalves, parse, type Seam, wordsIn } from './markdown'
 import type { Kind, Leaving, Left, Outline, OutlineSection, Piece, Place, Screen, Version, Working } from './model'
 import type { Clock, Ids, Store, Tx } from './ports'
 
@@ -459,42 +459,75 @@ export interface Rejoined {
  * are settled before this is asked, and stop it while they cannot be (page/useRejoin.ts).
  */
 export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin): Promise<Rejoined> {
-  return deps.store.transaction(async (tx) => {
-    const { sectionId, into, whole, seam } = rejoin
-    const found = await tx.piece(pieceId)
-    if (found?.kind !== 'book') throw new Error('Only a book has chapters.')
-    const at = found.sections.findIndex((s) => s.sectionId === sectionId)
-    if (at < 0) {
-      if (!found.sections.some((s) => s.sectionId === into)) throw new Error('The chapter it came from has left the book.')
-      return { piece: found, sectionId: into, content: (await current(tx, into)).content }
-    }
-    if (found.sections[at - 1]?.sectionId !== into) throw new Error('The chapter it came from is not before it.')
-    if ((await current(tx, sectionId)).content !== whole) throw new Error('The words are not stored yet.')
+  return deps.store.transaction(async (tx) => (await putBack(tx, deps, pieceId, rejoin, 'unsplit')).rejoined)
+}
 
-    await momentIn(tx, deps, pieceId)
-    const piece = (await tx.piece(pieceId))!
-    const now = deps.clock.now()
-    const before = (await current(tx, into)).content
-    const content = joinHalves(before, whole, seam, piece.sections[at]!.title)
-    const left = await leaving(tx, piece, sectionId, 'unsplit')
-    await tx.putWorking({ sectionId: into, pieceId, content, baseVersionId: await baseOf(tx, into), updatedAt: now })
-    // The chapter's copy stays, stamped now: words the version before put aside for it are older, and no page starts from them.
-    const copy = await tx.working(sectionId)
-    if (copy) await tx.putWorking({ ...copy, updatedAt: now })
-    const { [sectionId]: _, ...words } = piece.words ?? {}
-    const next: Piece = {
-      ...piece,
-      sections: piece.sections.filter((s) => s.sectionId !== sectionId),
-      words: { ...words, [into]: countWords(content) },
-      pages: withoutCounts(piece.pages, [sectionId, into]),
-      // Which page the join fell on is not known here: the page says, once it has opened there.
-      place: { sectionId: into, ...joinIn(before, content), caret: true, at: now },
-      left,
-      updatedAt: now,
-    }
-    await tx.putPiece(next)
-    return { piece: next, sectionId: into, content }
+/** A chapter the writer joins to the one before it, with Backspace at the very start of its text. */
+export type ChapterJoin = Omit<ChapterRejoin, 'seam'>
+
+/** The chapter before, as it now stands. `joined`: false when the chapter was never in the book, so nothing was. */
+export interface Joined extends Rejoined {
+  joined: boolean
+}
+
+/**
+ * A rejoin the writer asks for with Backspace, in any session (0003). As `rejoinChapter`, but the chapter's text
+ * follows as paragraphs of its own, its title first as a plain one, and the book keeps that it was joined: every
+ * chapter's tape has a tick from just before (0008). A chapter that is not in the book, as one never stored, joins
+ * nothing, and nothing is written.
+ */
+export function joinChapter(deps: Deps, pieceId: string, join: ChapterJoin): Promise<Joined> {
+  return deps.store.transaction(async (tx) => {
+    const { rejoined, left } = await putBack(tx, deps, pieceId, join, 'joined')
+    return { ...rejoined, joined: left }
   })
+}
+
+/** A chapter back onto the end of the one before it. `left`: it was in the book, and has left it now. */
+async function putBack(
+  tx: Tx,
+  deps: Deps,
+  pieceId: string,
+  rejoin: ChapterJoin & { seam?: Seam },
+  how: 'unsplit' | 'joined',
+): Promise<{ rejoined: Rejoined; left: boolean }> {
+  const { sectionId, into, whole, seam } = rejoin
+  const found = await tx.piece(pieceId)
+  if (found?.kind !== 'book') throw new Error('Only a book has chapters.')
+  const at = found.sections.findIndex((s) => s.sectionId === sectionId)
+  if (at < 0) {
+    if (!found.sections.some((s) => s.sectionId === into)) throw new Error('The chapter it came from has left the book.')
+    // Asked again once it is stored, as when storage dropped with the answer on its way: the same join, at the place it left.
+    const already = how === 'joined' && found.left?.[sectionId]?.how === 'joined' && found.place?.sectionId === into
+    return { rejoined: { piece: found, sectionId: into, content: (await current(tx, into)).content }, left: already }
+  }
+  if (found.sections[at - 1]?.sectionId !== into) throw new Error('The chapter it came from is not before it.')
+  if ((await current(tx, sectionId)).content !== whole) throw new Error('The words are not stored yet.')
+
+  await momentIn(tx, deps, pieceId)
+  const piece = (await tx.piece(pieceId))!
+  const now = deps.clock.now()
+  const before = (await current(tx, into)).content
+  const title = piece.sections[at]!.title
+  const content = seam ? joinHalves(before, whole, seam, title) : joinApart(before, title, whole)
+  const left = await leaving(tx, piece, sectionId, how)
+  await tx.putWorking({ sectionId: into, pieceId, content, baseVersionId: await baseOf(tx, into), updatedAt: now })
+  // The chapter's copy stays, stamped now: words the version before put aside for it are older, and no page starts from them.
+  const copy = await tx.working(sectionId)
+  if (copy) await tx.putWorking({ ...copy, updatedAt: now })
+  const { [sectionId]: _, ...words } = piece.words ?? {}
+  const next: Piece = {
+    ...piece,
+    sections: piece.sections.filter((s) => s.sectionId !== sectionId),
+    words: { ...words, [into]: countWords(content) },
+    pages: withoutCounts(piece.pages, [sectionId, into]),
+    // Which page the join fell on is not known here: the page says, once it has opened there.
+    place: { sectionId: into, ...joinIn(before, content), caret: true, at: now },
+    left,
+    updatedAt: now,
+  }
+  await tx.putPiece(next)
+  return { rejoined: { piece: next, sectionId: into, content }, left: true }
 }
 
 /** What the page holds of a chapter, or what is put aside for it, beyond what is stored. */

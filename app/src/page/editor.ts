@@ -3,9 +3,10 @@ import { history, redo, undo } from 'prosemirror-history'
 import { InputRule, inputRules, textblockTypeInputRule, undoInputRule } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
 import { Fragment, type MarkType, Slice } from 'prosemirror-model'
-import { type Command, EditorState, Plugin, TextSelection, type Transaction } from 'prosemirror-state'
+import { type Command, EditorState, Plugin, Selection, TextSelection, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { type Block, parse, serialize } from '../domain/markdown'
+import { backspace } from './heldBackspace'
 import { schema, toBlocks, toDoc } from './schema'
 
 export interface EditorOptions {
@@ -25,6 +26,11 @@ export interface EditorOptions {
   onChapterLine?(at: number): void
   /** Undo with no step left in this section. True when the page did something with it. */
   onUndoPast?(): boolean
+  /**
+   * A new press of Backspace with the caret at the very start of the text and nothing selected, once it has taken back
+   * no formatting rule. Never a key held down. True when the page did something with it.
+   */
+  onBackspaceAtStart?(): boolean
   /** The section's history from when its page last closed, on the text this page opens with. */
   resume?: EditorState
 }
@@ -57,11 +63,22 @@ export function createEditor(mount: HTMLElement, options: EditorOptions): Editor
       // Return only ever makes a new paragraph, and a pull quote ends with it.
       Enter: chainCommands(leaveQuote, baseKeymap.Enter!),
     }),
+    // After the rule above, before the keys that delete: a key still held since a join does nothing.
+    backspaceAtStart(() => options.onBackspaceAtStart?.() ?? false),
     keymap(baseKeymap),
     history({ newGroupDelay: 1000 }),
     placeholder(),
     nightFocus(),
-    new Plugin({ filterTransaction: (tr) => !held || !tr.docChanged }),
+    new Plugin({
+      filterTransaction(tr, state) {
+        if (!tr.docChanged) return true
+        if (held) return false
+        // Words going while Backspace is still down from a join stay: the writer was not looking at them (heldBackspace.ts).
+        if (tr.doc.content.size < state.doc.content.size) return backspace.deletes()
+        backspace.typed()
+        return true
+      },
+    }),
   ]
   // The history is the one plugin state that carries over: everything else belongs to this page.
   const state = options.resume?.reconfigure({ plugins }) ?? EditorState.create({ doc: toDoc(parse(options.content)), plugins })
@@ -86,6 +103,7 @@ export function createEditor(mount: HTMLElement, options: EditorOptions): Editor
       handleDOMEvents: {
         focus: () => void options.onFocusChange?.(true),
         blur: () => void options.onFocusChange?.(false),
+        keyup: (_, e) => void (e.key === 'Backspace' && e.isTrusted && backspace.up()),
         ...tapsAreThePhones(),
       },
       dispatchTransaction(tr) {
@@ -124,6 +142,26 @@ export function createEditor(mount: HTMLElement, options: EditorOptions): Editor
     },
     destroy: () => view.destroy(),
   }
+}
+
+/**
+ * Backspace, plain, in the text. Held on since a join it does nothing; a new press at the very start of the text, with
+ * nothing selected, is the page's to answer (DESIGN.md, Books and chapters). An Android keyboard sends no such key: the
+ * editor stands one in when a Backspace there changed nothing, as at the start of the text, and it arrives here too.
+ */
+function backspaceAtStart(atStart: () => boolean): Plugin {
+  return new Plugin({
+    props: {
+      handleKeyDown(view, e) {
+        if (e.key !== 'Backspace' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false
+        const { fresh, swallow } = backspace.key({ repeat: e.repeat === true, isTrusted: e.isTrusted })
+        if (swallow) return true
+        const { selection, doc } = view.state
+        if (!fresh || !selection.empty || selection.from !== Selection.atStart(doc).from) return false
+        return atStart()
+      },
+    },
+  })
 }
 
 /** How long the editor takes clicks in one place to belong together. */

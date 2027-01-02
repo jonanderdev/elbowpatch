@@ -4,7 +4,7 @@ import { pieceAsMarkdown } from '../../domain/export'
 import { libraryReader, type SectionWords, shown } from '../../domain/libraryWords'
 import type { Moment } from '../../domain/lookBack'
 import type { Kind, Piece } from '../../domain/model'
-import { type Deps, neverStored, newPiece, openPiece, putAway, type Removed, restore, withChapter, withDay } from '../../domain/pieces'
+import { type Deps, type Joined, neverStored, newPiece, openPiece, putAway, type Removed, restore, withChapter, withDay } from '../../domain/pieces'
 import type { WriterLock } from '../../domain/ports'
 import { forgetPutAway, thin } from '../../domain/thinning'
 import { isoDay } from '../../domain/words'
@@ -272,6 +272,15 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
     setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, at: 'join', writing: true, readAt: nextReading() })
   }
 
+  // Backspace at the start of a chapter's text joined it to the one before, which opens as above, and a screen reader
+  // is told. A chapter never stored joined nothing: the one before opens at its last page, the caret at its end.
+  const chapterJoined = ({ piece, sectionId, content, joined }: Joined): void => {
+    ++chosen.current
+    going.current = ''
+    const how = joined ? ({ at: 'join', say: 'Joined to the chapter before.' } as const) : ({ at: 'last' } as const)
+    setOpened({ piece, sectionId, content, updatedAt: piece.updatedAt, ...how, writing: true, readAt: nextReading() })
+  }
+
   // The chapter on the page left the book: the one named is stored and at hand, as above, and opens at its opening page.
   const chapterRemoved = ({ piece, sectionId, content, updatedAt }: Removed, writing: boolean): void => {
     ++chosen.current
@@ -356,6 +365,7 @@ export function App({ deps, lock }: { deps: Deps; lock: WriterLock }): ReactElem
           onNewChapter={(after) => void newChapter(opened.piece, after)}
           onChapterStarted={chapterStarted}
           onChapterRejoined={chapterRejoined}
+          onChapterJoined={chapterJoined}
           onChapterRemoved={chapterRemoved}
           onReopen={(piece, content) => chapterReopened(piece, opened.sectionId, content)}
           onTimeMachine={(now) => timeMachine.open(opened.piece, opened.sectionId, now)}

@@ -3,7 +3,18 @@ import { type CSSProperties, type ReactElement, useCallback, useEffect, useLayou
 import { type Day, dayBeyond, journalDays } from '../../domain/days'
 import { countWords } from '../../domain/markdown'
 import type { Piece } from '../../domain/model'
-import { type BookCount, bookCount, contents, type Deps, type Removed, removableChapters, savePages, storedPiece, withOpenSection } from '../../domain/pieces'
+import {
+  type BookCount,
+  bookCount,
+  contents,
+  type Deps,
+  type Joined,
+  type Removed,
+  removableChapters,
+  savePages,
+  storedPiece,
+  withOpenSection,
+} from '../../domain/pieces'
 import { dayShort, dayYear, isoDay, pageLine } from '../../domain/words'
 import { caretRect, showCaret, toOpeningPage } from '../../page/caret'
 import { type Editor, selectionBox } from '../../page/editor'
@@ -38,6 +49,7 @@ import { useClearOfCard } from './useClearOfCard'
 import { useEditor } from './useEditor'
 import { raiseKeyboard, useFocusOnOpen } from './useFocusOnOpen'
 import { useHeldStill } from './useHeldStill'
+import { useJoin } from './useJoin'
 import { useLongPath } from './useLongPath'
 import { useOpenAtPlace } from './useOpenAtPlace'
 import { useOutline } from './useOutline'
@@ -82,6 +94,8 @@ interface Props {
   onChapterStarted(piece: Piece, sectionId: string, content: string): void
   /** Undo put this chapter back: the chapter before it opens at the join, with `content` as its text. */
   onChapterRejoined(piece: Piece, sectionId: string, content: string): void
+  /** Backspace at the start of the chapter's text joined it to the one before, or found it was never in the book. */
+  onChapterJoined(joined: Joined): void
   /** The chapter on the page left the book: the one named opens, at its opening page. */
   onChapterRemoved(removed: Removed, writing: boolean): void
   /** The chapter before this one left the book, and this one is now the first: its page opens again, with the title page. */
@@ -121,6 +135,7 @@ export function Page({
   onNewChapter,
   onChapterStarted,
   onChapterRejoined,
+  onChapterJoined,
   onChapterRemoved,
   onReopen,
   onTimeMachine,
@@ -178,6 +193,11 @@ export function Page({
   const [selection, setSelection] = useState<SelectionState | null>(null)
   /** What was last said beyond the page's own announcements, and over which one: the next turn is said over it. */
   const [said, setSaid] = useState<{ text: string; over: string } | null>(null)
+  // What the page opens with for a screen reader alone: put in once the region is there, so it is a change to say.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `opened` is the section this page was made for.
+  useEffect(() => {
+    if (opened.say) setSaid({ text: opened.say, over: '' })
+  }, [])
   // Where a sheet opened from the desktop head drops: under its control, right-aligned to it.
   const [anchor, setAnchor] = useState<CSSProperties | undefined>(undefined)
 
@@ -423,6 +443,7 @@ export function Page({
     },
     onChapterLine: (at) => chapter.line(at),
     onUndoPast: () => undoPast(),
+    onBackspaceAtStart: () => joinBefore(),
     onClose(state) {
       // A page split or rejoined holds text that is no longer the section's: its history goes with it.
       closeUndo(sectionId, state, !!saving?.sealed())
@@ -705,6 +726,18 @@ export function Page({
     keyboard,
     settle,
     onRejoined: onChapterRejoined,
+  })
+  const joinBefore = useJoin({
+    deps,
+    pieceId: piece.id,
+    sectionId,
+    writes: book && !readOnly,
+    chapterBefore: () => chapterBeyond(-1),
+    editor,
+    saving,
+    keyboard,
+    settle,
+    onJoined: onChapterJoined,
   })
 
   const removeChapter = useRemoveChapter({

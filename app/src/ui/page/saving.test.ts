@@ -27,6 +27,7 @@ import { toSay } from '../stores/toSay'
 import { copyOf, unsaved } from '../stores/unsaved'
 import { fillTitleFields, startsFrom } from './fields'
 import { createSaving, type Held } from './saving'
+import { joinSettled } from './useJoin'
 import { rejoinSettled } from './useRejoin'
 import { removeSettled } from './useRemoveChapter'
 
@@ -554,6 +555,43 @@ describe('a rejoin through the page of the chapter going back', () => {
       })
   })
 
+  describe('joined with Backspace (#207)', () => {
+    const joins = (b: Awaited<ReturnType<typeof openSplit>>) =>
+      b.saving.reshape(
+        async (whole) =>
+          (await joinSettled(b.deps, b.piece.id, { sectionId: 'new', into: b.sectionId, whole }, (only) => settleAside({ deps: b.deps, lock }, only)))?.piece,
+      )
+
+    it('stores words typed just before it, and they follow as paragraphs of their own', async () => {
+      const b = await openSplit()
+      b.page.held = { ...b.page.held, markdown: `${AFTER} Typed.`, title: 'Two' }
+      expect(await joins(b)).toBe(true)
+      expect(await b.texts()).toEqual([`${BEFORE}\n\nTwo\n\n${AFTER} Typed.`])
+      expect((await storedPiece(b.deps, b.piece.id))!.left).toEqual({ new: { how: 'joined', at: expect.any(Number) } })
+    })
+
+    it('with another window’s words stored under it, is refused with nothing said, and they stay its text', async () => {
+      const b = await openSplit()
+      const theirs = `${AFTER} Typed elsewhere.`
+      await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', theirs)
+      expect(await joins(b)).toBe(false)
+      expect(b.page.failed).toBe(false)
+      expect(await b.texts()).toEqual([BEFORE, theirs])
+    })
+
+    it('with those words kept, it stays a chapter, asked twice, until a page has said so', async () => {
+      const b = await openSplit()
+      const theirs = `${AFTER} Typed elsewhere.`
+      await write(b.deps, (await storedPiece(b.deps, b.piece.id))!, 'new', theirs)
+      b.saving.touch()
+      expect(await joins(b)).toBe(false)
+      expect(await joins(b)).toBe(false)
+      expect(b.page.failed).toBe(false)
+      expect(await b.texts()).toEqual([BEFORE, AFTER])
+      expect((await momentsOf(b.deps, b.piece.id, 'new')).filter((m) => m.kept).map((m) => m.content)).toEqual([theirs])
+    })
+  })
+
   it('if it fails, everything stays, and the chapter goes on saving', async () => {
     const b = await openSplit()
     const done = await b.saving.reshape(async () => {
@@ -604,7 +642,7 @@ describe('reshaping behind a page still closing', () => {
     await startChapterAt(deps, draft.id, { sectionId: first, whole: WHOLE, before: BEFORE, after: AFTER, title: '', newSectionId: 'new' })
     const piece = (await openPiece(deps, draft.id))!.piece
     const pageOn = (sectionId: string, markdown: string, closing: () => Promise<void>) => {
-      const page = { held: held(markdown, '') }
+      const page = { held: held(markdown, ''), failed: false }
       const saving = createSaving({
         deps,
         piece,
@@ -615,7 +653,9 @@ describe('reshaping behind a page still closing', () => {
         place: () => undefined,
         pages: () => null,
         onStored: () => {},
-        onFailed: () => {},
+        onFailed: (failed) => {
+          page.failed = failed
+        },
         closing,
       })
       return { page, saving }
@@ -635,8 +675,13 @@ describe('reshaping behind a page still closing', () => {
           seam: { front: 'inside', ending: BEFORE, raw: false, escaped: false },
         })
       ).piece
+    // As Backspace at the start of the chapter's text does it (useJoin).
+    const join = (whole: string): Promise<Piece | undefined> =>
+      joinSettled(deps, piece.id, { sectionId: 'new', into: first, whole }, (only) => settleAside({ deps, lock, holds: () => true }, only)).then(
+        (j) => j?.piece,
+      )
     const texts = async () => (await openPiece(deps, piece.id))!.sections.map((c) => c.content)
-    return { deps, raw, store, piece, first, pageOn, rejoin, texts }
+    return { deps, raw, store, piece, first, pageOn, rejoin, join, texts }
   }
 
   it('a rejoin is refused while the closing save of the chapter it joins may still land, and no word leaves the book', async () => {
@@ -732,6 +777,44 @@ describe('reshaping behind a page still closing', () => {
       `${BEFORE} Typed.`,
     )
   })
+
+  it('words put aside for the chapter a Backspace join goes onto are settled first, and the chapter follows them', async () => {
+    const b = await twoPages()
+    const left = b.pageOn(b.first, BEFORE, () => Promise.resolve())
+    left.page.held = held(`${BEFORE} Typed.`, '')
+    left.saving.touch()
+    b.raw.failNext(new Error('The disk is full.'))
+    const closing = left.saving.close()
+    const here = b.pageOn('new', AFTER, () => closing)
+
+    expect(await here.saving.reshape(b.join)).toBe(true)
+    expect(await b.texts()).toEqual([`${BEFORE} Typed.\n\n${AFTER}`])
+    expect(unsaved.all()).toEqual([])
+  })
+
+  for (const [whose, id] of [
+    ['the chapter before', 'first'],
+    ['the chapter itself', 'new'],
+  ] as const)
+    it(`while words for ${whose} wait and cannot be settled, a Backspace join is refused with nothing said`, async () => {
+      const b = await twoPages()
+      const sectionId = id === 'first' ? b.first : 'new'
+      const was = id === 'first' ? BEFORE : AFTER
+      const left = b.pageOn(sectionId, was, () => Promise.resolve())
+      left.page.held = held(`${was} Typed.`, '')
+      left.saving.touch()
+      b.raw.failNext(new Error('The disk is full.'))
+      const closing = left.saving.close()
+      await closing.catch(() => {})
+      const here = b.pageOn('new', AFTER, () => closing)
+      // Storage still refuses as they are settled.
+      b.raw.failNext(new Error('The disk is full.'))
+
+      expect(await here.saving.reshape(b.join)).toBe(false)
+      expect(here.page.failed).toBe(false)
+      expect(await b.texts()).toEqual([BEFORE, AFTER])
+      expect(unsaved.all().map((u) => u.markdown)).toEqual([`${was} Typed.`])
+    })
 
   it('every closing page counts, not only the last', async () => {
     let finish = (): void => {}
