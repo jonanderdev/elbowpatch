@@ -60,7 +60,7 @@ What follows from it:
 - **The book's name and subtitle are the book's,** and never bring a chapter back. Each is stored only over the one it was written from. Otherwise the book's stays, and the late one is not kept.
 - **In the Time Machine, its tick for what it left with shows the joined words in both chapters:** the one they were joined to, and this one. At that moment the book lists it again, and the chapter before still ends with them.
 
-The page says it once, with a calm line instead of the one above: "A chapter you removed is back. It had words that weren't saved yet." After a rejoin it begins "A chapter that had left the book is back."
+The page says it once, with a calm line instead of the one above: "A chapter you removed is back. It had words that weren't saved yet." That is for a chapter the writer removed, with words or without, by what the book keeps of how it left (0008). After a rejoin, or where it is not known how the chapter left, it begins "A chapter that had left the book is back."
 
 ### Words are put aside first
 Words typed go to `localStorage` before the database is asked, each page in a place of its own, with what they were written from. They go once stored or kept as a moment. What the last session left is settled by the same rule, at launch and when its section opens.

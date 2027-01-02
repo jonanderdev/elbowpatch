@@ -144,10 +144,22 @@ async function twoRemoved(page: Page): Promise<void> {
   expect(await titlesNow(page)).toEqual(['One', 'Three'])
 }
 
-/** The Time Machine opened on the page, then on the removed chapter, as Contents as it was lists it. */
+/**
+ * One tick back on the tape. The Time Machine opens just before the removed chapter went, when it was already emptied, as a
+ * chapter has to be to go: the moment before that one has it with its title and its words.
+ */
+async function stepBack(page: Page): Promise<void> {
+  await expect(tape(page)).toBeVisible()
+  const from = await tape(page).getAttribute('aria-valuenow')
+  await tape(page).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(tape(page)).not.toHaveAttribute('aria-valuenow', from ?? '')
+}
+
+/** The Time Machine opened on the page, then on the removed chapter, as Contents as it was lists it while it had its words. */
 async function onRemoved(page: Page, index: number): Promise<void> {
   await open(page)
-  await expect(tape(page)).toBeVisible()
+  await stepBack(page)
   await openMachineContents(page)
   await rowsOf(page).nth(index).click()
   await expect(tape(page)).toBeVisible()
@@ -223,7 +235,7 @@ test('a chapter removed since returns in its old place with its old title, in a 
   await twoRemoved(page)
   await typeAtEnd(page, ' Then more.')
   await open(page)
-  await expect(tape(page)).toBeVisible()
+  await stepBack(page)
   await openMachineContents(page)
   await expect(rowsOf(page)).toHaveText([/^One/, /^Two\s*removed since$/, /^Three/])
   await rowsOf(page).nth(1).click()
@@ -415,6 +427,7 @@ test('the chapter that was first returns first, with the title page', async ({ p
   if (!onDesktop(page)) await expect(contents(page)).toHaveCount(0)
   await typeAtEnd(page, ' Then more.')
   await open(page)
+  await stepBack(page)
   await openMachineContents(page)
   await expect(rowsOf(page)).toHaveText([/^One\s*removed since$/, /^Two/, /^Three/])
   await rowsOf(page).nth(0).click()
@@ -456,7 +469,7 @@ test('Contents as it was, opened over the text with the pointer, closes on Escap
   await expect(machine(page)).toHaveCount(0)
 })
 
-test('from a chapter that never changed, and from any other, the Time Machine opens just before the removed chapter went, and it comes back', async ({ page }) => {
+test('from a chapter that never changed, the Time Machine opens just before the removed chapter went, and it comes back', async ({ page }) => {
   await twoRemoved(page)
   // Three has not changed since the book came in, nor has One: the tick each opens on is the one from just before Two went.
   await goTo(page, 'Three')
