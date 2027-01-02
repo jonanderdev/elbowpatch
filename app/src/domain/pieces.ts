@@ -1,5 +1,5 @@
 import { countWords, joinHalves, parse, type Seam, wordsIn } from './markdown'
-import type { Kind, Outline, OutlineSection, Piece, Place, Screen, Version, Working } from './model'
+import type { Kind, Leaving, Left, Outline, OutlineSection, Piece, Place, Screen, Version, Working } from './model'
 import type { Clock, Ids, Store, Tx } from './ports'
 
 export interface Deps {
@@ -476,10 +476,11 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
     const now = deps.clock.now()
     const before = (await current(tx, into)).content
     const content = joinHalves(before, whole, seam, piece.sections[at]!.title)
+    const left = await leaving(tx, piece, sectionId, 'unsplit')
     await tx.putWorking({ sectionId: into, pieceId, content, baseVersionId: await baseOf(tx, into), updatedAt: now })
     // The chapter's copy stays, stamped now: words the version before put aside for it are older, and no page starts from them.
-    const left = await tx.working(sectionId)
-    if (left) await tx.putWorking({ ...left, updatedAt: now })
+    const copy = await tx.working(sectionId)
+    if (copy) await tx.putWorking({ ...copy, updatedAt: now })
     const { [sectionId]: _, ...words } = piece.words ?? {}
     const next: Piece = {
       ...piece,
@@ -488,6 +489,7 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
       pages: withoutCounts(piece.pages, [sectionId, into]),
       // Which page the join fell on is not known here: the page says, once it has opened there.
       place: { sectionId: into, ...joinIn(before, content), caret: true, at: now },
+      left,
       updatedAt: now,
     }
     await tx.putPiece(next)
@@ -535,8 +537,9 @@ export function removeChapter(deps: Deps, pieceId: string, removal: ChapterRemov
     await momentIn(tx, deps, pieceId)
     const piece = (await tx.piece(pieceId))!
     const now = deps.clock.now()
-    const left = await tx.working(sectionId)
-    await tx.putWorking({ sectionId, pieceId, content: left?.content ?? '', baseVersionId: await baseOf(tx, sectionId), updatedAt: now })
+    const copy = await tx.working(sectionId)
+    await tx.putWorking({ sectionId, pieceId, content: copy?.content ?? '', baseVersionId: await baseOf(tx, sectionId), updatedAt: now })
+    const left = await leaving(tx, piece, sectionId, 'removed')
 
     const sections = piece.sections.filter((s) => s.sectionId !== sectionId)
     const opens = (piece.sections[at - 1] ?? piece.sections[at + 1])!.sectionId
@@ -560,11 +563,62 @@ export function removeChapter(deps: Deps, pieceId: string, removal: ChapterRemov
       words,
       pages: withoutCounts(piece.pages, nowFirst ? [sectionId, nowFirst] : [sectionId]),
       ...(place ? { place } : {}),
+      left,
       updatedAt: now,
     })
     await momentIn(tx, deps, pieceId)
     return { piece: (await tx.piece(pieceId))!, sectionId: opens, ...stands }
   })
+}
+
+/**
+ * How the book's chapters left, with one more: this chapter, leaving now. Asked right after the moment that comes before
+ * it leaves, so the stamp kept is that of the book as it last stood with the chapter in it.
+ */
+async function leaving(tx: Tx, piece: Piece, sectionId: string, how: Leaving): Promise<Record<string, Left>> {
+  let at = piece.outlineId ? ((await tx.outline(piece.outlineId))?.createdAt ?? 0) : 0
+  for (const working of await tx.workingOf(piece.id)) {
+    const base = working.baseVersionId ? await tx.version(working.baseVersionId) : undefined
+    if (base) at = Math.max(at, base.createdAt)
+  }
+  return { ...piece.left, [sectionId]: { how, at } }
+}
+
+/** A piece whose chapter is back in the book: how it had left is kept no more. */
+export function withoutLeft<P extends Pick<Piece, 'left'>>(piece: P, sectionId: string): P {
+  if (!piece.left || !(sectionId in piece.left)) return piece
+  const { [sectionId]: _, ...others } = piece.left
+  const { left: __, ...rest } = piece
+  return (Object.keys(others).length > 0 ? { ...rest, left: others } : rest) as P
+}
+
+/** A chapter that is not in the book now, as history and the piece have it. */
+export interface Gone {
+  sectionId: string
+  /** The last outline to list it, which thinning never takes (0005). */
+  last: Outline
+  /** The outline that followed: the first without it. None while no moment has been taken since it left. */
+  next: Outline | undefined
+  /** How it left, where that is known. */
+  left: Left | undefined
+}
+
+/**
+ * The chapters a book listed once and does not now, but those that left by an undone split: the ones the writer removed
+ * or joined to the chapter before, and the ones of which it is not known. Each has a tick on every tape (0008).
+ */
+export function chaptersGone(piece: Piece, outlines: Outline[]): Gone[] {
+  if (piece.kind !== 'book') return []
+  const sorted = [...outlines].sort((a, b) => a.seq - b.seq)
+  const here = new Set(piece.sections.map((s) => s.sectionId))
+  const last = new Map<string, number>()
+  for (const [i, o] of sorted.entries()) for (const s of o.sections) if (!here.has(s.sectionId)) last.set(s.sectionId, i)
+  const gone: Gone[] = []
+  for (const [sectionId, i] of last) {
+    const left = piece.left?.[sectionId]
+    if (left?.how !== 'unsplit') gone.push({ sectionId, last: sorted[i]!, next: sorted[i + 1], left })
+  }
+  return gone
 }
 
 /** Each chapter stored, and whether its text is blank: a count of no words is not enough, for a lone dash is the writer's. */

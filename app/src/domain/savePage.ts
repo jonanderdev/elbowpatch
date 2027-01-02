@@ -3,7 +3,7 @@
 
 import { countWords } from './markdown'
 import type { Outline, OutlineSection, Piece, Screen, Working } from './model'
-import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt, sectionIn, withoutCounts } from './pieces'
+import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt, sectionIn, withoutCounts, withoutLeft } from './pieces'
 import type { Tx } from './ports'
 
 /** What a page holds of its section: its words, and the titles it has a field for. */
@@ -113,7 +113,11 @@ export interface PageSaved {
   already?: true
   /** The journal's day this was a save for, when it lists the date under another id than the save's. */
   day?: string
-  /** The chapter had left the book, and this save brought it back: it had been removed, with no words and no title, or rejoined to the one before. */
+  /**
+   * The chapter had left the book, and this save brought it back. `removed`: the writer had removed it, words or not.
+   * `rejoined`: it had been rejoined to the one before, or it left before the book kept how, so it cannot be known:
+   * what the page says then is true of both.
+   */
   back?: 'removed' | 'rejoined'
 }
 
@@ -192,19 +196,24 @@ export function savePage(deps: Deps, asked: PageSave | SaveOnceReached): Promise
       // before it was back. Then it stands where it last stood. If it left with anything not kept already, a moment
       // of it as it left, kept: its outline gives it the title it left with. Then this page's words and title, and a
       // moment of those, kept for good, so the same never brings it back twice.
-      const rejoined = !blank(words) || !blank(left.title)
-      const keepLeft = rejoined && !(await alreadyKept(tx, pieceId, sectionId, { words, title: left.title }))
+      const keepLeft = (!blank(words) || !blank(left.title)) && !(await alreadyKept(tx, pieceId, sectionId, { words, title: left.title }))
       await tx.putWorking(await workingOf(tx, pieceId, sectionId))
       await momentIn(tx, deps, pieceId)
       const piece = (await tx.piece(pieceId))!
       const sections = withChapterAgain(piece.sections, left.among, { sectionId, title: left.title })
       // Back at the start, it takes the title page from the chapter that was first, whose page counts are forgotten, as after a bring back.
       const pages = withoutCounts(piece.pages, sections[0]!.sectionId === sectionId ? [piece.sections[0]!.sectionId] : [])
-      await tx.putPiece({ ...piece, sections, words: { ...piece.words, [sectionId]: countWords(holds.words) }, ...(pages ? { pages } : {}) })
+      await tx.putPiece({
+        ...withoutLeft(piece, sectionId),
+        sections,
+        words: { ...piece.words, [sectionId]: countWords(holds.words) },
+        ...(pages ? { pages } : {}),
+      })
       if (keepLeft) await momentIn(tx, deps, pieceId, { keepSection: sectionId })
       await store(tx, deps, { ...save, holds: { ...mine, ...forBook } })
       await momentIn(tx, deps, pieceId, { keepSection: sectionId })
-      return { ...(await now(true)), back: rejoined ? 'rejoined' : 'removed' }
+      // How it left is what the piece says of it, words or not; a chapter that left before that was kept says nothing.
+      return { ...(await now(true)), back: found.left?.[sectionId]?.how === 'removed' ? 'removed' : 'rejoined' }
     }
 
     const there: PageWords = { words, title: listed?.title ?? '', subtitle }

@@ -9,7 +9,11 @@ import { dayTitle } from './words'
 // too, and one small index.json that ties the versions together. Import reads
 // it back and never overwrites.
 
-export const FORMAT_VERSION = 1
+/**
+ * 2: a book's piece says how each chapter not in it left (`left`). An export of 1 says nothing of it, and comes in as it is:
+ * how its chapters left is not known (docs/decisions/0008).
+ */
+export const FORMAT_VERSION = 2
 
 export interface ArchiveFile {
   path: string
@@ -139,6 +143,7 @@ export async function importArchive(deps: Deps, files: ArchiveFile[]): Promise<I
         sections: incoming.sections.map((s) => ({ ...s, sectionId: ids(s.sectionId) })),
         place: incoming.place && { ...(incoming.kind === 'book' ? withoutPage(incoming.place) : incoming.place), sectionId: ids(incoming.place.sectionId) },
         words: incoming.words && Object.fromEntries(Object.entries(incoming.words).map(([k, n]) => [ids(k), n])),
+        ...(incoming.left ? { left: Object.fromEntries(Object.entries(incoming.left).map(([k, how]) => [ids(k), how])) } : {}),
         // Put away when it was exported: it waits a fresh 30 days, rather than arriving already due to go.
         ...(incoming.putAwayAt !== undefined ? { putAwayAt: now } : {}),
         ...(here ? { copyOf: print } : {}),

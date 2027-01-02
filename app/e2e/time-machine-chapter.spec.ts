@@ -455,3 +455,42 @@ test('Contents as it was, opened over the text with the pointer, closes on Escap
   await page.keyboard.press('Escape')
   await expect(machine(page)).toHaveCount(0)
 })
+
+test('from a chapter that never changed, and from any other, the Time Machine opens just before the removed chapter went, and it comes back', async ({ page }) => {
+  await twoRemoved(page)
+  // Three has not changed since the book came in, nor has One: the tick each opens on is the one from just before Two went.
+  await goTo(page, 'Three')
+  await open(page)
+  await expect(tape(page)).toBeVisible()
+  await expect(oldText(page)).toHaveText('Third.')
+  await openMachineContents(page)
+  await expect(rowsOf(page)).toHaveText([/^One/, /removed since$/, /^Three/])
+  await closeSheet(page)
+  await page.keyboard.press('Escape')
+  await expect(machine(page)).toHaveCount(0)
+
+  await goTo(page, 'One')
+  await open(page)
+  await expect(tape(page)).toBeVisible()
+  await expect(oldText(page)).toHaveText('First chapter.')
+  await openMachineContents(page)
+  await expect(rowsOf(page)).toHaveText([/^One/, /removed since$/, /^Three/])
+  // The chapter as it went, emptied; one step back on its own tape are its words.
+  await rowsOf(page).nth(1).click()
+  await expect(oldText(page)).toHaveText('')
+  await tape(page).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(machine(page).locator('.title')).toHaveText('Two')
+  await expect(oldText(page)).toHaveText('Second.')
+  await machine(page).getByRole('button', { name: 'Bring chapter back' }).click()
+  await expect(machine(page)).toHaveCount(0)
+  await expect(page.locator('.body')).toHaveText('Second.')
+  expect(await titlesNow(page)).toEqual(['One', 'Two', 'Three'])
+  expect((await stored<{ left?: unknown }>(page, 'pieces'))[0]!.left).toBeUndefined()
+
+  // Once it is back its tick is gone: One, which never changed, has nothing earlier again.
+  await expect(line(page)).toHaveCount(0, { timeout: 8000 })
+  await goTo(page, 'One')
+  await open(page)
+  await expect(bar(page)).toContainText('Nothing earlier yet.')
+})

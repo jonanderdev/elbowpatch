@@ -1,5 +1,5 @@
 import type { Outline } from './model'
-import { type Deps, outlineAt } from './pieces'
+import { chaptersGone, type Deps, outlineAt } from './pieces'
 
 // Thinning (docs/decisions/0005): a section's local history gets sparser with
 // age, keeping the last version in each period. It is the one place the app
@@ -13,7 +13,7 @@ export interface Thinnable {
   id: string
   seq: number
   createdAt: number
-  /** Kept moments and the one before a bring-back, the outlines in force at them, the last outline to list a section: never removed. */
+  /** Kept moments and the one before a bring-back, the outlines in force at them, the last outline to list a section, the first without a chapter that is gone: never removed. */
   protected: boolean
 }
 
@@ -66,6 +66,8 @@ export async function thin(deps: Pick<Deps, 'store' | 'clock'>, held: () => bool
       const outlines = await tx.outlinesOf(id)
       const held = lastListings(outlines)
       if (piece.outlineId) held.add(piece.outlineId)
+      // The first outline without a chapter that is gone says when it went: the tick from just before stands by it (0008).
+      for (const gone of chaptersGone(piece, outlines)) if (gone.next) held.add(gone.next.id)
       const sectionIds = new Set([...piece.sections.map((s) => s.sectionId), ...outlines.flatMap((o) => o.sections.map((s) => s.sectionId))])
       for (const sectionId of sectionIds) {
         const versions = await tx.versionsOf(sectionId)
