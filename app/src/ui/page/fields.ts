@@ -13,7 +13,7 @@ import { type FieldHistory, fieldHistory } from './fieldHistory'
 /**
  * Where a section opens when the writer goes to it: its opening page, from Contents; its opening
  * page turned on to, which takes the caret along as any turn does; its last page, turned back to; or
- * the join, where undo has just put the next chapter back onto its end.
+ * the join, where undo or Backspace has just put the next chapter back onto its end.
  */
 export type OpenAt = 'opening' | 'turned-on' | 'last' | 'join'
 
@@ -38,6 +38,8 @@ export interface Opened {
   aside?: Unsaved
   /** A calm line the page opens with, at its foot for a few seconds ("A copy of Sunday evening, kept as a new essay."). */
   line?: string
+  /** Said once to a screen reader as the page opens, and shown nowhere ("Joined to the chapter before."). */
+  say?: string
 }
 
 /** A passage brought back from a moment of the section. */
