@@ -615,10 +615,20 @@ export function chaptersGone(piece: Piece, outlines: Outline[]): Gone[] {
   for (const [i, o] of sorted.entries()) for (const s of o.sections) if (!here.has(s.sectionId)) last.set(s.sectionId, i)
   const gone: Gone[] = []
   for (const [sectionId, i] of last) {
-    const left = piece.left?.[sectionId]
+    const left = howLeft(piece, sectionId, sorted[i]!)
     if (left?.how !== 'unsplit') gone.push({ sectionId, last: sorted[i]!, next: sorted[i + 1], left })
   }
   return gone
+}
+
+/**
+ * What the book says of how a chapter left, while it is true of the last time it did: kept no earlier than the last
+ * outline to list the chapter. A window from before this was kept copies the piece whole, so it can bring a chapter back
+ * and take it out again with what was said of an earlier leaving still there: then it is not known.
+ */
+export function howLeft(piece: Pick<Piece, 'left'>, sectionId: string, last: Pick<Outline, 'createdAt'>): Left | undefined {
+  const left = piece.left?.[sectionId]
+  return left && left.at >= last.createdAt ? left : undefined
 }
 
 /** Each chapter stored, and whether its text is blank: a count of no words is not enough, for a lone dash is the writer's. */

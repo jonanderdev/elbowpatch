@@ -364,3 +364,53 @@ describe('a chapter that comes back with late words', () => {
     expect((await momentsOf(s.deps, b.id, b.one)).filter((m) => m.before)).toEqual([])
   })
 })
+
+describe('a mark an older window left behind', () => {
+  /**
+   * Two leaves and the book says how. Then a window from before that was kept brings it back and takes it out again:
+   * it copies the piece whole, so what the book says of Two stays, and is no longer true of how it left.
+   */
+  async function leftAgainUnmarked(how: 'removed' | 'unsplit') {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    if (how === 'removed') await emptyAndRemove(s, b.id, b.two)
+    else {
+      const seam = { front: 'apart' as const, ending: 'One’s words.', raw: false, escaped: false }
+      await rejoinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.', seam })
+      await takeMoment(s.deps, b.id)
+      s.clock.pass(MIN)
+    }
+    const put = (sections: (piece: NonNullable<Awaited<ReturnType<typeof storedPiece>>>) => { sectionId: string; title: string }[]) =>
+      s.store.transaction(async (tx) => {
+        const piece = (await tx.piece(b.id))!
+        await tx.putPiece({ ...piece, sections: sections(piece), updatedAt: s.clock.now() })
+      })
+    await put((piece) => [...piece.sections, { sectionId: b.two, title: 'Two' }])
+    await takeMoment(s.deps, b.id)
+    s.clock.pass(MIN)
+    await put((piece) => piece.sections.filter((c) => c.sectionId !== b.two))
+    await takeMoment(s.deps, b.id)
+    s.clock.pass(MIN)
+    expect((await storedPiece(s.deps, b.id))!.left?.[b.two]?.how).toBe(how)
+    return { s, b }
+  }
+
+  it('that says an undone split, of a chapter that has been in the book since: it is not known how it left, and it has its tick', async () => {
+    const { s, b } = await leftAgainUnmarked('unsplit')
+    const ticks = (await momentsOf(s.deps, b.id, b.one)).filter((m) => m.before)
+    expect(ticks.map((m) => m.before)).toEqual([[b.two]])
+    expect(await removedAt(s, b.id, ticks[0]!.at)).toEqual([b.two])
+  })
+
+  it('that says removed, of a chapter that has been in the book since: late words bring back one that had left the book', async () => {
+    const { s, b } = await leftAgainUnmarked('removed')
+    const late = await savePage(s.deps, {
+      draft: (await storedPiece(s.deps, b.id))!,
+      sectionId: b.two,
+      holds: { words: 'Typed late.', title: 'Two' },
+      from: [{ words: 'Two’s words.', title: 'Two' }],
+      open: () => false,
+    })
+    expect(late).toMatchObject({ stored: true, back: 'rejoined' })
+  })
+})

@@ -3,7 +3,7 @@
 
 import { countWords } from './markdown'
 import type { Outline, OutlineSection, Piece, Screen, Working } from './model'
-import { current, type Deps, firstStored, joined, latest, momentIn, outlineAt, sectionIn, withoutCounts, withoutLeft } from './pieces'
+import { current, type Deps, firstStored, howLeft, joined, latest, momentIn, outlineAt, sectionIn, withoutCounts, withoutLeft } from './pieces'
 import type { Tx } from './ports'
 
 /** What a page holds of its section: its words, and the titles it has a field for. */
@@ -213,7 +213,7 @@ export function savePage(deps: Deps, asked: PageSave | SaveOnceReached): Promise
       await store(tx, deps, { ...save, holds: { ...mine, ...forBook } })
       await momentIn(tx, deps, pieceId, { keepSection: sectionId })
       // How it left is what the piece says of it, words or not; a chapter that left before that was kept says nothing.
-      return { ...(await now(true)), back: found.left?.[sectionId]?.how === 'removed' ? 'removed' : 'rejoined' }
+      return { ...(await now(true)), back: howLeft(found, sectionId, left)?.how === 'removed' ? 'removed' : 'rejoined' }
     }
 
     const there: PageWords = { words, title: listed?.title ?? '', subtitle }
@@ -264,11 +264,13 @@ function byItsDate(found: Piece | undefined, working: Working | undefined, save:
 interface Left {
   title: string
   among: OutlineSection[]
+  /** When that outline was written. */
+  createdAt: number
 }
 
 function lastListing(outlines: Outline[], sectionId: string): Left | undefined {
   const last = [...outlines].sort((a, b) => b.seq - a.seq).find((o) => o.sections.some((s) => s.sectionId === sectionId))
-  return last && { title: last.sections.find((s) => s.sectionId === sectionId)!.title, among: last.sections }
+  return last && { title: last.sections.find((s) => s.sectionId === sectionId)!.title, among: last.sections, createdAt: last.createdAt }
 }
 
 /** The book's chapters with one that left back where it last stood: after the nearest chapter before it that is still there. */

@@ -1710,6 +1710,23 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     await nothingNeverJoined('before the last launch')
     await d.relaunch()
     await nothingNeverJoined('after the last launch')
+    // The book says how a chapter left only while it is out, and as it last left; and its tape has a tick from just before
+    // each chapter removed, none for one rejoined by undo.
+    const atEnd = (await storedPiece(d.deps, d.pieceId))!
+    const stays = new Set(atEnd.sections.map((c) => c.sectionId))
+    const ticked = new Set((await momentsOf(d.deps, d.pieceId, atEnd.sections[0]!.sectionId)).flatMap((m) => m.before ?? []))
+    for (const id of d.sectionIds) {
+      const says = atEnd.left?.[id]?.how
+      const how = leavings.findLast((l) => l.sectionId === id)?.how
+      if (stays.has(id)) {
+        if (says) wrong.push(`${chapter(id)} is in the book, which still says it was ${says}`)
+        if (ticked.has(id)) wrong.push(`${chapter(id)} is in the book, and has a tick from before it went`)
+        continue
+      }
+      if (!how) continue
+      if (says !== (how === 'removed' ? 'removed' : 'unsplit')) wrong.push(`${chapter(id)} was ${how}, and the book says ${says}`)
+      if (ticked.has(id) !== (how === 'removed')) wrong.push(`${chapter(id)} was ${how}, and ${ticked.has(id) ? 'has a' : 'has no'} tick from before it went`)
+    }
     for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
     // A name never goes over a newer one. Without window locks, two pages can each be typed a name neither hears of, and
     // the one still open stays: there it is asked of the names given in the library alone, which every page hears.
