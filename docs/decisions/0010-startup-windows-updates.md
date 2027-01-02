@@ -93,6 +93,7 @@ iOS 27 has a known fault here: [WebKit bug 326500](https://bugs.webkit.org/show_
 
 **What nothing can store**
 - A crash before the last words are put aside, about a second after a pause and at most 5 seconds into steady typing; a browser that clears its storage; or a device that refuses both the database and `localStorage` until the tab closes: those words are lost.
+- **Letters typed while a chapter is split or joined** wait on the screen alone until it ends (0003). If the window closes or crashes before then, they are lost; the split or join itself is stored whole or not at all.
 
 ### Updates never reload while you write
 - A new version downloads silently and takes over on the next launch.
