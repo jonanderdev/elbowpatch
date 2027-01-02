@@ -422,7 +422,7 @@ test('if the join cannot be stored, everything stays as it was', async ({ page }
 })
 
 test.describe('an Android keyboard, which sends no Backspace key', () => {
-  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' })
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36' })
 
   /** What the keyboard does send: that words are to go, backward. At the start of the text nothing goes. */
   const backspace = (page: Page) =>
