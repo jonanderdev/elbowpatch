@@ -45,6 +45,11 @@ export interface Editor {
   run(command: 'bold' | 'italic' | 'quote' | 'undo' | 'redo'): void
   /** While a chapter starts in it: the text is what is being split, so it takes no change. */
   hold(on: boolean): void
+  /**
+   * Types at the caret, as the writer would: each letter meets the rules typing meets, and a line end is Return. A
+   * selection is not typed over: the letters go in where it starts.
+   */
+  type(text: string): void
   destroy(): void
 }
 
@@ -139,6 +144,19 @@ export function createEditor(mount: HTMLElement, options: EditorOptions): Editor
     },
     hold(on) {
       held = on
+    },
+    type(text) {
+      for (const letter of text) {
+        const { from, empty } = view.state.selection
+        if (!empty) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from)))
+        if (letter === '\n') {
+          const key = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter' })
+          view.someProp('handleKeyDown', (handle) => handle(view, key))
+          continue
+        }
+        const insert = (): Transaction => view.state.tr.insertText(letter, from, from).scrollIntoView()
+        if (!view.someProp('handleTextInput', (handle) => handle(view, from, from, letter, insert))) view.dispatch(insert())
+      }
     },
     destroy: () => view.destroy(),
   }

@@ -388,7 +388,7 @@ test('a new chapter never stored just opens the chapter before, the caret at its
   expect(after.versions.sort()).toEqual(['First chapter.', 'Third.', TWO].sort())
 })
 
-test('keys typed while it runs take no stored word from either chapter; the keys themselves may be dropped', async ({ page }) => {
+test('keys typed while it runs take no stored word from either chapter, and stand at the join', async ({ page }) => {
   await importBook(page)
   await goTo(page, 'Two')
   await caretToEnd(page)
@@ -396,19 +396,17 @@ test('keys typed while it runs take no stored word from either chapter; the keys
   await caretAtStart(page)
   // Not stored yet: the join stores it first.
   await page.keyboard.press('Backspace')
-  await page.keyboard.type('More')
+  await page.keyboard.type(' More')
   await expect(page.locator('.title')).toHaveText('One')
   await expect(page.locator('.body')).toBeFocused()
   await chapters(page).toHaveLength(2)
-  const shown = await page.locator('.body > *').allInnerTexts()
-  expect(shown.join(' ')).toContain('First chapter.')
-  expect(shown.slice(-3)).toEqual(['Two', 'Salt on the windows.', 'Second, and last. Typed.'])
+  await expect(page.locator('.body > *')).toHaveText(['First chapter. More', 'Two', 'Salt on the windows.', 'Second, and last. Typed.'])
 
   await caretToEnd(page)
   await page.keyboard.type('!')
   await saved(page, 'Second, and **last**. Typed.!')
   await page.reload()
-  await expect(page.locator('.body > *')).toHaveText([...shown.slice(0, -1), 'Second, and last. Typed.!'])
+  await expect(page.locator('.body > *')).toHaveText(['First chapter. More', 'Two', 'Salt on the windows.', 'Second, and last. Typed.!'])
 })
 
 test('if the join cannot be stored, everything stays as it was', async ({ page }) => {

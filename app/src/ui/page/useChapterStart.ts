@@ -49,7 +49,7 @@ export function useChapterStart({ deps, pieceId, sectionId, writes, editor, savi
     splitting.current = true
     const newSectionId = deps.ids.next()
     let piece: Piece | undefined
-    // The text cannot change from here, so the halves stay true to it.
+    // The text cannot change from here, so the halves stay true to it. What is typed while it runs waits.
     // Words another page put aside for this chapter reach it first, as its text or a moment: split under them, they
     // would land on half of what they were written from. While they cannot be settled, the text stays whole.
     const done = await reshapeHeld(
@@ -62,6 +62,7 @@ export function useChapterStart({ deps, pieceId, sectionId, writes, editor, savi
         return piece
       },
       () => settle([sectionId]),
+      true,
     )
     if (done && piece) {
       rememberSplit(newSectionId, { into: sectionId, after: halves.after, seam: halves.seam })
