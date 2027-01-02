@@ -32,6 +32,20 @@ export interface Piece {
   pages?: Partial<Record<Screen, Record<string, number>>>
   /** Imported beside a different piece with the same id: which export copy it was (archive). */
   copyOf?: string
+  /**
+   * A book's chapters that are not in it now, and how each left: what history alone cannot tell (0008). A chapter
+   * that left before this was kept has none, and how it left is not known. Gone once the chapter is back.
+   */
+  left?: Record<string, Left>
+}
+
+/** How a chapter left its book: the writer removed it, joined it to the one before with Backspace, or undid the split that made it. */
+export type Leaving = 'removed' | 'joined' | 'unsplit'
+
+export interface Left {
+  how: Leaving
+  /** The stamp of the book's last moment before it left: a tick at that very time is the book as it stood then. */
+  at: number
 }
 
 /** Where the writer was: a paragraph, an offset and a few words, so it survives edits made elsewhere. */

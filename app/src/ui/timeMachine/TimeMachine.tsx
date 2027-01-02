@@ -141,8 +141,10 @@ export function TimeMachine({ deps, looking, writes, onBringBack, onKeepCopy, le
   const index = reading.index
   const moment = moments[index]
   const nothing = opened && read.state === 'read' && !moment
-  /** The section was listed at this time but has no words yet: the page reads empty, though the tape stands on its first moment. */
-  const unwritten = !!moment && stands !== undefined && moment.at > stands
+  /** Just before another chapter went, and before this one was in the book: it reads empty there, and only Contents is of that time. */
+  const notYet = !!moment?.before && !!shape && !listed && !removedSince
+  /** The section has no words of this time to bring back: listed with none yet, the tape standing on its first moment, or not in the book yet. */
+  const unwritten = !!moment && stands !== undefined && (moment.at > stands || notYet)
   const content = moment ? reading.content : opened ? today.content : ''
   const title = moment ? reading.title : opened ? today.title : ''
   /** Standing at a moment, so what stands beside the page is of that moment, not today's. */

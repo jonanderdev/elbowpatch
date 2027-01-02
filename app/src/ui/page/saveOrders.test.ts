@@ -1276,6 +1276,8 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     let firstRemoved = 0
     let rejoined = 0
     let backRejoined = 0
+    /** Each time a chapter left the book, how, and how many saves had landed by then: what a save that brings it back is told. */
+    const leavings: { sectionId: string; how: 'removed' | 'rejoined'; landed: number }[] = []
     let added = 0
     let joined = 0
     const anyOf = <T>(all: T[]): T => all[pick(all.length)]!
@@ -1530,6 +1532,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         const seam = { front: 'apart' as const, ending: await d.text(into), raw: false, escaped: false }
         await rejoinChapter(d.deps, d.pieceId, { sectionId: id, into, whole: await d.text(id), seam })
         rejoined++
+        leavings.push({ sectionId: id, how: 'rejoined', landed: d.landed.length })
         told.push(`another window rejoins ${chapter(id)} to ${chapter(into)}`)
         if (locks) {
           for (const page of was) d.lose(page)
@@ -1551,6 +1554,7 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
         }
         if (!id) continue
         if (id === first) firstRemoved++
+        leavings.push({ sectionId: id, how: 'removed', landed: d.landed.length })
         told.push(`another window removes ${chapter(id)}`)
         if (locks) {
           for (const page of was) d.lose(page)
@@ -1672,7 +1676,9 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
           .join(' ') !== before.chapters
       )
         say('changed the other chapters in the book')
-      if (answer.back !== (blank(before.words) && blank(before.title) ? 'removed' : 'rejoined')) say(`answered ${JSON.stringify(answer)}`)
+      // It is said to be back as it left, words or not.
+      const how = leavings.findLast((l) => l.sectionId === id && l.landed <= i)?.how
+      if (answer.back !== how) say(`answered ${JSON.stringify(answer)} for a chapter that was ${how}`)
       if (!blank(before.words) || !blank(before.title)) {
         // The subtitle is the book's, and can have changed since the chapter left: any the book has had will do.
         owed.push({ ...asSeen(before, 'what it left with'), anyOfBook: true })
@@ -1704,6 +1710,23 @@ describe('whatever the order of typing, emptying, saving, hanging, trying again 
     await nothingNeverJoined('before the last launch')
     await d.relaunch()
     await nothingNeverJoined('after the last launch')
+    // The book says how a chapter left only while it is out, and as it last left; and its tape has a tick from just before
+    // each chapter removed, none for one rejoined by undo.
+    const atEnd = (await storedPiece(d.deps, d.pieceId))!
+    const stays = new Set(atEnd.sections.map((c) => c.sectionId))
+    const ticked = new Set((await momentsOf(d.deps, d.pieceId, atEnd.sections[0]!.sectionId)).flatMap((m) => m.before ?? []))
+    for (const id of d.sectionIds) {
+      const says = atEnd.left?.[id]?.how
+      const how = leavings.findLast((l) => l.sectionId === id)?.how
+      if (stays.has(id)) {
+        if (says) wrong.push(`${chapter(id)} is in the book, which still says it was ${says}`)
+        if (ticked.has(id)) wrong.push(`${chapter(id)} is in the book, and has a tick from before it went`)
+        continue
+      }
+      if (!how) continue
+      if (says !== (how === 'removed' ? 'removed' : 'unsplit')) wrong.push(`${chapter(id)} was ${how}, and the book says ${says}`)
+      if (ticked.has(id) !== (how === 'removed')) wrong.push(`${chapter(id)} was ${how}, and ${ticked.has(id) ? 'has a' : 'has no'} tick from before it went`)
+    }
     for (const u of unsaved.all()) wrong.push(`still put aside after the last launch, for ${chapter(u.sectionId)}: "${u.markdown}"`)
     // A name never goes over a newer one. Without window locks, two pages can each be typed a name neither hears of, and
     // the one still open stays: there it is asked of the names given in the library alone, which every page hears.

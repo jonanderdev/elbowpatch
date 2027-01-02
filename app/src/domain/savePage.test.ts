@@ -567,8 +567,9 @@ describe('a chapter that has left the book', () => {
       expect(piece.sections[0]!.sectionId).toBe(b.sectionId)
       expect(piece.pages?.phone?.[b.second]).toBeUndefined()
       expect(piece.place).toEqual(place)
-      // The chapter that was first changed in nothing: it gets no tick for it.
-      expect(await b.moments(b.second)).toEqual(before)
+      // The chapter that was first changed in nothing: it gets no tick for it, and the one from just before the other went is gone.
+      expect(before.map((m) => m.before)).toEqual([undefined, [b.sectionId], undefined])
+      expect(await b.moments(b.second)).toEqual([before[0]])
     })
 
     it('a chapter in the middle comes back after the one that stood before it', async () => {

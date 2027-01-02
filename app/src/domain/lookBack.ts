@@ -3,13 +3,14 @@
 
 import { countWords } from './markdown'
 import type { Kind, Outline, OutlineSection, Piece } from './model'
-import { current, type Deps, history, latest, momentIn, openingWords, outlineAt, withoutCounts } from './pieces'
+import { chaptersGone, current, type Deps, type Gone, history, latest, momentIn, openingWords, outlineAt, withoutCounts, withoutLeft } from './pieces'
 import type { Tx } from './ports'
 import { dayTitle } from './words'
 
 /**
  * One tick on the tape: a point where the section differs from the tick before it, in its text or its title; or, on the
- * section that carries the title page, a kept moment under another name or subtitle, and what follows it (0020).
+ * section that carries the title page, a kept moment under another name or subtitle, and what follows it (0020); or, in
+ * a book, the book as it stood just before a chapter left it that is not in it now (0008).
  */
 export interface Moment {
   /** When the section first stood like this. */
@@ -19,6 +20,8 @@ export interface Moment {
   title: string
   /** The writer chose to keep it, here or in a repeat folded into it. */
   kept: boolean
+  /** The chapters that left the book right after this and are not in it now: it differs from now, whatever its words. */
+  before?: string[]
 }
 
 /** The section's title in a piece or an outline, or undefined if a book or journal does not list it there. */
@@ -45,13 +48,18 @@ export function momentsOf(deps: Pick<Deps, 'store'>, pieceId: string, sectionId:
     const versions = history(await tx.versionsOf(sectionId))
     const outlines = [...(await tx.outlinesOf(pieceId))].sort((a, b) => a.seq - b.seq)
     const working = await tx.working(sectionId)
-    const moments = walk(piece.kind, versions, outlines, sectionId)
-    if (!working && moments.length === 0) return []
+    const walked = walk(piece.kind, versions, outlines, sectionId)
+    if (!working && walked.length === 0) return []
+    // A chapter's own leaving is no tick of its own tape: its last moment is what it left with.
+    const moments = beforeEachWent(
+      walked,
+      chaptersGone(piece, outlines).filter((g) => g.sectionId !== sectionId),
+    )
 
     const last = moments.at(-1)
     const content = working?.content ?? last?.content ?? ''
     const title = titleIn(piece.kind, piece, sectionId) ?? last?.title ?? ''
-    if (last?.content === content && last.title === title) return moments
+    if (last?.content === content && last.title === title && !last.before) return moments
     const at = Math.max((last?.at ?? 0) + 1, working?.updatedAt ?? 0, piece.updatedAt)
     return [...moments, { at, content, title, kept: false }]
   })
@@ -89,6 +97,32 @@ function walk(kind: Kind, versions: { createdAt: number; content: string; kept?:
       moments.push({ at, content, title, kept })
       pageThen = page
     }
+  }
+  return moments
+}
+
+/**
+ * The time to stand at to see the book as it was just before a chapter left: the instant before the first outline
+ * without it. Until a moment has been taken since, the last outline to list it is the newest, and its own time is the
+ * only one at which the book still lists the chapter.
+ */
+function justBefore(gone: Gone): number {
+  return gone.next ? Math.max(gone.last.createdAt, gone.next.createdAt - 1) : gone.last.createdAt
+}
+
+/**
+ * The tape with a tick from just before each chapter went (0008). The section reads there as it did at the moment before,
+ * and was not yet in the book if it has none: only Contents need differ. Where the section has a moment of that very
+ * state, stamped with the book's last moment before the chapter left, that moment is the tick: one, not two.
+ */
+function beforeEachWent(walked: Moment[], gone: Gone[]): Moment[] {
+  const moments = [...walked]
+  for (const g of [...gone].sort((a, b) => justBefore(a) - justBefore(b))) {
+    const at = justBefore(g)
+    const i = moments.findLastIndex((m) => m.at <= at)
+    const stood = moments[i]
+    if (stood && (stood.at === at || stood.at === g.left?.at)) stood.before = [...(stood.before ?? []), g.sectionId]
+    else moments.splice(i + 1, 0, { at, content: stood?.content ?? '', title: stood?.title ?? walked[0]?.title ?? '', kept: false, before: [g.sectionId] })
   }
   return moments
 }
@@ -423,7 +457,7 @@ export function bringBack(deps: Deps, pieceId: string, request: BringBack): Prom
     // Chapter 1 has the title page: with a chapter back at the start, the one that had it has it no more, and its pages are laid out anew.
     const lost = old && sections[0]?.sectionId === sectionId ? piece.sections[0]?.sectionId : undefined
     await tx.putPiece({
-      ...piece,
+      ...withoutLeft(piece, sectionId),
       sections,
       words: { ...piece.words, [sectionId]: countWords(content) },
       pages: withoutCounts(piece.pages, lost ? [sectionId, lost] : [sectionId]),

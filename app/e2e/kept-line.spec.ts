@@ -54,9 +54,12 @@ const lastChapterLeft = (page: Page, how: 'removed' | 'rejoined'): Promise<void>
             }
             const sections = [...piece.sections]
             // After any the app took by itself.
-            tx.objectStore('outlines').put({ id: 'before', pieceId: 'book', parentId: null, seq: 1000, createdAt: Date.now(), title: piece.title, sections })
+            const now = Date.now()
+            tx.objectStore('outlines').put({ id: 'before', pieceId: 'book', parentId: null, seq: 1000, createdAt: now, title: piece.title, sections })
             delete piece.words[left.sectionId]
-            tx.objectStore('pieces').put({ ...piece, sections: piece.sections.slice(0, -1), outlineId: 'before' })
+            // The book keeps how it left, as the app does when a chapter is removed or a split undone: stamped no earlier than the last outline to list it.
+            const mark = { [left.sectionId]: { how: how === 'removed' ? 'removed' : 'unsplit', at: now } }
+            tx.objectStore('pieces').put({ ...piece, sections: piece.sections.slice(0, -1), outlineId: 'before', left: mark })
           }
           tx.oncomplete = () => {
             open.result.close()
