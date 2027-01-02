@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { memoryStore } from '../adapters/memory-store'
 import { exportAll, FORMAT_VERSION, importArchive } from './archive'
 import { bringBack, listingOf, momentsOf, momentToOpen, readingAt, sectionsAt } from './lookBack'
+import { parse } from './markdown'
 import type { Left } from './model'
-import { newPiece, rejoinChapter, removeChapter, renameSection, startChapterAt, storedPiece, takeMoment, withChapter, write } from './pieces'
+import { joinChapter, newPiece, rejoinChapter, removeChapter, renameSection, startChapterAt, storedPiece, takeMoment, withChapter, write } from './pieces'
 import { savePage } from './savePage'
 import { thin } from './thinning'
 
@@ -412,5 +413,132 @@ describe('a mark an older window left behind', () => {
       open: () => false,
     })
     expect(late).toMatchObject({ stored: true, back: 'rejoined' })
+  })
+})
+
+describe('a chapter joined to the one before with Backspace', () => {
+  /** One and Two, and a Three after them, so a chapter that took no part has a tape too. */
+  async function three(s: Setup) {
+    const b = await oneThenTwo(s)
+    const { piece, sectionId } = withChapter(s.deps, (await storedPiece(s.deps, b.id))!, b.two)
+    await write(s.deps, piece, sectionId, 'Three’s words.')
+    await renameSection(s.deps, piece, sectionId, 'Three')
+    await takeMoment(s.deps, b.id)
+    s.clock.pass(MIN)
+    return { ...b, three: sectionId }
+  }
+  const textOf = async (s: Setup, sectionId: string): Promise<string> => (await s.store.transaction((tx) => tx.working(sectionId)))!.content
+  const everything = (s: Setup, b: { id: string; one: string; two: string }) =>
+    s.store.transaction(async (tx) => ({
+      piece: await tx.piece(b.id),
+      working: await tx.workingOf(b.id),
+      versions: [...(await tx.versionsOf(b.one)), ...(await tx.versionsOf(b.two))],
+      outlines: await tx.outlinesOf(b.id),
+    }))
+
+  it('its text follows as its own paragraphs, its title first as a plain one, and the chapter leaves the book', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    const joined = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    expect(joined).toMatchObject({ sectionId: b.one, content: 'One’s words.\n\nTwo\n\nTwo’s words.', joined: true })
+    expect(await textOf(s, b.one)).toBe('One’s words.\n\nTwo\n\nTwo’s words.')
+    expect(joined.piece.sections).toEqual([{ sectionId: b.one, title: 'One' }])
+    expect(joined.piece.words).toEqual({ [b.one]: 5 })
+  })
+
+  it('a pull quote and marks stay as they were', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    const whole = '> Salt on the *windows*.\n\nAnd the **rail**.'
+    await write(s.deps, (await storedPiece(s.deps, b.id))!, b.two, whole)
+    const { content } = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole })
+    expect(content).toBe(`One’s words.\n\nTwo\n\n${whole}`)
+    expect(parse(content).slice(2)).toEqual(parse(whole))
+  })
+
+  it('a title that would read as Markdown stays the words it was, in a plain paragraph', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    await renameSection(s.deps, (await storedPiece(s.deps, b.id))!, b.two, '# Two, *again*')
+    const { content } = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    expect(parse(content)[1]).toEqual({ type: 'paragraph', spans: [{ text: '# Two, *again*', marks: [] }] })
+    expect(parse(content)).toHaveLength(3)
+  })
+
+  it('the place is at the join: the end of what the chapter before held', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    const { piece } = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    expect(piece.place).toMatchObject({ sectionId: b.one, paragraph: 0, offset: 'One’s words.'.length, caret: true })
+  })
+
+  it('every chapter’s tape has the moment from just before, with the chapter removed since, and the book says it was joined', async () => {
+    const s = setup()
+    const b = await three(s)
+    const { piece } = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    expect(piece.left).toEqual({ [b.two]: { how: 'joined', at: expect.any(Number) } })
+    // Straight after, and once the moment that follows has been taken.
+    for (const after of [false, true]) {
+      if (after) await takeMoment(s.deps, b.id)
+      for (const [chapter, content] of [
+        [b.one, 'One’s words.'],
+        [b.three, 'Three’s words.'],
+      ] as const) {
+        const ticks = (await momentsOf(s.deps, b.id, chapter)).filter((m) => m.before)
+        expect(ticks).toEqual([expect.objectContaining({ content, before: [b.two] })])
+        expect(await removedAt(s, b.id, ticks[0]!.at)).toEqual([b.two])
+        expect(readingAt(await momentsOf(s.deps, b.id, b.two), ticks[0]!.at, '')).toMatchObject({ content: 'Two’s words.', title: 'Two' })
+      }
+    }
+    // The Time Machine opens on it: it differs from now.
+    const tape = await momentsOf(s.deps, b.id, b.three)
+    expect(momentToOpen(tape)).toBe(tape.find((m) => m.before))
+  })
+
+  it('an empty chapter joins with nothing added, and has its tick', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    const piece = (await storedPiece(s.deps, b.id))!
+    await write(s.deps, piece, b.two, '')
+    await renameSection(s.deps, piece, b.two, '')
+    const joined = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: '' })
+    expect(joined).toMatchObject({ content: 'One’s words.', joined: true })
+    expect(joined.piece.sections.map((c) => c.sectionId)).toEqual([b.one])
+    expect((await momentsOf(s.deps, b.id, b.one)).filter((m) => m.before).map((m) => m.before)).toEqual([[b.two]])
+  })
+
+  it('a chapter never stored joins nothing: the chapter before is as it was, and nothing is written', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    const before = await everything(s, b)
+    const joined = await joinChapter(s.deps, b.id, { sectionId: 'never-stored', into: b.two, whole: '' })
+    expect(joined).toMatchObject({ sectionId: b.two, content: 'Two’s words.', joined: false })
+    expect(await everything(s, b)).toEqual(before)
+  })
+
+  it('is refused, with nothing changed, unless the words are what is stored and the chapter it joins stands right before it', async () => {
+    const s = setup()
+    const b = await three(s)
+    const before = await everything(s, b)
+    await expect(joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Not stored yet.' })).rejects.toThrow()
+    await expect(joinChapter(s.deps, b.id, { sectionId: b.three, into: b.one, whole: 'Three’s words.' })).rejects.toThrow()
+    await expect(joinChapter(s.deps, b.id, { sectionId: b.one, into: b.two, whole: 'One’s words.' })).rejects.toThrow()
+    expect(await everything(s, b)).toEqual(before)
+  })
+
+  it('late words bring it back as a chapter that had left the book, not as one removed', async () => {
+    const s = setup()
+    const b = await oneThenTwo(s)
+    const draft = (await storedPiece(s.deps, b.id))!
+    await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    const late = await savePage(s.deps, {
+      draft,
+      sectionId: b.two,
+      holds: { words: 'Typed late.', title: 'Two' },
+      from: [{ words: 'Two’s words.', title: 'Two' }],
+      open: () => false,
+    })
+    expect(late).toMatchObject({ stored: true, back: 'rejoined' })
+    expect((await storedPiece(s.deps, b.id))!.sections.map((c) => c.sectionId)).toEqual([b.one, b.two])
   })
 })
