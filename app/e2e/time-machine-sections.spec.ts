@@ -439,6 +439,11 @@ test('a chapter removed since says so where its number would be, and opens and r
   await typeAtEnd(page, ' Then more.')
   await open(page)
   await expect(tape(page)).toBeVisible()
+  // It opens just before the chapter went, emptied as it had to be: one tick back it has its title and its words.
+  const opened = await tape(page).getAttribute('aria-valuenow')
+  await tape(page).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(tape(page)).not.toHaveAttribute('aria-valuenow', opened ?? '')
   await openMachineContents(page)
 
   await expect(rowsOf(page)).toHaveText([/^One/, /^Two\s*removed since$/, /^Three/])
@@ -654,6 +659,11 @@ test('a chapter removed since offers Copy alone', async ({ page }) => {
   await typeAtEnd(page, ' Then more.')
   await open(page)
   await expect(tape(page)).toBeVisible()
+  // It opens just before the chapter went, emptied as it had to be: one tick back it has its title and its words.
+  const opened = await tape(page).getAttribute('aria-valuenow')
+  await tape(page).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(tape(page)).not.toHaveAttribute('aria-valuenow', opened ?? '')
   await openMachineContents(page)
   await rowsOf(page).nth(1).click()
   await expect(oldText(page)).toHaveText('Second.')
