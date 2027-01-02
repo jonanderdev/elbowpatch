@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef } from 'react'
 import type { TitleField } from '../../domain/model'
 import type { Editor } from '../../page/editor'
 import { caretToFieldEnd, fieldOf, type Opened, type TitleRefs } from './fields'
+import { typeWaited } from './lettersMeanwhile'
 import type { Saving } from './saving'
 
 /**
@@ -91,8 +92,11 @@ export function useFocusOnOpen({ opened, editor, saving, titles, covered, readOn
     }
     if (opened.at && !placed.current) {
       placed.current = true
-      if (!readOnly && (opened.writing || desktop)) editor.focus()
-      else noCaret()?.focus()
+      if (!readOnly && (opened.writing || desktop)) {
+        editor.focus()
+        // Letters typed while the chapter was joined to this one stand at the join.
+        typeWaited(editor)
+      } else noCaret()?.focus()
       return
     }
     if (readOnly) return
@@ -116,6 +120,8 @@ export function useFocusOnOpen({ opened, editor, saving, titles, covered, readOn
         // A title from a `# ` line: the caret after its words.
         if (title?.textContent) caretToFieldEnd(title)
       } else editor.focus()
+      // Letters typed while the chapter was split off stand in its title, after any words it was given.
+      typeWaited(editor)
       return
     }
     const place = opened.piece.place

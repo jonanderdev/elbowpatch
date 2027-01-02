@@ -56,11 +56,18 @@ export function useRejoin({ deps, pieceId, sectionId, writes, chapterBefore, edi
     running.current = true
     const inText = editor.view.hasFocus()
     let back: Rejoined | undefined
-    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      // Here, past the wait: a closing save that failed leaves its words put aside as it ends.
-      back = await rejoinSettled(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam }, settle)
-      return back?.piece
-    })
+    const done = await reshapeHeld(
+      editor,
+      saving,
+      keyboard,
+      async (whole) => {
+        // Here, past the wait: a closing save that failed leaves its words put aside as it ends.
+        back = await rejoinSettled(deps, pieceId, { sectionId, into: split.into, whole, seam: split.seam }, settle)
+        return back?.piece
+      },
+      undefined,
+      true,
+    )
     if (done && back) {
       forgetSplit(sectionId)
       onRejoined(back.piece, back.sectionId, back.content)

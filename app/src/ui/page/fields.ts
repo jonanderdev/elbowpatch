@@ -163,6 +163,41 @@ export function fillField(el: HTMLElement, text: string): void {
   el.dispatchEvent(new InputEvent('input', { bubbles: true }))
 }
 
+/** How many letters into a field its caret is; at its end, when the caret is not in it. */
+export function caretInField(el: HTMLElement): number {
+  const selection = getSelection()
+  if (!selection?.anchorNode || !el.contains(selection.anchorNode)) return el.textContent?.length ?? 0
+  const before = document.createRange()
+  before.setStart(el, 0)
+  // Where a selection starts: what is typed in by the app never goes over words that were there.
+  const start = selection.rangeCount > 0 ? selection.getRangeAt(0) : null
+  before.setEnd(start?.startContainer ?? selection.anchorNode, start?.startOffset ?? selection.anchorOffset)
+  return before.toString().length
+}
+
+/** The caret that many letters into a field that has the focus. */
+export function caretToField(el: HTMLElement, at: number): void {
+  const text = el.firstChild?.nodeType === Node.TEXT_NODE ? el.firstChild : null
+  if (text && el.childNodes.length === 1) getSelection()?.collapse(text, Math.min(at, text.textContent?.length ?? 0))
+  else caretToFieldEnd(el)
+}
+
+/**
+ * Types into a field that has the focus, at its caret, as the writer would: the page sees and saves it. Return is the
+ * field's own key, and does there what it does.
+ */
+export function typeInField(el: HTMLElement, text: string): void {
+  if (text === '\n') {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
+    return
+  }
+  const was = el.textContent ?? ''
+  const at = caretInField(el)
+  el.textContent = was.slice(0, at) + text + was.slice(at)
+  caretToField(el, at + text.length)
+  el.dispatchEvent(new InputEvent('input', { bubbles: true }))
+}
+
 /**
  * Takes a field a step back or on, and leaves the caret at its end. The change goes through the
  * field's own input, so the page sees and saves it as if it were typed. False with no step left.

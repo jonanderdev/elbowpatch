@@ -55,12 +55,19 @@ export function useJoin({ deps, pieceId, sectionId, writes, chapterBefore, edito
     if (!editor || !saving) return
     running.current = true
     let back: Joined | undefined
-    // The text cannot change from here: a key typed while it runs changes nothing, so what is stored is what was joined.
-    const done = await reshapeHeld(editor, saving, keyboard, async (whole) => {
-      // Here, past the wait: a closing save that failed leaves its words put aside as it ends.
-      back = await joinSettled(deps, pieceId, { sectionId, into, whole }, settle)
-      return back?.piece
-    })
+    // The text cannot change from here, so what is stored is what was joined. What is typed while it runs waits.
+    const done = await reshapeHeld(
+      editor,
+      saving,
+      keyboard,
+      async (whole) => {
+        // Here, past the wait: a closing save that failed leaves its words put aside as it ends.
+        back = await joinSettled(deps, pieceId, { sectionId, into, whole }, settle)
+        return back?.piece
+      },
+      undefined,
+      true,
+    )
     if (done && back) {
       forgetChapter(sectionId)
       // The key may still be down: it deletes nothing in the chapter that opens.
