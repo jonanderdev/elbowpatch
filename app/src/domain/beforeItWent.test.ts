@@ -507,6 +507,17 @@ describe('a chapter joined to the one before with Backspace', () => {
     expect((await momentsOf(s.deps, b.id, b.one)).filter((m) => m.before).map((m) => m.before)).toEqual([[b.two]])
   })
 
+  it('asked again once it is stored, as after storage dropped with the answer on its way, it is still a join, at the same place, and nothing more is written', async () => {
+    const s = setup()
+    const b = await three(s)
+    const first = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    const once = await everything(s, b)
+    const again = await joinChapter(s.deps, b.id, { sectionId: b.two, into: b.one, whole: 'Two’s words.' })
+    expect(again).toEqual(first)
+    expect(again.joined).toBe(true)
+    expect(await everything(s, b)).toEqual(once)
+  })
+
   it('a chapter never stored joins nothing: the chapter before is as it was, and nothing is written', async () => {
     const s = setup()
     const b = await oneThenTwo(s)

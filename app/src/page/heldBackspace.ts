@@ -31,31 +31,40 @@ export interface HeldBackspace {
 export function heldBackspace(o: { now(): number; touch(): boolean }): HeldBackspace {
   /** When Backspace last did or asked anything. */
   let last = Number.NEGATIVE_INFINITY
-  /** A join has just happened, and the key that made it may still be down. */
+  /** A join has just happened, and the key that made it is still down, as far as can be told. */
   let sinceJoin = false
+  /** The key is down, on a keyboard that says when it goes down and when it is let go. */
+  let down = false
+  /** Whether the last Backspace was one told by a pause. Before any, it goes by the screen. */
+  let lastByPause: boolean | undefined
+  const byPause = (): boolean => lastByPause ?? o.touch()
   const paused = (): boolean => o.now() - last > HELD_GAP
 
   return {
     key(e) {
-      const byPause = o.touch() || !e.isTrusted
-      const fresh = !e.repeat && (!byPause || paused())
+      lastByPause = o.touch() || !e.isTrusted
+      const fresh = !e.repeat && (!lastByPause || paused())
       last = o.now()
+      down = !lastByPause
       if (fresh) sinceJoin = false
       return { fresh, swallow: sinceJoin }
     },
     deletes() {
+      // Should the letting go have gone unheard, the key's own repeats are what keep it held, not a try to delete.
       if (sinceJoin && paused()) sinceJoin = false
-      last = o.now()
+      if (byPause()) last = o.now()
       return !sinceJoin
     },
     typed() {
       sinceJoin = false
     },
     up() {
+      down = false
       if (!o.touch()) sinceJoin = false
     },
     joined() {
-      sinceJoin = true
+      // A key let go while the join ran is not held: Delete, a cut or an undo next is the writer's.
+      sinceJoin = byPause() || down
       last = o.now()
     },
   }

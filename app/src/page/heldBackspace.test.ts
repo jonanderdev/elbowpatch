@@ -39,8 +39,34 @@ describe('with a keyboard that has keys', () => {
     expect(keys.key(press)).toEqual({ fresh: true, swallow: false })
   })
 
+  it('let go before the join ended, it is not held: whatever deletes next does, at once', () => {
+    const { keys, pass } = setup(false)
+    keys.key(press)
+    pass(30)
+    keys.up()
+    pass(200)
+    keys.joined()
+    // Option+Backspace, Delete, a cut, an undo that takes words away: none of them is this key.
+    expect(keys.deletes()).toBe(true)
+    expect(keys.key(press)).toEqual({ fresh: true, swallow: false })
+  })
+
+  it('should the letting go go unheard, a try to delete does not restart the wait', () => {
+    const { keys, pass } = setup(false)
+    keys.key(press)
+    keys.joined()
+    pass(40)
+    keys.key(repeat)
+    for (let i = 0; i < 3; i++) {
+      pass(400)
+      keys.deletes()
+    }
+    expect(keys.deletes()).toBe(true)
+  })
+
   it('a new press after a join deletes as ever, should the letting go have gone unheard', () => {
     const { keys, pass } = setup(false)
+    keys.key(press)
     keys.joined()
     pass(40)
     expect(keys.key(repeat).swallow).toBe(true)
@@ -95,7 +121,14 @@ describe('with a phone’s keyboard', () => {
 
 it('a stand-in key goes by the pause too, whatever the screen', () => {
   const { keys, pass } = setup(false)
-  keys.deletes()
+  expect(keys.key(standIn).fresh).toBe(true)
+  pass(50)
+  expect(keys.key(standIn).fresh).toBe(false)
+  // Words going between two of them keep it held.
+  for (let i = 0; i < 30; i++) {
+    pass(50)
+    keys.deletes()
+  }
   pass(50)
   expect(keys.key(standIn).fresh).toBe(false)
   pass(HELD_GAP + 1)

@@ -124,6 +124,13 @@ const caret = (page: Page) =>
     return { before: range.toString(), text: block.textContent }
   })
 
+/**
+ * Backspace going down in the text where nothing can be edited, as the page hears it. Not a real press: with no field
+ * to take it, the test WebKit goes back a page, and what is checked would be that, not whether anything joined.
+ */
+const backspaceIn = (page: Page, text: string) =>
+  page.locator(text).evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', bubbles: true, cancelable: true })))
+
 /** A phone's keyboard says nothing of a key being let go: there a pause is what makes a press a new one. */
 async function letGo(page: Page) {
   await page.keyboard.up('Backspace')
@@ -202,8 +209,11 @@ test('the Time Machine, from any chapter, has the moment from just before, with 
     await expect(machine(page).locator('.body')).toHaveText(words)
     if (!onDesktop(page)) await machine(page).locator('.running-control').click()
     await expect(rows(page)).toHaveText([/^One/, /^Two\s*removed since$/, /^Three/])
-    // Backspace does nothing there.
-    await page.keyboard.press('Backspace')
+    // Backspace joins nothing there: the book as it is now still has the chapter this one would go onto.
+    await backspaceIn(page, '.time-machine .body')
+    await page.waitForTimeout(300)
+    await expect(machine(page)).toBeVisible()
+    expect((await stored(page)).chapters.map((c) => c.title)).toEqual(['One', 'Three'])
     await rows(page).nth(1).click()
     await expect(tape(page)).toBeVisible()
     await expect(machine(page).locator('.body > *')).toHaveText(['Salt on the windows.', 'Second, and last.'])
@@ -320,9 +330,10 @@ test('a window that is not writing joins nothing', async ({ page, context }) => 
   await expect(second.getByRole('status').filter({ hasText: 'Open in another window' })).toBeVisible()
   await expect(second.locator('.title')).toHaveText('Two')
   await second.locator('.body > blockquote').click()
-  await second.keyboard.press('Backspace')
+  await backspaceIn(second, '.body')
   await second.waitForTimeout(500)
   await expect(second.locator('.title')).toHaveText('Two')
+  await expect(second.locator('.body > *')).toHaveText(['Salt on the windows.', 'Second, and last.'])
   expect((await stored(page)).chapters.map((c) => c.title)).toEqual(['One', 'Two', 'Three'])
 })
 
@@ -377,7 +388,7 @@ test('a new chapter never stored just opens the chapter before, the caret at its
   expect(after.versions.sort()).toEqual(['First chapter.', 'Third.', TWO].sort())
 })
 
-test('keys typed while it runs lose nothing of either chapter', async ({ page }) => {
+test('keys typed while it runs take no stored word from either chapter; the keys themselves may be dropped', async ({ page }) => {
   await importBook(page)
   await goTo(page, 'Two')
   await caretToEnd(page)

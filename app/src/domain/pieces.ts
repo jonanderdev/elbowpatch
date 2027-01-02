@@ -465,7 +465,7 @@ export function rejoinChapter(deps: Deps, pieceId: string, rejoin: ChapterRejoin
 /** A chapter the writer joins to the one before it, with Backspace at the very start of its text. */
 export type ChapterJoin = Omit<ChapterRejoin, 'seam'>
 
-/** The chapter before, as it now stands. `joined`: false when the chapter was not in the book, so nothing was. */
+/** The chapter before, as it now stands. `joined`: false when the chapter was never in the book, so nothing was. */
 export interface Joined extends Rejoined {
   joined: boolean
 }
@@ -497,7 +497,9 @@ async function putBack(
   const at = found.sections.findIndex((s) => s.sectionId === sectionId)
   if (at < 0) {
     if (!found.sections.some((s) => s.sectionId === into)) throw new Error('The chapter it came from has left the book.')
-    return { rejoined: { piece: found, sectionId: into, content: (await current(tx, into)).content }, left: false }
+    // Asked again once it is stored, as when storage dropped with the answer on its way: the same join, at the place it left.
+    const already = how === 'joined' && found.left?.[sectionId]?.how === 'joined' && found.place?.sectionId === into
+    return { rejoined: { piece: found, sectionId: into, content: (await current(tx, into)).content }, left: already }
   }
   if (found.sections[at - 1]?.sectionId !== into) throw new Error('The chapter it came from is not before it.')
   if ((await current(tx, sectionId)).content !== whole) throw new Error('The words are not stored yet.')
